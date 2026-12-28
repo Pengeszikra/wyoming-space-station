@@ -61,6 +61,17 @@ A kezdőképernyőn a Kezdés sorban választhatsz: a Wyomingon indulsz, vagy eg
 Az utóbbit a `./wyoming --ship` előre be is jelöli.
 Ha a legénység leváltja, vége a játéknak, és új kapitánnyal kezdheted elölről.
 
+## A hajótest textúrája
+
+A hajó, az állomás és a drónok külső burkolatát a program maga gyártja induláskor (`src/hull.blood`), képfájl nincs hozzá.
+Egyetlen kopott panellap készül, az illesztésnél is folytonosan ismétlődve: eltérő méretű lemezek, rácsok, zsilipfedelek, feliratjelek, korom, rozsda és lepattogzott festék.
+Minden felület máshonnan vág ki belőle egy darabot, ahogy a [Texturing can be easy if you let it](https://www.youtube.com/watch?v=Oz2alwiACy0) című videóban.
+
+```sh
+./wyoming --hull 42                      # más lemezkiosztás, a szám tetszőleges
+./wyoming --sheet lap.png --hull 42      # a lap mentése képként, 2048 × 2048
+```
+
 ## Ami a kétdimenziós játékból megmaradt
 
 - A 64 szereplő, a tizenkét lépéses küldetés, a 70 konfliktus és a háromügyes felderítési körök a wyomingi visszatéréssel.

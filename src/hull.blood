@@ -1,0 +1,230 @@
+namespace wyoming
+
+// The skin of ships and stations: one sheet of worn plates, made by the program itself, and every face cuts its piece out of it.
+// The way of the video "Texturing can be easy if you let it" (Technouveau): no part has a texture of its own.
+// The plan of the plates is laid here, over the edges too, so the sheet repeats without a seam; the graphics card paints it once, at the start.
+
+/// The sheet is so many cells wide and tall.
+const PLAN: u64 = 32
+const SHEET_SIZE: i32 = 2048
+const HULL_SEED: u64 = 3463
+/// A plate: its corner and size in cells, what is on it, which corner is cut off (0: none), and a number of its own.
+struct Plate { x: u64, y: u64, w: u64, h: u64, kind: u64, corner: u64, seed: f64 }
+const PLAIN: u64 = 0
+const OCHRE: u64 = 1
+const TEAL: u64 = 2
+const DARK: u64 = 3
+const RUST: u64 = 4
+const VENT: u64 = 5
+const HATCH: u64 = 6
+const PORTHOLE: u64 = 7
+
+struct HullPlan { plates: Vec<Plate>, cells: Vec<u64> } // (cells: the number of the plate there, from one)
+
+fn fits(p: HullPlan, x: u64, y: u64, w: u64, h: u64) -> bool {
+    for j in 0..h { for i in 0..w { if p.cells[(y + j) % PLAN * PLAN + (x + i) % PLAN] != 0 { return false } } }
+    true
+}
+fn lay(mut p: HullPlan, x: u64, y: u64, w: u64, h: u64, kind: u64, mut seed: u64) {
+    let corner = if kind < VENT && w > 2 && h > 2 && chance(mut seed) % 4 == 0 { 1 + chance(mut seed) % 4 } else { 0 }
+    p.plates.push(Plate { x, y, w, h, kind, corner, seed: (chance(mut seed) % 4096).to_f64() / 4096.0 })
+    for j in 0..h { for i in 0..w { p.cells[(y + j) % PLAN * PLAN + (x + i) % PLAN] = p.plates.len() } }
+}
+fn plan_hull(seed_: u64) -> HullPlan {
+    let seed = seed_ % 1000003 * 2654435 + 88172645463325252
+    let p = HullPlan { plates: [], cells: Vec.filled<u64>(PLAN * PLAN, 0) }
+    // first what has a shape of its own, then the great plates, anywhere
+    let special: Vec<(u64, u64, u64, u64)> = [(2, 5, VENT, 3), (3, 3, HATCH, 3), (3, 4, PORTHOLE, 3), (3, 4, OCHRE, 2), (6, 3, OCHRE, 1), (5, 4, TEAL, 2), (3, 2, RUST, 2), (7, 6, DARK, 3), (8, 5, PLAIN, 4), (6, 6, PLAIN, 2), (9, 1, PLAIN, 4)]
+    for q in special {
+        for _ in 0..q.3 {
+            for _ in 0..40u64 {
+                let x = chance(mut seed) % PLAN
+                let y = chance(mut seed) % PLAN
+                if fits(p, x, y, q.0, q.1) { lay(mut p, x, y, q.0, q.1, q.2, mut seed); break }
+            }
+        }
+    }
+    // then the gaps, each with the largest plate of a drawn size that goes in
+    for y in 0..PLAN {
+        for x in 0..PLAN {
+            if p.cells[y * PLAN + x] != 0 { continue }
+            let most_w = 3 + chance(mut seed) % 5
+            let most_h = 2 + chance(mut seed) % 4
+            let w: u64 = 1
+            while w < most_w && fits(p, x, y, w + 1, 1) { w += 1 }
+            let h: u64 = 1
+            while h < most_h && fits(p, x, y, w, h + 1) { h += 1 }
+            let draw = chance(mut seed) % 24
+            lay(mut p, x, y, w, h, if draw == 0 { OCHRE } else if draw == 1 { TEAL } else if draw < 6 { DARK } else { PLAIN }, mut seed)
+        }
+    }
+    p
+}
+
+const SHEET_FS: str = """
+in vec2 uv; uniform sampler2D plan; uniform sampler2D done; uniform float seed; uniform int second;
+layout(location=0) out vec4 pixel;
+const float N=32.;
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx+seed)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+// noise that comes round after `wrap` steps, so the sheet joins itself
+float vn(vec2 p,vec2 wrap){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 a=mod(i,wrap),b=mod(i+1.,wrap);
+  return mix(mix(hash(a),hash(vec2(b.x,a.y)),f.x),mix(hash(vec2(a.x,b.y)),hash(b),f.x),f.y);}
+float fbm(vec2 at,vec2 per){float s=0.,k=.5;for(int i=0;i<5;i++){s+=k*vn(at*per+float(i)*N*per,per*N);per*=2.;k*=.5;}return s/.97;} // at in cells, per: steps a cell
+float box(vec2 p,vec2 half_,float r){vec2 d=abs(p)-half_+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
+float on(float d){float w=N/2048.;return 1.-smoothstep(-w,w,d);} // inside of a distance, one texel soft
+void sheet(out vec3 c,out float high,out float own,out float rough){
+  vec2 P=uv*N; ivec2 cell=ivec2(P)%32;
+  vec4 A=texelFetch(plan,cell,0),B=texelFetch(plan,cell+ivec2(0,32),0);
+  vec2 q=mod(P-A.xy,N),s=A.zw; float kind=B.x,k=B.y*977.; // k: the plate's own number
+  vec2 far=s-q; float edge=min(min(q.x,far.x),min(q.y,far.y)); bool off=false;
+  if(B.z>.5){ // a corner cut off; what is beyond belongs to the frame under the plates
+    vec2 a=vec2(B.z<2.5?q.x:far.x,mod(B.z,2.)>.5?q.y:far.y); float d=(a.x+a.y-.95)*.7071;
+    off=d<0.; edge=min(edge,abs(d)); }
+  if(off)kind=0.;
+  float tone=off?.93:mix(.90,1.04,hash(vec2(k,1.)));
+  c=vec3(.765,.755,.74)*tone*mix(vec3(1.01,1.,.975),vec3(.985,1.,1.015),hash(vec2(k,2.)));
+  own=0.; rough=.62; high=off?.40:.52+.05*hash(vec2(k,3.));
+  if(kind==1.)c*=vec3(.93,.875,.68); else if(kind==2.)c*=vec3(.90,.98,.965); else if(kind==3.)c*=vec3(.85,.845,.845); else if(kind==4.)c*=vec3(.72,.60,.57);
+  // dirt: clouds, smears down the plate, and rubbed darker patches
+  float cloud=fbm(P,vec2(.25)),smear=fbm(P,vec2(2.,.25)),fine=fbm(P,vec2(4.));
+  c*=mix(.80,1.12,cloud)*mix(.90,1.07,smear)*mix(.95,1.04,fine);
+  float worn=smoothstep(.50,.72,fbm(P+7.,vec2(.5)))*(kind==3.?1.:.55); c*=1.-.20*worn;
+  c*=1.-.16*exp(-edge*5.)*smoothstep(.3,.7,fbm(P+3.,vec2(1.))); // it gathers along the seams
+  // soot and rust run down from the upper seam, here and there
+  float run=smoothstep(.60,.86,vn(vec2(P.x*2.,3.),vec2(64.,8.)))*smoothstep(.25,.7,vn(vec2(P.x*9.,5.),vec2(288.,8.)));
+  run*=exp(-far.y/(.5+2.2*hash(vec2(k,4.))))*step(.45,hash(vec2(k,5.)))*mix(.6,1.,fine); if(off)run=0.;
+  c=mix(c,c*mix(vec3(.38,.37,.37),vec3(.60,.47,.38),step(.7,hash(vec2(k,6.)))),clamp(run*1.15,0.,.85));
+  // paint chipped off, in flocks and at the edges; hairline scratches
+  float flock=fbm(P+11.,vec2(.5)),grit=fbm(P,vec2(3.))*.6+fbm(P+5.,vec2(9.))*.4;
+  float chip=smoothstep(.0,.035,grit+flock*.75+.10*exp(-edge*9.)-(kind==3.?1.075:1.135)+.05*hash(vec2(k,7.)));
+  vec2 sk=vec2(P.x+P.y,P.x-P.y); // (this too comes round with the sheet)
+  float hair=smoothstep(.93,.985,vn(sk*vec2(14.,.5),vec2(448.,16.)))*smoothstep(.55,.8,vn(sk*vec2(.5,.5)+9.,vec2(16.)));
+  hair=max(hair,smoothstep(.94,.99,vn(P*vec2(18.,.5),vec2(576.,16.)))*smoothstep(.55,.8,vn(P*.5+4.,vec2(16.))));
+  vec3 under=vec3(.84,.835,.82)*mix(.86,1.,fine);
+  c=mix(c,under,max(chip*.85,hair*.45)); own=max(own,max(chip*.9,hair*.5)); high-=.05*chip; rough=mix(rough,.42,chip);
+  // small slots along the upper and the lower seam, and the marks people leave on plates
+  for(int i=0;i<2;i++){
+    float at=mix(.6,max(.61,s.x-.6),hash(vec2(k,10.+float(i)))),dy=i==0?far.y:q.y;
+    float tab=on(max(abs(q.x-at)-.24+dy*.6,dy-.17))*step(.35,hash(vec2(k,12.+float(i))))*step(1.5,s.x)*(off?0.:1.);
+    c=mix(c,vec3(.33,.32,.31),tab*.85); own=max(own,tab); high-=.16*tab;
+  }
+  if(!off&&kind<5.&&s.x>2.5&&s.y>1.5){
+    float w=hash(vec2(k,20.)); vec2 m=vec2(q.x-.42,far.y-.24),r=vec2(far.x-.42,far.y-.24);
+    float dash=on(box(m,vec2(.13,.035),.0)); dash=max(dash,on(box(m-vec2(.36,0.),vec2(.09,.035),.0))*step(.5,w)); dash=max(dash,on(box(r,vec2(.11,.035),.0))*step(.35,w));
+    c=mix(c,vec3(.20),dash*.85); own=max(own,dash);
+    float e=hash(vec2(k,21.)); vec2 z=vec2(far.x-.45,q.y-.5);
+    if(e<.16){ // three red lamps
+      float y=clamp(floor(z.y/.2+.5),0.,2.),l=on(box(z-vec2(0.,y*.2),vec2(.07,.06),.01)); c=mix(c,vec3(.70,.13,.10),l*.9); own=max(own,l);
+    }else if(e<.30){ // a yellow stencil
+      float l=on(box(z-vec2(.25,0.),vec2(.26,.09),.01)),t=step(.45,vn(q*vec2(16.,11.),vec2(512.,352.))); c=mix(c,mix(vec3(.72,.60,.18),vec3(.22,.20,.15),t),l*.85); own=max(own,l);
+    }else if(e<.44&&s.y>2.5){ // the corners of a red frame
+      vec2 b=abs(z-vec2(.25,.2)); float l=on(max(abs(max(b.x,b.y)-.26)-.022,.11-min(b.x,b.y))); c=mix(c,vec3(.68,.24,.20),l*.7); own=max(own,l*.8);
+    }
+  }
+  if(kind==1.&&!off){float y=fract(q.y*1.25)-.5,l=on(abs(box(vec2(q.x-.2,y*.8),vec2(.13,.2),.04))-.018); c*=1.-.35*l; high-=.08*l;} // hinges
+  if(kind==5.){ // a grille with soot round it
+    vec2 m=q-s*.5; float d=box(m,s*.5-vec2(.28,.30),.22),bar=.5+.5*cos(q.y*6.2832*5.),in_=on(d),rib=on(abs(m.x)-.05);
+    c*=1.-.55*exp(-max(d,0.)*6.)*smoothstep(.2,.7,cloud+.2);
+    c=mix(c,mix(vec3(.07,.07,.075),vec3(.36,.35,.34),max(bar*bar*mix(.45,1.,fine),rib)),in_); c=mix(c,vec3(.50,.49,.47),on(abs(d)-.035));
+    own=max(own,in_); high=mix(high,.12+.30*bar,in_); rough=mix(rough,.5,in_);
+  }
+  if(kind==6.){ // a round hatch: rings, bolts, a small lamp
+    vec2 m=q-s*.5; float r=length(m),R=min(s.x,s.y)*.40,g=atan(m.y,m.x),in_=on(r-R);
+    float ring=max(on(abs(r-R)-.045),max(on(abs(r-R*.80)-.022),on(abs(r-R*.52)-.03))),spoke=on((abs(fract(g/6.2832*12.)-.5)-.44)*-r*.5)*step(R*.55,r)*step(r,R*.78);
+    c=mix(c,c*vec3(.70,.69,.68),in_*step(R*.52,r)); c=mix(c,c*mix(.62,.85,fine),in_*step(r,R*.52)); c=mix(c,vec3(.20,.195,.19),max(ring,spoke)*.9*step(r,R+.06));
+    float bolt=on(length(vec2((fract(g/6.2832*16.)-.5)*6.2832/16.*r,r-R*.90))-.045); c=mix(c,vec3(.30),bolt);
+    float lamp=on(length(abs(m)-vec2(R*.26,0.))-.06); c=mix(c,vec3(.66,.14,.11),lamp); own=max(own,max(lamp,max(ring,spoke)*in_));
+    high+=.10*in_*step(r,R*.52)-.2*max(ring,spoke)*step(r,R+.06)+.08*bolt;
+  }
+  if(kind==7.){ // a port with a red ring
+    vec2 m=q-vec2(s.x*.5,s.y*.55); float r=length(m);
+    c=mix(c,vec3(.24),on(abs(r-.38)-.05)); c=mix(c,vec3(.68,.15,.12),on(abs(r-.27)-.035)); c=mix(c,vec3(.30,.29,.28),on(r-.15)); own=max(own,on(r-.43)); high-=.12*on(abs(r-.36)-.07)+.1*on(r-.15);
+  }
+  // rivets along the sides of the larger plates
+  if(!off&&kind<4.&&min(s.x,s.y)>2.5&&hash(vec2(k,30.))>.4){
+    bool side=min(q.x,far.x)<min(q.y,far.y); float a=side?q.y:q.x,d=min(min(q.x,far.x),min(q.y,far.y));
+    float rivet=on(length(vec2(d-.15,(fract(a*4.)-.5)*.25))-.022); c*=1.-.3*rivet; high+=.06*rivet;
+  }
+  // the seam itself: a dark gap, with a bright rubbed lip beside it
+  float gap=on(edge-.024),lip=on(edge-.062)*(1.-gap)*smoothstep(.35,.65,fine);
+  c=mix(c,c*1.14,lip); c=mix(c,vec3(.27,.265,.26),gap*.82); own=max(own,gap*.6); high-=.30*gap; rough=mix(rough,.8,gap);
+  rough=clamp(rough+.22*(cloud-.5)+.18*run-.12*worn,.2,.95);
+}
+void main(){
+  vec3 c; float high,own,rough; sheet(c,high,own,rough);
+  if(second==0){pixel=vec4(clamp(c,0.,1.),clamp(high,0.,1.));return;}
+  float t=1./2048.; // the lean of the surface, from the heights of the first pass
+  vec2 g=vec2(texture(done,uv-vec2(t,0.)).a-texture(done,uv+vec2(t,0.)).a,texture(done,uv-vec2(0.,t)).a-texture(done,uv+vec2(0.,t)).a);
+  pixel=vec4(clamp(g*1.6+.5,0.,1.),rough,own);
+}
+"""
+
+/// The painted sheet: `paint` holds colour and height, `form` the lean of the surface, how rough it is, and what no paint covers.
+struct Hull { paint: u32, form: u32, frame: u32 }
+fn sheet_texture() -> u32 needs { Gl } {
+    let t = new_texture()
+    Gl.bind_texture(0x0DE1, t)
+    Gl.image(0x0DE1, 0, 0x8058, SHEET_SIZE, SHEET_SIZE, 0, 0x1908, BYTE, 0)
+    for q in [(0x2801u32, 0x2703i32), (0x2800, 0x2601), (0x2802, 0x2901), (0x2803, 0x2901), (0x84FE, 8)] { Gl.texture_set(0x0DE1, q.0, q.1) }
+    t
+}
+fn new_hull(seed: u64) -> Hull needs { Gl } fails { NoWindow, std.Malformed } {
+    let p = plan_hull(seed)
+    let data = std.bytes.Bytes.new()
+    for i in p.cells { let q = p.plates[i - 1]; for x in [q.x, q.y, q.w, q.h] { push_f(mut data, x.to_f64()) } }
+    for i in p.cells { let q = p.plates[i - 1]; for x in [q.kind.to_f64(), q.seed, q.corner.to_f64(), 0.0] { push_f(mut data, x) } }
+    let plan = new_texture()
+    Gl.active(0x84C0)
+    Gl.bind_texture(0x0DE1, plan)
+    for w in [0x2801u32, 0x2800] { Gl.texture_set(0x0DE1, w, 0x2600) }
+    Gl.image_from(0x0DE1, 0, 0x8814, PLAN.to_i32(), PLAN.to_i32() * 2, 0, 0x1908, FLOAT, data.view_of())
+    let paint = sheet_texture()
+    let form = sheet_texture()
+    let frame = new_frame()
+    let s = shader(FULL_VS, SHEET_FS)?
+    Gl.use_program(s.id)
+    puti(mut s, "plan", 0)
+    puti(mut s, "done", 1)
+    put1(mut s, "seed", (seed % 997).to_f64() * 0.37)
+    Gl.disable(0x0B71)
+    Gl.disable(0x0BE2)
+    Gl.bind_array(new_array())
+    Gl.bind_frame(0x8D40, frame)
+    Gl.viewport(0, 0, SHEET_SIZE, SHEET_SIZE)
+    for i in 0..2i32 {
+        Gl.frame_texture(0x8D40, 0x8CE0, 0x0DE1, if i == 0 { paint } else { form }, 0)
+        if Gl.frame_ok(0x8D40) != 0x8CD5 { fail NoWindow { why: "the graphics card cannot paint the hull" } }
+        Gl.active(0x84C1)
+        Gl.bind_texture(0x0DE1, if i == 0 { plan } else { paint })
+        Gl.active(0x84C0)
+        Gl.bind_texture(0x0DE1, plan)
+        puti(mut s, "second", i)
+        Gl.draw(4, 0, 3)
+        Gl.bind_texture(0x0DE1, if i == 0 { paint } else { form })
+        Gl.mipmap(0x0DE1)
+    }
+    Gl.frame_texture(0x8D40, 0x8CE0, 0x0DE1, paint, 0)
+    Hull { paint, form, frame }
+}
+
+test "the plates of the hull cover the sheet once, over its edges too, and a seed always gives the same" {
+    for seed in [HULL_SEED, 1, 2, 99] {
+        let p = plan_hull(seed)
+        let area: u64 = 0
+        let round = false
+        for q in p.plates { area += q.w * q.h; if q.x + q.w > PLAN || q.y + q.h > PLAN { round = true } }
+        assert area == PLAN * PLAN && round
+        for i in 0..p.plates.len() {
+            let q = p.plates[i]
+            for y in 0..q.h { for x in 0..q.w { assert p.cells[(q.y + y) % PLAN * PLAN + (q.x + x) % PLAN] == i + 1 } }
+        }
+        for k in [VENT, HATCH, PORTHOLE, OCHRE, DARK] { assert p.plates.any({ q => q.kind == k }) }
+        let again = plan_hull(seed)
+        for i in 0..p.cells.len() { assert p.cells[i] == again.cells[i] }
+    }
+    let a = plan_hull(1)
+    let b = plan_hull(2)
+    let other: u64 = 0
+    for i in 0..a.cells.len() { if a.cells[i] != b.cells[i] { other += 1 } }
+    assert other > 500
+}

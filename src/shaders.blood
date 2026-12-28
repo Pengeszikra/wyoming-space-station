@@ -26,8 +26,11 @@ layout(location=4) in vec4 joint;
 layout(location=5) in vec4 weight;
 uniform mat4 sun_view;
 out vec3 at; out vec3 way; out vec4 color; out vec4 stuff; out vec4 shade; out vec3 spot; out vec3 face;
+flat out vec3 along; flat out vec3 over; flat out vec2 piece; // how this face cuts its piece out of the hull's sheet
 void main(){
   spot=pos; face=nrm;
+  vec3 f=normalize(nrm); along=abs(f.z)>.8?vec3(1.,0.,0.):vec3(0.,0.,1.); along=normalize(along-f*dot(along,f)); over=cross(f,along); if(over.y<-.01)over=-over;
+  vec3 k=floor(f*6.+.537)+7.31*floor(dot(f,pos)*.8+.137); piece=fract(sin(vec2(dot(k,vec3(12.99,78.23,37.72)),dot(k,vec3(39.35,11.14,83.16))))*43758.5);
   mat4 m=hold(joint,weight/max(.001,weight.x+weight.y+weight.z+weight.w));
   vec4 p=m*vec4(pos,1.);
   at=p.xyz; way=mat3(m)*nrm; color=paint; stuff=kind;
@@ -49,28 +52,16 @@ float lit(){
   for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)s+=texture(shadow,vec3(q.xy+vec2(x,y)*t*1.1,q.z-.0006));
   return s/9.;
 }
-float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
-// the hull from outside: plates with seams and rivets, each a little different, worn and stained along the ship
+uniform sampler2D paint, form; uniform float plated;
+flat in vec3 along; flat in vec3 over; flat in vec2 piece;
+// the hull: a piece of the one worn sheet, cut out along the face (src/hull.blood makes the sheet)
 void plating(inout vec3 base,inout vec3 n,inout float rough){
-  vec3 w=abs(face); vec2 p=w.x>.6?spot.zy:(w.y>.6?spot.zx:spot.xy);
-  vec3 pu=w.x>.6||w.y>.6?vec3(0.,0.,1.):vec3(1.,0.,0.), pv=w.x>.6||w.z>.6?vec3(0.,1.,0.):vec3(1.,0.,0.);
-  float px=max(length(fwidth(p)),1e-4);
-  vec2 size=vec2(2.6,1.3), q=p/size; q.x+=.5*mod(floor(q.y),2.); vec2 id=floor(q);
-  if(hash(id+7.)>.62){size*=.5;q=p/size;id=floor(q)+91.;}
-  vec2 f=fract(q), d=min(f,1.-f)*size; float edge=min(d.x,d.y);
-  float near=smoothstep(.16,.03,px), seam=1.-smoothstep(.018,.018+max(.02,px*1.4),edge);
-  float t=hash(id), stain=vnoise(p*vec2(.35,1.7)+t*9.)*.6+vnoise(p*vec2(1.6,7.))*.4;
-  base*=mix(1.,.80+.34*t,.75)*mix(1.,.72+.46*stain,.8);
-  base=mix(base,base*vec3(.62,.60,.60),smoothstep(.62,.85,vnoise(p*vec2(.16,.5)+3.))*.55);
-  base*=1.-.62*seam*mix(.45,1.,near);
-  float rivet=near*(1.-smoothstep(.018,.034,length(vec2(edge-.075,fract((d.x<d.y?p.y:p.x)/.21)*.21-.105))));
-  base*=1.-.35*rivet;
-  vec2 lean=vec2(d.x<d.y?(f.x<.5?-1.:1.):0.,d.x<d.y?0.:(f.y<.5?-1.:1.))*(1.-smoothstep(.0,.07,edge))*near*.35;
-  lean+=(vec2(hash(id+3.),hash(id+5.))-.5)*.05; // (no two plates lie quite alike)
-  n=normalize(n+mat3(pu,pv,face)*vec3(lean,0.));
-  rough=clamp(rough*(.62+.6*stain)+.25*seam,.12,1.);
+  vec2 p=vec2(dot(spot,along),dot(spot,over))/28.+piece; // the sheet is 28 metres wide
+  vec4 a=texture(paint,p),b=texture(form,p);
+  vec3 c=pow(a.rgb,vec3(2.2)); float grey=dot(c,vec3(.3,.6,.1)),strong=max(base.r,max(base.g,base.b)); strong=smoothstep(.25,.7,(strong-min(base.r,min(base.g,base.b)))/max(strong,.01));
+  base=mix(base*mix(c,vec3(grey),strong*.8)/.46,c*1.15*mix(1.,.8,strong),b.a); // paint over the plates; bare where it has come off
+  n=normalize(n+((b.x-.5)*along+(b.y-.5)*over)*1.5);
+  rough=clamp(mix(rough,b.z,.75),.15,1.);
 }
 void main(){
   if(cut_off(at))discard;
@@ -83,7 +74,7 @@ void main(){
     else {pixel=vec4(.012,.014,.02,1.);return;} // the cut face of a wall, as in a cross-section
   }
   float rough=stuff.y;
-  if(rich>.5&&glow<.2&&color.a>.99&&!inner)plating(base,n,rough);
+  if(plated>.5&&glow<.2&&color.a>.99&&!inner)plating(base,n,rough);
   float d=max(0.,dot(n,sun_way));
   float s=d>0.?lit():0.;
   float band=mix(d,smoothstep(.05,.45,d),.35);

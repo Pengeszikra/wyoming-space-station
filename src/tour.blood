@@ -295,6 +295,16 @@ fn take_sky(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Sc
         picture(mut g, a, mut r, mut p, f, s, mut album, "at-$shown")?
         if name == "Saturn" || name == "Ross 128 b" { g.inside = true; rest(mut g, 0.3); picture(mut g, a, mut r, mut p, f, s, mut album, "eyes")?; g.inside = false }
     }
+    // the hull from near, in the full light
+    put_over(g.sky, mut g.helm, body_named(g.sky, "Moon") ?? 0)
+    g.chase = 34.0
+    for q in [("top", 0.7f64, 0.75f64), ("side", 1.5, 0.1), ("stern", -0.6, 0.35)] {
+        g.drag = v(q.1, q.2, 0.0)
+        rest(mut g, 0.4)
+        picture(mut g, a, mut r, mut p, f, s, mut album, "hull-${q.0}")?
+    }
+    g.chase = 78.0
+    g.drag = v(0.0, 0.0, 0.0)
     // home: Wyoming where it truly is, from outside, from the seat, and from a kilometre and a half
     aim_at(mut g.helm, g.sky.port)
     put_over(g.sky, mut g.helm, body_named(g.sky, "Moon") ?? 0)

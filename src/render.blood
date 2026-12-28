@@ -8,7 +8,7 @@ struct Lamp { at: V, reach: f64, color: V }
 struct Renderer {
     mesh: Shader, ink: Shader, dark: Shader, sky: Shader, shield: Shader, blur: Shader, final: Shader, flat: Shader, sign: Shader, flame: Shader, board: Shader,
     target: Target, shadow: u32, shadow_frame: u32, empty: u32, letters: u32,
-    flat_array: u32, flat_buffer: u32, sign_array: u32, sign_buffer: u32, signs: i32, ship_signs: i32, samples: i32, screen: u32, deep: Deep
+    flat_array: u32, flat_buffer: u32, sign_array: u32, sign_buffer: u32, signs: i32, ship_signs: i32, samples: i32, screen: u32, deep: Deep, hull: Hull
 }
 const SHADOW_SIZE: i32 = 2048
 const FLOAT: u32 = 0x1406
@@ -86,7 +86,7 @@ fn drop_target(t: Target) needs { Gl } {
     Gl.drop_renders(2, [t.solid_color, t.solid_depth])
 }
 
-fn new_renderer(wide: i32, tall: i32, font: Font, sky: Sky, samples: i32) -> Renderer needs { Gl } fails { NoWindow, std.Malformed } {
+fn new_renderer(wide: i32, tall: i32, font: Font, sky: Sky, samples: i32, hull_seed: u64) -> Renderer needs { Gl } fails { NoWindow, std.Malformed } {
     let shadow = new_texture()
     smooth_texture(shadow)
     Gl.image(0x0DE1, 0, 0x81A6, SHADOW_SIZE, SHADOW_SIZE, 0, 0x1902, FLOAT, 0)
@@ -131,7 +131,7 @@ fn new_renderer(wide: i32, tall: i32, font: Font, sky: Sky, samples: i32) -> Ren
         flame: shader("$GLSL_BONES$MESH_VS", FLAME_FS)?,
         board: shader(BOARD_VS, "$GLSL_CUT$BOARD_FS")?,
         target: new_target(wide, tall, samples)?, shadow, shadow_frame, empty: new_array(), letters,
-        flat_array, flat_buffer, sign_array, sign_buffer, signs: 0, ship_signs: 0, samples, screen: 0, deep: new_deep(sky, wide, tall)?
+        flat_array, flat_buffer, sign_array, sign_buffer, signs: 0, ship_signs: 0, samples, screen: 0, deep: new_deep(sky, wide, tall)?, hull: new_hull(hull_seed)?
     }
 }
 fn resized(mut r: Renderer, wide: i32, tall: i32) needs { Gl } fails { NoWindow } {
@@ -142,7 +142,7 @@ fn resized(mut r: Renderer, wide: i32, tall: i32) needs { Gl } fails { NoWindow 
 }
 
 /// One thing to draw: a body, the range of it, and where its joints are.
-struct Draw { body: u64, range: u64, bones: Vec<f32>, ghost: f64, shadow: bool, whole: bool, ink: f64, unseen: bool }
+struct Draw { body: u64, range: u64, bones: Vec<f32>, ghost: f64, shadow: bool, whole: bool, ink: f64, unseen: bool, plated: bool }
 struct Light { sun: V, color: V, sky: V, ground: V }
 struct Shield { at: Vec<f32>, strength: f64, age: f64 }
 struct Flame { at: Vec<f32>, strength: f64, halo: bool, seed: f64 }
@@ -242,6 +242,13 @@ fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
     Gl.bind_texture(0x0DE1, r.shadow)
     Gl.use_program(r.mesh.id)
     puti(mut r.mesh, "shadow", 0)
+    puti(mut r.mesh, "paint", 2)
+    puti(mut r.mesh, "form", 3)
+    Gl.active(0x84C2)
+    Gl.bind_texture(0x0DE1, r.hull.paint)
+    Gl.active(0x84C3)
+    Gl.bind_texture(0x0DE1, r.hull.form)
+    Gl.active(0x84C0)
     put_light(mut r.mesh, p)
     put_matrices(mut r.mesh, "sun_view", sun_view)
     put3(mut r.mesh, "tint", v(0.35, 0.8, 1.0))
@@ -257,6 +264,7 @@ fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
         if d.unseen { continue }
         put_cut(mut r.mesh, p, !d.whole)
         put1(mut r.mesh, "ghost", d.ghost)
+        put1(mut r.mesh, "plated", if d.plated { 1.0 } else { 0.0 })
         put_matrices(mut r.mesh, "bones", d.bones)
         draw_range(bodies[d.body], d.range, false)
     }
@@ -401,6 +409,7 @@ fn draw_portrait(mut r: Renderer, b: Body, bones: Vec<f32>, x: f64, y: f64, wide
     put1(mut r.mesh, "ghost", 0.0)
     put1(mut r.mesh, "finish", 1.0)
     put1(mut r.mesh, "rich", 0.0)
+    put1(mut r.mesh, "plated", 0.0)
     put_matrices(mut r.mesh, "view", view)
     put_matrices(mut r.mesh, "bones", bones)
     // everything lies outside the sun's map here, so nothing is in shadow

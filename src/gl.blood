@@ -77,6 +77,7 @@ extern service Gl {
     fn bind_texture(kind: u32, t: u32) = "glBindTexture";
     fn image(kind: u32, level: i32, inside: i32, w: i32, h: i32, border: i32, format: u32, type_: u32, data: u64) = "glTexImage2D";
     fn image_from(kind: u32, level: i32, inside: i32, w: i32, h: i32, border: i32, format: u32, type_: u32, @ptr data: [u8]) = "glTexImage2D";
+    fn mipmap(kind: u32) = "glGenerateMipmap";
     fn texture_set(kind: u32, what: u32, x: i32) = "glTexParameteri";
     fn unpack(what: u32, x: i32) = "glPixelStorei";
     fn bind_frame(kind: u32, f: u32) = "glBindFramebuffer";
