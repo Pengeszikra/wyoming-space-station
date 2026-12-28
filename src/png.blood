@@ -1,0 +1,41 @@
+namespace wyoming
+
+// PNG, as bloo3d-ray writes it: plain rows, no compression.
+fn chunk(mut out: std.bytes.Bytes,tag: str,data: [u8]) {
+    out.push_u32_be(data.len().to_u32())
+    let start = out.len()
+    out.push_str(tag)
+    out.push_bytes(data)
+    let crc = std.hash.crc32(out.view_range(start,out.len()))
+    out.push_u32_be(crc)
+}
+/// `rgb` comes from the graphics card, its rows from the bottom up.
+fn png(wide: u64, tall: u64, rgb: std.bytes.Bytes) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_u32_be(0x89504e47)
+    out.push_u32_be(0x0d0a1a0a)
+    let header = std.bytes.Bytes.new()
+    header.push_u32_be(wide.to_u32())
+    header.push_u32_be(tall.to_u32())
+    header.push_bytes([8, 2, 0, 0, 0])
+    chunk(mut out, "IHDR", header)
+    let z = std.bytes.Bytes.with_capacity((wide * 3 + 6) * tall + 16)
+    z.push_u16_be(0x7801)
+    let a: u32 = 1
+    let b: u32 = 0
+    let n = (wide * 3 + 1).to_u16()
+    for y in 0..tall {
+        z.push_byte(if y + 1 == tall { 1 } else { 0 })
+        z.push_u16_le(n)
+        z.push_u16_le(65535 - n)
+        z.push_byte(0)
+        b = (b + a) % 65521
+        let row = rgb.view_range((tall - 1 - y) * wide * 3, (tall - y) * wide * 3)
+        z.push_bytes(row)
+        for x in row { a = (a + x.to_u32()) % 65521; b = (b + a) % 65521 }
+    }
+    z.push_u32_be((b << 16) | a)
+    chunk(mut out, "IDAT", z)
+    chunk(mut out, "IEND", b"")
+    out
+}

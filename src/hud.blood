@@ -1,0 +1,405 @@
+namespace wyoming
+
+// The sheets over the picture: the log of the mission, talks, the choice of the crew, politics, the radio, the map.
+fn title(mut p: Page, f: Font, s: str, x: f64, y: f64) { let _ = words(mut p, f, std.text.upper(s), x, y, 13.0, ink(HOT, 1.0), 0.05) }
+
+fn role_line(g: Game, actor: u64) -> str {
+    let a = g.book.actors[actor]
+    let groups = [say("7-es Kvadráns", "7th Quadrant"), say("Wyoming", "Wyoming"), say("UP Labor", "UP Lab"), say("Robotok és androidok", "Robots and androids")]
+    "${a.role} · ${groups[a.sheet].of(g.en)}"
+}
+fn room_name(id: str, ship: bool, en: bool) -> str {
+    (match id {
+        "bar" => say("bár", "bar"), "lab" => say("UP Labor", "UP Lab"), "garden" => say("üvegház", "greenhouse"), "dock" => say("dokk", "dock"), "shop" => say("műhely", "workshop"),
+        "gate" => if ship { say("zsilip", "airlock") } else { say("beszálló", "boarding") }, "tube" => say("dokkolófolyosó", "docking corridor"), "bridge" => say("híd", "bridge"), "hab" => say("lakótér", "quarters"),
+        "sample" => say("mintatár", "sample store"), "core" => say("gravitációs mag", "gravity core"), "hangar" => say("hangár", "hangar"), "engine" => say("géptér", "engine room"), "spine" => say("tengelyfolyosó", "main corridor"), _ => say("folyosó", "hall")
+    }).of(en)
+}
+
+fn draw_hud(mut g: Game, mut p: Page, f: Font, eye: Eye) {
+    g.portraits = []
+    if g.picking { pick_sheet(mut g, mut p, f); return }
+    if g.flight.is_some() { flight_sheet(mut g, mut p, f); return }
+    markers(mut g, mut p, f, eye)
+    mission_sheet(mut g, mut p, f)
+    party_sheet(mut g, mut p, f)
+    if g.contact.is_some() { talk_sheet(mut g, mut p, f) } else {
+        politics_sheet(mut g, mut p, f)
+        radio_sheet(mut g, mut p, f)
+        if g.map { map_sheet(mut g, mut p, f) }
+        prompt(mut g, mut p, f)
+    }
+    if g.toast_left > 0.0 {
+        let w = measure(f, g.toast, 20.0) + 44.0
+        let k = sat(g.toast_left * 2.0)
+        // in a talk the middle of what is still free, over the party
+        let cx = if g.contact.is_some() { (p.wide - 454.0) / 2.0 } else { p.wide / 2.0 }
+        let ty = if g.contact.is_some() { p.tall - 158.0 } else { 22.0 }
+        panel(mut p, cx - w / 2.0, ty, w, 40.0, ink(PAPER, 0.92 * k), ink(HOT, k))
+        centred(mut p, f, g.toast, cx, ty + 7.0, 20.0, ink(WORDS, k), 0.02)
+    }
+    if g.help { help_sheet(mut g, mut p, f) }
+}
+
+fn badge(mut p: Page, f: Font, x: f64, y: f64, mark: str, c: u32, size: f64) {
+    tri(mut p, (x - size, y), (x, y - size), (x + size, y), ink(0x0b0d12, 1.0))
+    tri(mut p, (x - size, y), (x + size, y), (x, y + size), ink(0x0b0d12, 1.0))
+    let k = size - 2.5
+    tri(mut p, (x - k, y), (x, y - k), (x + k, y), ink(c, 1.0))
+    tri(mut p, (x - k, y), (x + k, y), (x, y + k), ink(c, 1.0))
+    centred(mut p, f, mark, x, y - size * 0.76, size * 1.3, ink(0x0b0d12, 1.0), 0.08)
+}
+/// Names over heads, the marks of the mission and of the crew's affairs, and the way to the goal.
+fn markers(mut g: Game, mut p: Page, f: Font, eye: Eye) {
+    let me = here(g)
+    let who = giver(g)
+    let near = nearest(g)
+    for i in 0..g.people.len() {
+        let n = g.people[i]
+        if n.ship != aboard(me) || g.chosen.contains(n.actor) || g.contact.is_some() { continue }
+        let d = flat_distance(n.at, me)
+        let issue = g.politics.issues.any({ e => e.actor == n.actor })
+        if d > 5.5 && !issue { continue }
+        if d > 30.0 { continue }
+        let s = seen(eye, add(n.at, v(0.0, 2.12, 0.0)))
+        if s.z < 0.5 { continue }
+        let x = s.x * p.wide
+        let y = s.y * p.tall
+        if d < 5.5 {
+            let label = name_of(g, n.actor)
+            let on = near == .Some(i)
+            let w = measure(f, label, 15.0) + 14.0
+            quad(mut p, x - w / 2.0, y - 9.0, w, 20.0, ink(PAPER, if on { 0.92 } else { 0.62 }))
+            if on { quad(mut p, x - w / 2.0, y + 10.0, w, 2.0, ink(HOT, 1.0)) }
+            centred(mut p, f, label, x, y - 9.0, 15.0, ink(if on { WORDS } else { QUIET }, 1.0), 0.02)
+        }
+        if issue && who != .Some(i) { badge(mut p, f, x, y - 26.0 + 2.0 * std.f64.sin(g.time * 3.0), "!", PINK, 13.0) }
+    }
+    if g.contact.is_some() { return }
+    let .Some(goal) = goal_spot(g) else { return }
+    // through the airlock first, if the goal is on the other side
+    if aboard(goal) != aboard(me) && g.mission.step.kind != "gate" { return }
+    let s = seen(eye, add(goal, v(0.0, 2.75 + 0.06 * std.f64.sin(g.time * 3.0), 0.0)))
+    let x = s.x * p.wide
+    let y = s.y * p.tall
+    if x < 356.0 && y < 160.0 { x = 356.0 } // (not under the mission's sheet)
+    let mark = if g.mission.step.kind == "gate" { "→" } else if g.mission.step.kind == "flight" { "↑" } else { "?" }
+    if s.z > 0.3 && x > 30.0 && x < p.wide - 30.0 && y > 30.0 && y < p.tall - 30.0 { badge(mut p, f, x, y, mark, GOLD, 17.0) } else {
+        let dx = if s.z > 0.0 { x - p.wide / 2.0 } else { p.wide / 2.0 - x }
+        let dy = if s.z > 0.0 { y - p.tall / 2.0 } else { std.f64.abs(p.tall / 2.0 - y) + 50.0 }
+        let k = std.f64.min((p.wide / 2.0 - 46.0) / std.f64.max(1.0, std.f64.abs(dx)), (p.tall / 2.0 - 60.0) / std.f64.max(1.0, std.f64.abs(dy)))
+        let ex = p.wide / 2.0 + dx * k
+        let ey = p.tall / 2.0 + dy * k
+        badge(mut p, f, ex, ey, mark, GOLD, 17.0)
+        centred(mut p, f, "${std.f64.round(flat_distance(goal, me)).to_i64()} m", ex, ey + 18.0, 14.0, ink(GOLD, 1.0), 0.04)
+    }
+}
+
+fn mission_sheet(mut g: Game, mut p: Page, f: Font) {
+    let m = g.mission
+    let goal = wrap(f, m.step.goal.of(g.en), 16.0, 292.0)
+    let h = 74.0 + goal.len().to_f64() * 20.0
+    panel(mut p, 18.0, 18.0, 320.0, h, ink(PAPER, 0.86), ink(LINE_C, 1.0))
+    quad(mut p, 18.0, 18.0, 4.0, h, ink(HOT, 1.0))
+    title(mut p, f, if m.campaign { say("${m.voyage}. felderítési kör · ${m.total} lezárt ügy", "Survey round ${m.voyage} · ${m.total} cases closed").of(g.en) } else { say("Küldetés ${m.index + 1}/${g.book.steps.len()}", "Mission ${m.index + 1}/${g.book.steps.len()}").of(g.en) }, 34.0, 26.0)
+    let _ = words(mut p, f, m.step.title.of(g.en), 34.0, 42.0, 24.0, ink(WORDS, 1.0), 0.04)
+    let y = 76.0
+    for l in goal { let _ = words(mut p, f, l, 34.0, y, 16.0, ink(QUIET, 1.0), 0.0); y += 20.0 }
+}
+fn party_sheet(mut g: Game, mut p: Page, f: Font) {
+    let x = 18.0
+    for i in 0..g.party.len() {
+        let on = i == g.active
+        let y = p.tall - 104.0
+        let w = if on { 236.0 } else { 82.0 }
+        panel(mut p, x, y, w, 86.0, ink(PAPER, 0.88), ink(if on { HOT } else { LINE_C }, 1.0))
+        g.portraits.push(Portrait { actor: g.party[i].actor, x: x + 3.0, y: y + 3.0, w: 76.0, h: 80.0, talk: false })
+        if on {
+            let actor = g.party[i].actor
+            title(mut p, f, if g.politics.captain == actor { say("Kapitány", "Captain").of(g.en) } else { say("Irányított szereplő", "You are").of(g.en) }, x + 90.0, y + 9.0)
+            let _ = column(mut p, f, name_of(g, actor), x + 90.0, y + 25.0, 138.0, 18.0, ink(WORDS, 1.0))
+            let _ = words(mut p, f, room_name(room_at(g.world, here(g)), aboard(here(g)), g.en), x + 90.0, y + 64.0, 14.0, ink(QUIET, 1.0), 0.0)
+        }
+        p.on_top = true
+        if g.party.len() > 1 { quad(mut p, x + 5.0, y + 5.0, 17.0, 18.0, ink(if on { HOT } else { 0x2c4a63u32 }, 1.0)); centred(mut p, f, "${i + 1}", x + 13.5, y + 4.5, 15.0, ink(if on { 0x14100cu32 } else { WORDS }, 1.0), 0.06) }
+        p.on_top = false
+        if hit(mut p, "party$i", x, y, w, 86.0) { switch_to(mut g, i) }
+        x += w + 8.0
+    }
+}
+fn politics_sheet(mut g: Game, mut p: Page, f: Font) {
+    let q = g.politics
+    let w = 270.0
+    let x = p.wide - w - 18.0
+    let open = g.politics_open
+    let n = std.num.min(q.issues.len(), 4u64)
+    let last = if q.history.is_empty() { [] } else { wrap(f, q.history[q.history.len() - 1].of(g.en), 14.0, w - 28.0) }
+    let h = 78.0 + n.to_f64() * 20.0 + (if open { 48.0 + last.len().to_f64() * 18.0 } else { 0.0 })
+    panel(mut p, x, 18.0, w, h, ink(PAPER, 0.84), ink(LINE_C, 1.0))
+    title(mut p, f, say("Fedélzeti politika", "Crew politics").of(g.en), x + 14.0, 26.0)
+    let _ = words(mut p, f, "${say("Kapitány", "Captain").of(g.en)}: ${name_of(g, q.captain)}", x + 14.0, 41.0, 16.0, ink(WORDS, 1.0), 0.03)
+    let _ = words(mut p, f, say("Tekintély", "Authority").of(g.en), x + 14.0, 62.0, 13.0, ink(QUIET, 1.0), 0.0)
+    meter(mut p, x + 84.0, 68.0, w - 98.0, 5.0, q.authority.to_f64() / 100.0, ink(COOL, 1.0))
+    let _ = words(mut p, f, say("Bizalmatlanság", "Distrust").of(g.en), x + 14.0, 76.0, 13.0, ink(QUIET, 1.0), 0.0)
+    meter(mut p, x + 104.0, 82.0, w - 118.0, 5.0, pressure(q).to_f64() / 100.0, ink(PINK, 1.0))
+    let y = 94.0
+    for i in 0..n {
+        let e = q.issues[i]
+        let place = ""
+        for m in g.people { if m.actor == e.actor { place = room_name(m.room, m.ship, g.en) } }
+        let _ = words(mut p, f, "! ${name_of(g, e.actor)} · $place", x + 14.0, y, 15.0, ink(PINK, 1.0), 0.02)
+        y += 20.0
+    }
+    if open {
+        let _ = words(mut p, f, say("Szövetségesek: ${supporters(q)} · Ellenfelek: ${opponents(q)}", "Allies: ${supporters(q)} · Opponents: ${opponents(q)}").of(g.en), x + 14.0, y + 4.0, 14.0, ink(QUIET, 1.0), 0.0)
+        y += 26.0
+        for l in last { let _ = words(mut p, f, l, x + 14.0, y, 14.0, ink(WORDS, 1.0), 0.0); y += 18.0 }
+    }
+    if hit(mut p, "politics", x, 18.0, w, h) { g.politics_open = !open }
+}
+fn radio_sheet(mut g: Game, mut p: Page, f: Font) {
+    if g.radio.is_empty() { return }
+    let last = g.radio[g.radio.len() - 1]
+    if !g.radio_open && g.time - last.at > 14.0 {
+        if g.unread > 0 {
+            let s = "R · ${say("Fedélzeti rádió", "Ship radio").of(g.en)} (${g.unread})"
+            let w = measure(f, s, 15.0) + 26.0
+            panel(mut p, p.wide / 2.0 - w / 2.0, p.tall - 46.0, w, 28.0, ink(PAPER, 0.8), ink(LINE_C, 1.0))
+            centred(mut p, f, s, p.wide / 2.0, p.tall - 42.0, 15.0, ink(COOL, 1.0), 0.02)
+            if hit(mut p, "radio", p.wide / 2.0 - w / 2.0, p.tall - 46.0, w, 28.0) { g.radio_open = true; g.unread = 0 }
+        }
+        return
+    }
+    let w = 470.0
+    let x = std.f64.max(p.wide / 2.0 - w / 2.0, 34.0 + 236.0 + 90.0 * (g.party.len().to_f64() - 1.0))
+    let from = if g.radio_open { if g.radio.len() > 5 { g.radio.len() - 5 } else { 0 } } else { g.radio.len() - 1 }
+    let h = 18.0
+    for i in from..g.radio.len() { h += 22.0 + wrap(f, g.radio[i].text, 16.0, w - 32.0).len().to_f64() * 19.9 }
+    let y = p.tall - h - 18.0
+    panel(mut p, x, y, w, h, ink(PAPER, 0.9), ink(COOL, 0.8))
+    let at = y + 8.0
+    for i in from..g.radio.len() {
+        let _ = words(mut p, f, g.radio[i].title, x + 16.0, at, 14.0, ink(COOL, 1.0), 0.04)
+        at = column(mut p, f, g.radio[i].text, x + 16.0, at + 18.0, w - 32.0, 16.0, ink(WORDS, 1.0)) + 4.0
+    }
+}
+fn map_sheet(mut g: Game, mut p: Page, f: Font) {
+    let ship = aboard(here(g))
+    let w = if ship { 128.0 } else { 236.0 }
+    let h = if ship { 236.0 } else { 132.0 }
+    let x = p.wide - w - 18.0
+    let y = p.tall - h - 18.0
+    panel(mut p, x, y, w, h, ink(PAPER, 0.8), ink(LINE_C, 1.0))
+    let mid = if ship { v(37.0, 0.0, 0.8) } else { v(2.5, 0.0, 0.0) }
+    let k = if ship { 3.4 } else { 4.7 }
+    let me = here(g)
+    let now = room_at(g.world, me)
+    for r in g.world.rooms {
+        if r.ship != ship { continue }
+        let a = r.area
+        let on = r.id == now
+        let rx = x + w / 2.0 + (a.x0 - mid.x) * k
+        let ry = y + h / 2.0 + (a.z0 - mid.z) * k
+        quad(mut p, rx, ry, (a.x1 - a.x0) * k, (a.z1 - a.z0) * k, ink(if on { 0x3f6786u32 } else { 0x24405a }, 0.95))
+    }
+    let spot = goal_spot(g)
+    for e in g.politics.issues { for n in g.people { if n.actor == e.actor && n.ship == ship { let q = (x + w / 2.0 + (n.at.x - mid.x) * k, y + h / 2.0 + (n.at.z - mid.z) * k); quad(mut p, q.0 - 2.5, q.1 - 2.5, 5.0, 5.0, ink(PINK, 1.0)) } } }
+    if spot is .Some(s) { if aboard(s) == ship || g.mission.step.kind == "gate" { let q = (std.f64.clamp(x + w / 2.0 + (s.x - mid.x) * k, x + 8.0, x + w - 8.0), y + h / 2.0 + (s.z - mid.z) * k); badge(mut p, f, q.0, q.1, "", GOLD, 6.5) } }
+    let q = (x + w / 2.0 + (me.x - mid.x) * k, y + h / 2.0 + (me.z - mid.z) * k)
+    let (sn, cs) = std.f64.sin_cos(g.party[g.active].yaw)
+    tri(mut p, (q.0 + sn * 8.0, q.1 + cs * 8.0), (q.0 + cs * 4.0 - sn * 4.0, q.1 - sn * 4.0 - cs * 4.0), (q.0 - cs * 4.0 - sn * 4.0, q.1 + sn * 4.0 - cs * 4.0), ink(HOT, 1.0))
+}
+fn prompt(mut g: Game, mut p: Page, f: Font) {
+    let s = if g.mission.step.kind == "flight" && at_seat(g) { say("E · Parancsnoki állás: ${g.mission.step.title.hu}", "E · Command station: ${g.mission.step.title.en}").of(g.en) }
+        else if nearest(g) is .Some(i) { "E · ${name_of(g, g.people[i].actor)}" } else { return }
+    let w = measure(f, s, 19.0) + 40.0
+    let y = p.tall * 0.72
+    panel(mut p, (p.wide - w) / 2.0, y, w, 36.0, ink(PAPER, 0.92), ink(GOLD, 1.0))
+    centred(mut p, f, s, p.wide / 2.0, y + 5.0, 19.0, ink(WORDS, 1.0), 0.03)
+    if hit(mut p, "prompt", (p.wide - w) / 2.0, y, w, 36.0) { act(mut g) }
+}
+/// E: talk to who is near, or take the command station.
+fn act(mut g: Game) {
+    if g.picking || g.flight.is_some() || g.contact.is_some() { return }
+    if g.mission.step.kind == "flight" && at_seat(g) { take_off(mut g); return }
+    if nearest(g) is .Some(i) { open_talk(mut g, i) }
+}
+
+fn talk_sheet(mut g: Game, mut p: Page, f: Font) {
+    let .Some(i) = g.contact else { return }
+    let actor = g.people[i].actor
+    let w = 436.0
+    let x = p.wide - w - 18.0
+    let h = p.tall - 36.0
+    panel(mut p, x, 18.0, w, h, ink(PAPER, 0.93), ink(LINE_C, 1.0))
+    quad(mut p, x + 14.0, 32.0, 104.0, 112.0, ink(0x24405a, 1.0))
+    g.portraits.push(Portrait { actor, x: x + 14.0, y: 32.0, w: 104.0, h: 112.0, talk: true })
+    let _ = words(mut p, f, name_of(g, actor), x + 132.0, 30.0, 28.0, ink(WORDS, 1.0), 0.05)
+    let _ = words(mut p, f, role_line(g, actor), x + 132.0, 64.0, 14.0, ink(HOT, 1.0), 0.03)
+    let r = relation(g.politics, actor, g.politics.captain)
+    let _ = words(mut p, f, "${say("Viszony a kapitányhoz", "Towards the captain").of(g.en)}: ${(if actor == g.politics.captain { say("ő a kapitány", "is the captain") } else { bond(r) }).of(g.en)}", x + 132.0, 84.0, 15.0, ink(QUIET, 1.0), 0.0)
+    meter(mut p, x + 132.0, 108.0, w - 160.0, 5.0, (r.to_f64() + 100.0) / 200.0, ink(if r < -10 { PINK } else { COOL }, 1.0))
+    let _ = words(mut p, f, say("Esc: vissza", "Esc: leave").of(g.en), x + 132.0, 120.0, 14.0, ink(QUIET, 0.8), 0.0)
+    if hit(mut p, "leave", x + 132.0, 118.0, 90.0, 22.0) { close_talk(mut g); return }
+    // from below: the line one types, the answers to choose, what they are about; the talk gets the rest
+    let base = 18.0 + h - 52.0
+    panel(mut p, x + 14.0, base, w - 28.0, 38.0, ink(0x081019, 1.0), ink(if g.typed.is_empty() { LINE_C } else { COOL }, 1.0))
+    let shown = if g.typed.is_empty() { say("Írj neki, aztán Enter…", "Write something, then Enter…").of(g.en) } else { g.typed.clone() }
+    while measure(f, shown, 17.0) > w - 64.0 { let cut: u64 = 1; while !shown.is_char_boundary(cut) { cut += 1 }; shown = shown[cut..].clone() }
+    let end = words(mut p, f, shown, x + 26.0, base + 7.0, 17.0, ink(if g.typed.is_empty() { QUIET } else { WORDS }, 1.0), 0.0)
+    if std.f64.fract(g.time) < 0.55 && !g.typed.is_empty() { quad(mut p, x + 28.0 + end, base + 9.0, 2.0, 20.0, ink(COOL, 1.0)) }
+    let list = offers(g)
+    let quest = giver(g) == .Some(i)
+    let story = if quest { briefing(g) } else { "" }
+    let heading = if quest { g.mission.step.title.of(g.en) } else { "" }
+    if !quest { for e in g.politics.issues { if e.actor == actor { story = e.text.of(g.en); heading = e.title.of(g.en) } } }
+    let tall = 0.0
+    for k in 0..list.len() { tall += wrap(f, "${k + 1} · ${list[k].label}", 17.0, w - 54.0).len().to_f64() * 21.0 + 19.0 }
+    let about = if story.is_empty() { [] } else { wrap(f, story, 17.0, w - 56.0) }
+    if !about.is_empty() { tall += about.len().to_f64() * 21.1 + 50.0 }
+    let y = base - tall - 6.0
+    let top = 158.0
+    // the talk itself, its newest words above the answers
+    let at = y - 8.0
+    let k = g.told.len()
+    while k > 0 && at > top {
+        k -= 1
+        let t = g.told[k]
+        let lines = wrap(f, t.text, 17.0, w - 92.0)
+        let room = lines.len().to_f64() * 21.0 + 30.0
+        at -= room + 8.0
+        if at < top - 4.0 { break }
+        let left = if t.me { x + 46.0 } else { x + 14.0 }
+        panel(mut p, left, at, w - 60.0, room, ink(if t.me { 0x2a2017u32 } else { 0x17293b }, 1.0), ink(if t.me { HOT } else { LINE_C }, 0.55))
+        let _ = words(mut p, f, t.who, left + 14.0, at + 5.0, 13.0, ink(if t.me { HOT } else { COOL }, 1.0), 0.04)
+        for j in 0..lines.len() { let _ = words(mut p, f, lines[j], left + 14.0, at + 21.0 + j.to_f64() * 21.0, 17.0, ink(WORDS, 1.0), 0.0) }
+    }
+    if !about.is_empty() {
+        let hh = about.len().to_f64() * 21.1 + 40.0
+        quad(mut p, x + 14.0, y, w - 28.0, hh, ink(if quest { 0x2b2412u32 } else { 0x2b1624 }, 1.0))
+        quad(mut p, x + 14.0, y, 4.0, hh, ink(if quest { GOLD } else { PINK }, 1.0))
+        let _ = words(mut p, f, "${if quest { "?" } else { "!" }}  $heading", x + 28.0, y + 6.0, 18.0, ink(if quest { GOLD } else { PINK }, 1.0), 0.05)
+        for j in 0..about.len() { let _ = words(mut p, f, about[j], x + 28.0, y + 31.0 + j.to_f64() * 21.1, 17.0, ink(WORDS, 1.0), 0.0) }
+        y += hh + 10.0
+    }
+    for k in 0..list.len() {
+        let (go, next) = button(mut p, f, "offer$k", "${k + 1} · ${list[k].label}", x + 14.0, y, w - 28.0, k == 0 && list.len() == 1)
+        y = next
+        if go { accept(mut g, k); return }
+    }
+}
+
+fn flight_sheet(mut g: Game, mut p: Page, f: Font) {
+    let .Some(q) = g.flight else { return }
+    quad(mut p, 0.0, 0.0, p.wide, 54.0, ink(0x000000, 0.9))
+    quad(mut p, 0.0, p.tall - 84.0, p.wide, 84.0, ink(0x000000, 0.9))
+    let from = if g.en { place_name(q.from) } else { q.from.clone() }
+    let to = if g.en { place_name(q.to) } else { q.to.clone() }
+    let phase = if q.t < 0.2 { say("Leválás, pálya beállítása…", "Undocking, setting the course…") } else if q.t < 0.34 { say("Kvantumpajzs a tatnál · SNP készenlétben", "Quantum shield aft · SNP on standby") } else if q.t < 0.73 { if q.jump { say("SNP · inverziós ugrás", "SNP · inversion jump") } else { say("Utazás a kijelölt pályán…", "Under way on the plotted course…") } } else { say("Lassítás és helyzetellenőrzés…", "Slowing down, checking the position…") }
+    centred(mut p, f, "${g.mission.step.title.of(g.en)}", p.wide / 2.0, 12.0, 24.0, ink(WORDS, 1.0), 0.05)
+    let x = p.wide * 0.2
+    let w = p.wide * 0.6
+    let y = p.tall - 44.0
+    let _ = words(mut p, f, from, x, y - 28.0, 17.0, ink(QUIET, 1.0), 0.02)
+    let _ = words(mut p, f, to, x + w - measure(f, to, 17.0), y - 28.0, 17.0, ink(WORDS, 1.0), 0.02)
+    centred(mut p, f, phase.of(g.en), p.wide / 2.0, y + 8.0, 17.0, ink(if q.jump && q.t > 0.34 && q.t < 0.73 { COOL } else { HOT }, 1.0), 0.03)
+    meter(mut p, x, y, w, 4.0, q.t, ink(HOT, 1.0))
+    badge(mut p, f, x + w * q.t, y + 2.0, "", HOT, 8.0)
+    let skip = say("Szóköz: ugrás a végére", "Space: skip").of(g.en)
+    let _ = words(mut p, f, skip, p.wide - measure(f, skip, 14.0) - 20.0, p.tall - 28.0, 14.0, ink(QUIET, 0.8), 0.0)
+}
+
+fn pick_sheet(mut g: Game, mut p: Page, f: Font) {
+    let x = 26.0
+    let w = 700.0
+    let _ = words(mut p, f, "WYOMING · 7Q", x, 16.0, 50.0, ink(WORDS, 1.0), 0.06)
+    let _ = words(mut p, f, say("Five Percent Quest · a Wyoming állomás legénysége és a 7-es Kvadráns utazása", "Five Percent Quest · the crew of Wyoming station and the voyage of the 7th Quadrant").of(g.en), x, 74.0, 18.0, ink(QUIET, 1.0), 0.0)
+    let names = [say("A hajó", "The ship"), say("Wyoming", "Wyoming"), say("UP Labor", "UP Lab"), say("Robotok", "Robots")]
+    let tx = x
+    for i in 0..4u64 {
+        let s = names[i].of(g.en)
+        let tw = measure(f, s, 18.0) + 34.0
+        let on = g.filter == i
+        panel(mut p, tx, 106.0, tw, 32.0, ink(if on { HOT } else { PAPER }, if on { 1.0 } else { 0.85 }), ink(if on { HOT } else { LINE_C }, 1.0))
+        let _ = words(mut p, f, s, tx + 15.0, 110.0, 18.0, ink(if on { 0x14100cu32 } else { WORDS }, 1.0), 0.04)
+        if hit(mut p, "filter$i", tx, 106.0, tw, 32.0) { g.filter = i; ring(mut g, 1, 0.1) }
+        tx += tw + 8.0
+    }
+    let cw = (w - 7.0 * 8.0) / 8.0
+    let ch = (p.tall - 166.0 - 26.0 - 8.0) / 2.0
+    if ch > 236.0 { ch = 236.0 }
+    let k: u64 = 0
+    for i in 0..g.book.actors.len() {
+        if g.book.actors[i].sheet != g.filter { continue }
+        let cx = x + (k % 8).to_f64() * (cw + 8.0)
+        let cy = 150.0 + (k / 8).to_f64() * (ch + 8.0)
+        k += 1
+        let on = g.chosen.contains(i)
+        let hot = over(p, cx, cy, cw, ch)
+        panel(mut p, cx, cy, cw, ch, ink(if on { 0x3a2a18u32 } else if hot { 0x1f3a52 } else { PAPER }, 0.94), ink(if on { HOT } else { LINE_C }, 1.0))
+        let label = wrap(f, name_of(g, i), 14.0, cw - 10.0)
+        g.portraits.push(Portrait { actor: i, x: cx + 3.0, y: cy + 3.0, w: cw - 6.0, h: ch - 48.0, talk: hot })
+        for j in 0..std.num.min(label.len(), 2u64) { centred(mut p, f, label[j], cx + cw / 2.0, cy + ch - 41.0 + j.to_f64() * 16.0 + (if label.len() == 1 { 8.0 } else { 0.0 }), 14.0 * std.f64.min(1.0, (cw - 8.0) / measure(f, label[j], 14.0)), ink(if on { GOLD } else { WORDS }, 1.0), 0.03) }
+        // the captain's star, in the corner of the card
+        let cap = g.captain == i
+        let star = over(p, cx + cw - 26.0, cy + 2.0, 24.0, 24.0)
+        p.on_top = true
+        if cap || hot { badge(mut p, f, cx + cw - 14.0, cy + 14.0, "K", if cap { GOLD } else if star { WORDS } else { LINE_C }, 11.0) }
+        p.on_top = false
+        if !g.started && hit(mut p, "captain$i", cx + cw - 26.0, cy + 2.0, 24.0, 24.0) { g.captain = i; ring(mut g, 1, 0.1) }
+        else if hit(mut p, "actor$i", cx, cy, cw, ch) {
+            ring(mut g, 1, 0.1)
+            if on { let at = g.chosen.find_index({ c => c == i }) ?? 0; let _ = try g.chosen.remove(at) }
+            else if g.chosen.len() < 3 { g.chosen.push(i) } else { tell(mut g, say("Egyszerre legfeljebb három szereplőt választhatsz.", "Three characters at most.")) }
+        }
+        if hot { about_sheet(mut g, mut p, f, i) }
+    }
+    // the start
+    let bx = p.wide - 330.0
+    let by = p.tall - 214.0
+    panel(mut p, bx, by, 304.0, 188.0, ink(PAPER, 0.92), ink(LINE_C, 1.0))
+    title(mut p, f, say("Kivel indulsz?", "Who will you travel with?").of(g.en), bx + 16.0, by + 10.0)
+    let _ = column(mut p, f, if g.chosen.is_empty() { say("Válassz 1–3 szereplőt. A K jellel a 64 közül bárkit kinevezhetsz kapitánynak.", "Pick 1–3 characters. The K mark appoints any of the 64 as captain.").of(g.en) } else {
+        let list = ""
+        for c in g.chosen { if !list.is_empty() { list.push(", ") }; list.push(name_of(g, c)) }
+        "${g.chosen.len()}/3 · $list"
+    }, bx + 16.0, by + 28.0, 272.0, 16.0, ink(WORDS, 1.0))
+    let _ = words(mut p, f, "${say("Kapitány", "Captain").of(g.en)}: ${name_of(g, if g.started { g.politics.captain } else { g.captain })}", bx + 16.0, by + 100.0, 17.0, ink(GOLD, 1.0), 0.04)
+    let (go, _) = button(mut p, f, "start", if g.started { say("Vissza a játékba  →", "Back to the game  →").of(g.en) } else { say("Belépés  →", "Enter  →").of(g.en) }, bx + 14.0, by + 132.0, 206.0, true)
+    let (lang, _) = button(mut p, f, "language", if g.en { "HU" } else { "EN" }, bx + 230.0, by + 132.0, 60.0, false)
+    if lang { g.en = !g.en }
+    if go { begin(mut g) }
+}
+fn about_sheet(mut g: Game, mut p: Page, f: Font, i: u64) {
+    let a = g.book.actors[i]
+    let x = p.wide - 330.0
+    let lines = wrap(f, "„${a.sample.of(g.en)}”", 16.0, 272.0)
+    let work = wrap(f, a.work.of(g.en), 16.0, 272.0)
+    let h = 78.0 + (lines.len() + work.len()).to_f64() * 20.0
+    panel(mut p, x, 106.0, 304.0, h, ink(PAPER, 0.92), ink(HOT, 1.0))
+    let _ = words(mut p, f, name_of(g, i), x + 16.0, 112.0, 23.0, ink(WORDS, 1.0), 0.05)
+    let _ = words(mut p, f, a.role, x + 16.0, 140.0, 13.0, ink(HOT, 1.0), 0.04)
+    let y = 160.0
+    for l in work { let _ = words(mut p, f, l, x + 16.0, y, 16.0, ink(WORDS, 1.0), 0.0); y += 20.0 }
+    y += 8.0
+    for l in lines { let _ = words(mut p, f, l, x + 16.0, y, 16.0, ink(QUIET, 1.0), 0.0); y += 20.0 }
+}
+fn help_sheet(mut g: Game, mut p: Page, f: Font) {
+    let rows = [
+        ("WASD · ← ↑ ↓ →", say("járás", "walk")), ("Shift", say("futás", "run")), (say("egér húzása · Q", "drag the mouse · Q").of(g.en), say("kamera forgatása", "turn the camera")), (say("görgő", "wheel").of(g.en), say("közelítés", "zoom")),
+        ("E", say("beszélgetés, parancsnoki állás", "talk, command station")), ("1 2 3", say("váltás a szereplők között, válasz beszélgetés közben", "change character; answer in a talk")), ("R", say("fedélzeti rádió", "ship radio")), ("M", say("térkép", "map")),
+        ("P", say("fedélzeti politika részletei", "crew politics in detail")), ("C", say("csere: új szereplők", "change the party")), ("L", say("magyar / English", "magyar / English")), ("F11 · F12", say("teljes képernyő · képernyőkép", "full screen · screenshot")), ("Esc", say("vissza; kétszer: kilépés", "back; twice: quit"))
+    ]
+    let w = 560.0
+    let h = 64.0 + rows.len().to_f64() * 25.0
+    let x = (p.wide - w) / 2.0
+    let y = (p.tall - h) / 2.0
+    panel(mut p, x, y, w, h, ink(PAPER, 0.97), ink(HOT, 1.0))
+    title(mut p, f, say("Súgó", "Help").of(g.en), x + 20.0, y + 14.0)
+    let at = y + 40.0
+    for r in rows {
+        let _ = words(mut p, f, r.0, x + 20.0, at, 17.0, ink(GOLD, 1.0), 0.03)
+        let _ = words(mut p, f, r.1.of(g.en), x + 210.0, at, 17.0, ink(WORDS, 1.0), 0.0)
+        at += 25.0
+    }
+}

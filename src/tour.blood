@@ -1,0 +1,146 @@
+namespace wyoming
+
+// --tour FOLDER: the game plays itself through, with pictures on the way. It is the test of the whole.
+struct Lost { why: str }
+
+/// The walk from here to a point over the floor, as the cells of a breadth-first search.
+fn way_to(w: World, from: V, to: V, near: f64, open: bool) -> Vec<V> {
+    let start = (std.f64.round(from.x * 4.0).to_i64(), std.f64.round(from.z * 4.0).to_i64())
+    let list: Vec<((i64, i64), u64)> = [(start, 0)]
+    let seen: Set<i64> = Set.new()
+    for x in -1..2i64 { for z in -1..2i64 { if legal(w, (start.0 + x).to_f64() / 4.0, (start.1 + z).to_f64() / 4.0, open) { list.push(((start.0 + x, start.1 + z), 0)) } } }
+    let i: u64 = 0
+    while i < list.len() {
+        let (c, _) = list[i]
+        let p = v(c.0.to_f64() / 4.0, 0.0, c.1.to_f64() / 4.0)
+        if flat_distance(p, to) < near {
+            let out: Vec<V> = []
+            let k = i
+            while k > 0 { let q = list[k].0; out.push(v(q.0.to_f64() / 4.0, 0.0, q.1.to_f64() / 4.0)); k = list[k].1 }
+            out.reverse()
+            return out
+        }
+        for d in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] {
+            let n = (c.0 + d.0, c.1 + d.1)
+            if legal(w, n.0.to_f64() / 4.0, n.1.to_f64() / 4.0, open) && seen.insert(n.0 * 100000 + n.1) { list.push((n, i)) }
+        }
+        i += 1
+    }
+    []
+}
+/// Walks there with the keys, as a player does.
+fn stroll(mut g: Game, to: V, near: f64) fails { Lost } {
+    let path = way_to(g.world, here(g), to, near, can_cross(g.mission))
+    if path.is_empty() && flat_distance(here(g), to) > near { fail Lost { why: "no way to ${std.f64.round(to.x).to_i64()}, ${std.f64.round(to.z).to_i64()} for ${g.mission.step.id}" } }
+    let index = g.mission.index
+    g.yaw = 0.0
+    for q in path {
+        let left: u64 = 900
+        while flat_distance(here(g), q) > 0.05 {
+            let p = here(g)
+            for k in [4u64, 7, 22, 26] { g.keys[k] = false }
+            if q.x - p.x > 0.015 { g.keys[7] = true }
+            if p.x - q.x > 0.015 { g.keys[4] = true }
+            if q.z - p.z > 0.015 { g.keys[22] = true }
+            if p.z - q.z > 0.015 { g.keys[26] = true }
+            update(mut g, 0.006)
+            if g.mission.index != index { break }
+            left -= 1
+            if left == 0 { fail Lost { why: "stuck at ${std.f64.round(here(g).x * 100.0).to_i64()}, ${std.f64.round(here(g).z * 100.0).to_i64()} before ${std.f64.round(q.x * 100.0).to_i64()}, ${std.f64.round(q.z * 100.0).to_i64()} on the way to ${g.mission.step.id}" } }
+        }
+    }
+    for k in [4u64, 7, 22, 26] { g.keys[k] = false }
+}
+struct Album { folder: str, n: u64 }
+fn picture(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, mut album: Album, name: str) needs { Gl, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, NoWindow } {
+    for _ in 0..40u64 { let _ = eye_of(mut g, 1.7778, 0.05) }
+    draw_frame(mut g, a, mut r, mut p, f, s, 0.02)?
+    album.n += 1
+    save_picture(s, "${album.folder}/${100 + album.n}-$name.png")?
+    std.sys.Stdio.write_out("${album.n} $name · ${g.mission.step.id}\n")?
+}
+fn rest(mut g: Game, seconds: f64) { for _ in 0..(seconds * 50.0).to_u64() { update(mut g, 0.02) } }
+
+fn take_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, folder: str) -> u8 needs { Gl, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, NoWindow, Lost } {
+    let album = Album { folder: folder.clone(), n: 0 }
+    std.sys.Fs.make_dir_all(folder)?
+    g.chosen = [actor_index(g.book, "crew.pilot"), actor_index(g.book, "robot.bartender")]
+    g.time = 3.0
+    p.mouse = v(300.0, 220.0, 0.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "pick")?
+    p.mouse = v(-1.0, -1.0, 0.0)
+    begin(mut g)
+    rest(mut g, 6.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "hall")?
+    let voyage = g.mission.voyage
+    let steps: u64 = 0
+    while g.mission.voyage < voyage + 2 {
+        steps += 1
+        if steps > 60 { fail Lost { why: "the mission does not move on from ${g.mission.step.id}" } }
+        let step = g.mission.step.clone()
+        let first = album.n < 40
+        match step.kind {
+            "talk" | "choice" => {
+                let .Some(i) = giver(g) else { fail Lost { why: "nobody gives ${step.id}" } }
+                stroll(mut g, g.people[i].at, REACH - 0.3)?
+                g.yaw = 0.35
+                rest(mut g, 0.6)
+                if first && g.mission.total == 0 { picture(mut g, a, mut r, mut p, f, s, mut album, "at-${step.id}")? }
+                open_talk(mut g, i)
+                if step.id == "briefing" { g.swallow = false; g.typed = "Honnan van az SNP hajtás?"; ask(mut g) }
+                rest(mut g, 0.6)
+                if first && g.mission.total < 2 { picture(mut g, a, mut r, mut p, f, s, mut album, "talk-${step.id}")? }
+                accept(mut g, if step.kind == "choice" { 1 } else { 0 })
+                close_talk(mut g)
+            }
+            "gate" => {
+                let .Some(goal) = goal_spot(g) else { fail Lost { why: "no gate" } }
+                if step.id == "board" { stroll(mut g, v(21.0, 0.0, 6.0), 0.4)?; g.yaw = 0.35; rest(mut g, 0.5); picture(mut g, a, mut r, mut p, f, s, mut album, "tube")? }
+                stroll(mut g, goal, 0.3)?
+                rest(mut g, 0.3)
+            }
+            _ => {
+                stroll(mut g, seat_of(g.world), 1.2)?
+                g.yaw = 0.35
+                rest(mut g, 0.5)
+                if step.id == "launch" { picture(mut g, a, mut r, mut p, f, s, mut album, "bridge")? }
+                act(mut g)
+                if g.flight.is_none() { fail Lost { why: "the seat does not start ${step.id}" } }
+                for k in [0.10f64, 0.24, 0.45, 0.80, 0.93] {
+                    while (if g.flight is .Some(q) { q.t < k } else { false }) { update(mut g, 0.02) }
+                    if g.mission.voyage == voyage { picture(mut g, a, mut r, mut p, f, s, mut album, "fly-${step.id}")? }
+                }
+                while g.flight.is_some() { update(mut g, 0.02) }
+                rest(mut g, 0.4)
+            }
+        }
+        if g.mission.step.id == step.id && g.mission.step.title.hu == step.title.hu { fail Lost { why: "${step.id} did not end" } }
+    }
+    // every issue of the crew can be settled where it stands
+    let left: u64 = 12
+    while !g.politics.issues.is_empty() && left > 0 {
+        left -= 1
+        let who = g.politics.issues[0].actor
+        let i = g.people.find_index({ n => n.actor == who }) ?? 0
+        if g.people[i].ship != aboard(here(g)) { break }
+        stroll(mut g, g.people[i].at, REACH - 0.3)?
+        open_talk(mut g, i)
+        if left == 11 { picture(mut g, a, mut r, mut p, f, s, mut album, "issue")? }
+        accept(mut g, offers(g).len() - 1)
+        close_talk(mut g)
+    }
+    for q in [("gate", 0.6f64), ("hangar", 0.35), ("engine", 0.35), ("core", 2.6), ("sample", 0.35), ("hab", 0.35)] {
+        for room in g.world.rooms.clone() {
+            if room.id != q.0 || room.ship != aboard(here(g)) { continue }
+            stroll(mut g, v((room.area.x0 + room.area.x1) / 2.0, 0.0, (room.area.z0 + room.area.z1) / 2.0), 3.0)?
+            g.yaw = q.1
+            rest(mut g, 1.0)
+            picture(mut g, a, mut r, mut p, f, s, mut album, "room-${q.0}")?
+            break
+        }
+    }
+    let e = Gl.error()
+    if e != 0 { fail Lost { why: "OpenGL error $e" } }
+    std.sys.Stdio.write_out("The tour is over: ${g.mission.total} cases, voyage ${g.mission.voyage}, no errors.\n")?
+    0
+}

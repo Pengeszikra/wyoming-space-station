@@ -1,0 +1,132 @@
+namespace wyoming
+
+@derive(Copy)
+struct V { x: f64, y: f64, z: f64 }
+@inline
+fn v(x: f64, y: f64, z: f64) -> V { V { x, y, z } }
+fn add(a: V, b: V) -> V { v(a.x + b.x, a.y + b.y, a.z + b.z) }
+fn sub(a: V, b: V) -> V { v(a.x - b.x, a.y - b.y, a.z - b.z) }
+fn scale(a: V, s: f64) -> V { v(a.x * s, a.y * s, a.z * s) }
+fn mix(a: V, b: V, t: f64) -> V { add(scale(a, 1.0 - t), scale(b, t)) }
+fn dot(a: V, b: V) -> f64 { a.x * b.x + a.y * b.y + a.z * b.z }
+fn cross(a: V, b: V) -> V { v(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) }
+fn long(a: V) -> f64 { std.f64.sqrt(dot(a, a)) }
+fn unit(a: V) -> V { scale(a, 1.0 / std.f64.max(1e-12, long(a))) }
+fn flat_distance(a: V, b: V) -> f64 { std.f64.hypot(a.x - b.x, a.z - b.z) }
+fn sat(x: f64) -> f64 { std.f64.clamp(x, 0.0, 1.0) }
+fn ease(x: f64) -> f64 { let t = sat(x); t * t * (3.0 - 2.0 * t) }
+/// Towards b, the same whatever the frame rate.
+fn follow(a: f64, b: f64, rate: f64, dt: f64) -> f64 { b + (a - b) * std.f64.exp(0.0 - rate * dt) }
+fn turn_towards(a: f64, b: f64, rate: f64, dt: f64) -> f64 {
+    let d = std.f64.rem_euclid(b - a + std.f64.PI, std.f64.TAU) - std.f64.PI
+    a + d * (1.0 - std.f64.exp(0.0 - rate * dt))
+}
+
+/// A place in space: three axes and an origin.
+@derive(Copy)
+struct Place { x: V, y: V, z: V, o: V }
+fn home() -> Place { Place { x: v(1.0, 0.0, 0.0), y: v(0.0, 1.0, 0.0), z: v(0.0, 0.0, 1.0), o: v(0.0, 0.0, 0.0) } }
+fn way(p: Place, a: V) -> V { add(add(scale(p.x, a.x), scale(p.y, a.y)), scale(p.z, a.z)) }
+fn at(p: Place, a: V) -> V { add(p.o, way(p, a)) }
+fn join(p: Place, q: Place) -> Place { Place { x: way(p, q.x), y: way(p, q.y), z: way(p, q.z), o: at(p, q.o) } }
+fn moved(o: V) -> Place { Place { o, ..home() } }
+fn sized(s: f64) -> Place { Place { x: v(s, 0.0, 0.0), y: v(0.0, s, 0.0), z: v(0.0, 0.0, s), o: v(0.0, 0.0, 0.0) } }
+fn spun(c: [f64; 6], p: V) -> V {
+    let y = p.y * c[0] - p.z * c[1]
+    let z = p.y * c[1] + p.z * c[0]
+    let x = p.x * c[2] + z * c[3]
+    let w = z * c[2] - p.x * c[3]
+    v(x * c[4] - y * c[5], x * c[5] + y * c[4], w)
+}
+/// Turned about x, then y, then z (the order of the figures' poses).
+fn turned(a: V) -> Place {
+    let (sx, cx) = std.f64.sin_cos(a.x)
+    let (sy, cy) = std.f64.sin_cos(a.y)
+    let (sz, cz) = std.f64.sin_cos(a.z)
+    let c = [cx, sx, cy, sy, cz, sz]
+    Place { x: spun(c, v(1.0, 0.0, 0.0)), y: spun(c, v(0.0, 1.0, 0.0)), z: spun(c, v(0.0, 0.0, 1.0)), o: v(0.0, 0.0, 0.0) }
+}
+/// Turned by `a` about a point that stays where it is.
+fn pivot(point: V, a: V) -> Place {
+    let t = turned(a)
+    t.o = sub(point, way(t, point))
+    t
+}
+/// Standing at o, looking along yaw (0: +z).
+fn stand(o: V, yaw: f64) -> Place { Place { o, ..turned(v(0.0, yaw, 0.0)) } }
+
+/// Column major, as OpenGL reads it.
+fn push_place(mut out: Vec<f32>, p: Place) {
+    for a in [p.x, p.y, p.z] {
+        out.push(a.x.to_f32())
+        out.push(a.y.to_f32())
+        out.push(a.z.to_f32())
+        out.push(0.0f32)
+    }
+    out.push(p.o.x.to_f32())
+    out.push(p.o.y.to_f32())
+    out.push(p.o.z.to_f32())
+    out.push(1.0f32)
+}
+
+/// Where the eye is and how it sees: right, up and back are the axes of the camera.
+@derive(Copy)
+struct Eye { at: V, right: V, up: V, back: V, tall: f64, wide: f64, near: f64, far: f64 }
+fn look(from: V, to: V, degrees: f64, aspect: f64, near: f64, far: f64) -> Eye {
+    let back = unit(sub(from, to))
+    let right = unit(cross(v(0.0, 1.0, 0.0), back))
+    let tall = std.f64.tan(degrees * std.f64.PI / 360.0)
+    Eye { at: from, right, up: cross(back, right), back, tall, wide: tall * aspect, near, far }
+}
+fn eye_matrix(e: Eye) -> Vec<f32> {
+    let a = (e.far + e.near) / (e.near - e.far)
+    let b = 2.0 * e.far * e.near / (e.near - e.far)
+    let r = scale(e.right, 1.0 / e.wide)
+    let u = scale(e.up, 1.0 / e.tall)
+    let rows: [[f64; 4]; 4] = [
+        [r.x, r.y, r.z, 0.0 - dot(r, e.at)],
+        [u.x, u.y, u.z, 0.0 - dot(u, e.at)],
+        [a * e.back.x, a * e.back.y, a * e.back.z, b - a * dot(e.back, e.at)],
+        [0.0 - e.back.x, 0.0 - e.back.y, 0.0 - e.back.z, dot(e.back, e.at)]
+    ]
+    columns(rows)
+}
+fn box_matrix(e: Eye, half: f64) -> Vec<f32> { // a parallel view (the sun's)
+    let r = scale(e.right, 1.0 / half)
+    let u = scale(e.up, 1.0 / half)
+    let a = 0.0 - 2.0 / (e.far - e.near)
+    let b = 0.0 - (e.far + e.near) / (e.far - e.near)
+    let rows: [[f64; 4]; 4] = [
+        [r.x, r.y, r.z, 0.0 - dot(r, e.at)],
+        [u.x, u.y, u.z, 0.0 - dot(u, e.at)],
+        [a * e.back.x, a * e.back.y, a * e.back.z, b - a * dot(e.back, e.at)],
+        [0.0, 0.0, 0.0, 1.0]
+    ]
+    columns(rows)
+}
+fn columns(rows: [[f64; 4]; 4]) -> Vec<f32> {
+    let out: Vec<f32> = []
+    for c in 0..4u64 { for r in 0..4u64 { out.push(rows[r][c].to_f32()) } }
+    out
+}
+/// Where a point stands in the picture (0..1 from the top left) and how far ahead; behind the eye the depth is negative.
+fn seen(e: Eye, p: V) -> V {
+    let d = sub(p, e.at)
+    let ahead = 0.0 - dot(d, e.back)
+    let w = std.f64.max(0.01, std.f64.abs(ahead))
+    v(0.5 + 0.5 * dot(d, e.right) / (w * e.wide), 0.5 - 0.5 * dot(d, e.up) / (w * e.tall), ahead)
+}
+
+test "a turned place carries its points" {
+    let p = stand(v(1.0, 0.0, 2.0), std.f64.HALF_PI)
+    let q = at(p, v(0.0, 0.0, 1.0))
+    assert std.f64.abs(q.x - 2.0) < 1e-9 && std.f64.abs(q.z - 2.0) < 1e-9
+    let r = at(pivot(v(0.0, 5.0, 0.0), v(1.0, 0.0, 0.0)), v(0.0, 5.0, 0.0))
+    assert std.f64.abs(r.y - 5.0) < 1e-9
+}
+test "the middle of the view is the middle of the picture" {
+    let e = look(v(0.0, 3.0, 8.0), v(0.0, 1.0, 0.0), 50.0, 1.6, 0.1, 100.0)
+    let s = seen(e, v(0.0, 1.0, 0.0))
+    assert std.f64.abs(s.x - 0.5) < 1e-9 && std.f64.abs(s.y - 0.5) < 1e-9 && s.z > 8.0
+    assert seen(e, v(0.0, 3.0, 20.0)).z < 0.0
+}

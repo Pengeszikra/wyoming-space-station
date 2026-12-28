@@ -1,0 +1,125 @@
+namespace wyoming
+
+/// Everything read from the models folder, on the graphics card; bodies are found by name.
+struct Assets { bodies: Vec<Body>, index: Map<str, u64>, marks: Vec<Mark>, ship_marks: u64 }
+
+struct Wanted { name: str, text: str, ink: bool, roofs: bool }
+struct Made { name: str, shape: Option<Shape>, why: str }
+
+fn make(w: Wanted) -> Made {
+    try { Made { name: w.name.clone(), shape: .Some(read_shape(w.text, w.ink, w.roofs)?), why: "" } } catch { BadScene { why } => Made { name: w.name.clone(), shape: .None, why } }
+}
+fn wanted(folder: str, name: str, ink: bool, roofs: bool) -> Wanted needs { std.sys.Fs } fails { BadScene } {
+    let path = "$folder/$name.3draft"
+    let text = std.sys.Fs.read_text(path) catch { _ => fail BadScene { why: "cannot read $path" } }
+    Wanted { name: name.replace("cast/", ""), text, ink, roofs }
+}
+fn dome_point(i: u64, j: u64) -> (V, f64, f64) { let r = i.to_f64() / 12.0
+        let a = j.to_f64() / 36.0 * std.f64.TAU
+        let (sn, cs) = std.f64.sin_cos(a)
+        (v(cs * r, sn * r, 0.32 * r * r), cs * r * 0.5 + 0.5, sn * r * 0.5 + 0.5) }
+fn grit(x: f64, y: f64, z: f64) -> f64 { let q = std.f64.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; q - std.f64.floor(q) }
+fn cube_point(f: u64, a: f64, b: f64) -> V { let p = match f { 0 => v(1.0, a, b), 1 => v(-1.0, b, a), 2 => v(b, 1.0, a), 3 => v(a, -1.0, b), 4 => v(a, b, 1.0), _ => v(b, a, -1.0) }
+        unit(p) }
+/// The dome of the shield and a quiet asteroid field are made here, from numbers.
+fn dome() -> Shape {
+    let s = Shape { verts: std.bytes.Bytes.new(), lines: std.bytes.Bytes.new(), ranges: [], joints: [], marks: [], lo: v(-1.0, -1.0, -1.0), hi: v(1.0, 1.0, 1.0) }
+    let rows: u64 = 12
+    let cols: u64 = 36
+    for i in 0..rows {
+        for j in 0..cols {
+            for q in [(i, j), (i + 1, j), (i + 1, j + 1), (i, j), (i + 1, j + 1), (i, j + 1)] {
+                let (p, a, b) = dome_point(q.0, q.1)
+                push_corner(mut s.verts, p, v(0.0, 0.0, 1.0), Paint { r: byte_of(a), g: byte_of(b), b: 255, a: 255, metal: 0, rough: 0, emit: 0 }, 255, Hold { joints: [0, 0, 0, 0], weights: [255, 0, 0, 0] })
+            }
+        }
+    }
+    s.ranges.push(Range { name: "all", first: 0, count: s.verts.len() / VERTEX, glass: 0, glass_count: 0, line: 0, line_count: 0 })
+    s
+}
+fn noise(p: V) -> f64 { // smooth, 0..1
+    let i = v(std.f64.floor(p.x), std.f64.floor(p.y), std.f64.floor(p.z))
+    let f = v(ease(p.x - i.x), ease(p.y - i.y), ease(p.z - i.z))
+    let sum = 0.0
+    for c in 0..8u64 {
+        let dx = (c & 1).to_f64()
+        let dy = ((c >> 1) & 1).to_f64()
+        let dz = ((c >> 2) & 1).to_f64()
+        let w = (if dx > 0.5 { f.x } else { 1.0 - f.x }) * (if dy > 0.5 { f.y } else { 1.0 - f.y }) * (if dz > 0.5 { f.z } else { 1.0 - f.z })
+        sum += w * grit(i.x + dx, i.y + dy, i.z + dz)
+    }
+    sum
+}
+fn layers(p: V) -> f64 { noise(p) * 0.55 + noise(scale(p, 2.1)) * 0.28 + noise(scale(p, 4.3)) * 0.17 }
+/// Seas, coasts, forests and deserts, ice, and clouds over them.
+fn earth_color(p: V, h: f64) -> V {
+    let wet = layers(add(scale(p, 5.0), v(7.0, 3.0, 1.0)))
+    let cloud = layers(add(scale(v(p.x, p.y * 2.2, p.z), 6.0), v(2.0, 9.0, 4.0)))
+    let ground = if std.f64.abs(p.y) + (h - 0.5) * 0.5 > 0.9 { v(0.93, 0.96, 0.97) }
+        else if h < 0.50 { mix(v(0.10, 0.27, 0.44), v(0.19, 0.49, 0.60), sat((h - 0.38) * 9.0)) }
+        else if h < 0.515 { v(0.72, 0.68, 0.48) }
+        else { mix(v(0.63, 0.55, 0.36), v(0.33, 0.49, 0.30), sat((wet - 0.40) * 7.0)) }
+    if cloud > 0.60 { mix(ground, v(0.93, 0.95, 0.96), sat((cloud - 0.58) * 11.0)) } else { ground }
+}
+/// A faceted planet or rock of radius 1: colours by height and latitude.
+fn globe(kind: u64, size: u64) -> Shape {
+    let s = Shape { verts: std.bytes.Bytes.new(), lines: std.bytes.Bytes.new(), ranges: [], joints: [], marks: [], lo: v(-1.0, -1.0, -1.0), hi: v(1.0, 1.0, 1.0) }
+    let n = size.to_f64()
+    for f in 0..6u64 {
+        for i in 0..size {
+            for j in 0..size {
+                let a = std.f64.tan((i.to_f64() / n - 0.5) * std.f64.HALF_PI)
+                let b = std.f64.tan((j.to_f64() / n - 0.5) * std.f64.HALF_PI)
+                let c = std.f64.tan(((i + 1).to_f64() / n - 0.5) * std.f64.HALF_PI)
+                let d = std.f64.tan(((j + 1).to_f64() / n - 0.5) * std.f64.HALF_PI)
+                let q = [cube_point(f, a, b), cube_point(f, c, b), cube_point(f, c, d), cube_point(f, a, d)]
+                for t in [[0u64, 1, 2], [0u64, 2, 3]] {
+                    let pts: Vec<V> = []
+                    let mid = v(0.0, 0.0, 0.0)
+                    for k in t {
+                        let tall = if kind == 2 { 0.65 + layers(scale(q[k], 1.7)) * 0.8 } else { 1.0 + std.f64.max(0.0, layers(scale(q[k], 3.0)) - 0.5) * 0.05 }
+                        pts.push(scale(q[k], tall))
+                        mid = add(mid, q[k])
+                    }
+                    mid = unit(mid)
+                    let h = layers(scale(mid, 3.0))
+                    let grain = noise(scale(mid, 40.0)) * 0.10 + 0.95
+                    let color = if kind == 1 { // Ross 128 b, as it is imagined: rust, ice at the poles, a dark sea
+                        let ice = std.f64.abs(mid.y) + (h - 0.5) * 0.7
+                        if ice > 0.86 { v(0.93, 0.90, 0.86) } else if h < 0.42 { v(0.16, 0.25, 0.30) } else if h < 0.47 { v(0.42, 0.33, 0.28) } else { mix(v(0.70, 0.36, 0.20), v(0.88, 0.66, 0.42), sat((h - 0.47) * 4.5)) }
+                    } else if kind == 0 { earth_color(mid, h) } else { mix(v(0.30, 0.27, 0.25), v(0.52, 0.46, 0.40), h) }
+                    let w = unit(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])))
+                    let out = dot(w, mid) > 0.0
+                    let paint = Paint { r: byte_of(color.x * grain), g: byte_of(color.y * grain), b: byte_of(color.z * grain), a: 255, metal: 0, rough: 200, emit: 0 }
+                    for k in 0..3u64 { push_corner(mut s.verts, pts[if out { k } else { 2 - k }], if out { w } else { scale(w, -1.0) }, paint, 0, Hold { joints: [0, 0, 0, 0], weights: [255, 0, 0, 0] }) }
+                }
+            }
+        }
+    }
+    s.ranges.push(Range { name: "all", first: 0, count: s.verts.len() / VERTEX, glass: 0, glass_count: 0, line: 0, line_count: 0 })
+    s
+}
+
+fn load_assets(folder: str, cast: Vec<str>) -> Assets needs { std.sys.Fs, Gl, std.tasks.Tasks } fails { BadScene } {
+    let list: Vec<Wanted> = [wanted(folder, "station", true, true)?, wanted(folder, "ship", true, true)?, wanted(folder, "drone", true, false)?, wanted(folder, "lander", true, false)?, wanted(folder, "miner", true, false)?, wanted(folder, "door", true, false)?, wanted(folder, "chip", false, false)?]
+    for id in cast { list.push(wanted(folder, if id.starts_with("robot.") { id } else { "cast/$id" }, true, false)?) }
+    let made = std.tasks.par_map_dynamic(list.view_of(), 1) { w => make(w) }
+    let a = Assets { bodies: [], index: Map.new(), marks: [], ship_marks: 0 }
+    for m in made {
+        let .Some(s) = m.shape else { fail BadScene { why: "${m.name}: ${m.why}" } }
+        if m.name == "ship" { a.ship_marks = a.marks.len() }
+        if m.name == "station" || m.name == "ship" { for q in s.marks { a.marks.push(q.clone()) } }
+        a.index.insert(m.name.clone(), a.bodies.len())
+        a.bodies.push(new_body(s))
+    }
+    a.index.insert("dome", a.bodies.len())
+    a.bodies.push(new_body(dome()))
+    a.index.insert("earth", a.bodies.len())
+    a.bodies.push(new_body(globe(0, 72)))
+    a.index.insert("ross", a.bodies.len())
+    a.bodies.push(new_body(globe(1, 40)))
+    a.index.insert("rock", a.bodies.len())
+    a.bodies.push(new_body(globe(2, 7)))
+    a
+}
+fn body_of(a: Assets, name: str) -> u64 { a.index.lookup(name) ?? 0 }

@@ -1,0 +1,408 @@
+namespace wyoming
+
+// The story of the two-dimensional Five Percent Quest: its crew, its mission, its seventy conflicts and its politics.
+@derive(std.Json)
+struct Said { hu: str = "", en: str = "" }
+fn Said.of(s: Said, en: bool) -> str { if en { s.en.clone() } else { s.hu.clone() } }
+fn say(hu: str, en: str) -> Said { Said { hu: hu.clone(), en: en.clone() } }
+
+@derive(std.Json)
+struct Actor { id: str, sheet: u64, role: str, name: Said, work: Said, sample: Said }
+@derive(std.Json)
+struct Choice { id: str, label: Said, effect: Said = Said {} }
+@derive(std.Json)
+struct Debate { title: Said, text: Said }
+@derive(std.Json)
+struct Step {
+    id: str, map: str, kind: str, givers: Vec<str> = [], title: Said, goal: Said, briefing: Said = Said {}, action: Said = Said {},
+    choices: Vec<Choice> = [], debate: Debate, from: str = "", to: str = ""
+}
+@derive(std.Json)
+struct Conflict { id: str, theme: str, title: Said, brief: Said, choices: Vec<Said> }
+@derive(std.Json)
+struct Directive { recipients: Vec<str>, text: Said }
+@derive(std.Json)
+struct Theme { theme: str, ids: Vec<str> }
+@derive(std.Json)
+struct Line { id: str, hu: str }
+@derive(std.Json)
+struct Book {
+    actors: Vec<Actor>, steps: Vec<Step>, stages: Vec<Step>, conflicts: Vec<Conflict>, directives: Vec<Directive>, specialists: Vec<Theme>,
+    sayings: Vec<Line>, drive: Vec<Line>
+}
+fn actor_index(b: Book, id: str) -> u64 {
+    for i in 0..b.actors.len() { if b.actors[i].id == id { return i } }
+    0
+}
+
+// ---- the mission, then rounds of three cases each with a visit to Wyoming between them
+struct Decision { conflict: u64, choice: u64 }
+struct Mission {
+    index: u64, boarded: bool, launched: bool, flying: bool, choice: str, report: str,
+    campaign: bool, step: Step, conflict: Option<u64>, remaining: Vec<u64>, history: Vec<Decision>, total: u64, voyage: u64, seed: u64
+}
+const CASES_A_VOYAGE: u64 = 3
+
+fn new_mission(b: Book, seed: u64) -> Mission {
+    Mission {
+        index: 0, boarded: false, launched: false, flying: false, choice: "", report: "", campaign: false, step: b.steps[0].clone(), conflict: .None,
+        remaining: [], history: [], total: 0, voyage: 1, seed: seed | 1
+    }
+}
+@overflow(wrap)
+fn chance(mut seed: u64) -> u64 {
+    seed ^= seed << 13
+    seed ^= seed >> 7
+    seed ^= seed << 17
+    seed >> 11
+}
+fn next_case(mut m: Mission, b: Book) {
+    let last: Option<u64> = if m.history.is_empty() { .None } else { .Some(m.history[m.history.len() - 1].conflict) }
+    if m.remaining.is_empty() { for i in 0..b.conflicts.len() { m.remaining.push(i) } }
+    // never the same case twice in a row
+    let at = chance(mut m.seed) % m.remaining.len()
+    if last == .Some(m.remaining[at]) && m.remaining.len() > 1 { at = (at + 1) % m.remaining.len() }
+    let i = m.remaining[at]
+    let _ = try m.remaining.remove(at)
+    let c = b.conflicts[i]
+    let givers: Vec<str> = []
+    for t in b.specialists { if t.theme == c.theme { givers = t.ids.clone() } }
+    let choices: Vec<Choice> = []
+    for k in 0..c.choices.len() { choices.push(Choice { id: "$k", label: c.choices[k].clone() }) }
+    m.conflict = .Some(i)
+    m.step = Step {
+        id: "episode", map: "ship", kind: "choice", givers, title: c.title.clone(), goal: say("Keresd a sárga kérdőjelet, és dönts a legénységgel.", "Find the yellow question mark and decide with the crew."),
+        briefing: c.brief.clone(), choices, debate: Debate { title: Said {}, text: Said {} }
+    }
+}
+fn stage(b: Book, id: str) -> Step {
+    for s in b.stages { if s.id == id { return s.clone() } }
+    b.stages[0].clone()
+}
+/// Something was done: a talk, a choice, a gate walked through, a flight that landed. False if the mission did not wait for it.
+fn advance(mut m: Mission, b: Book, event: str, choice: str) -> bool {
+    if m.step.kind != event || m.flying != (event == "flight") { return false }
+    if event == "choice" && !m.step.choices.any({ c => c.id == choice }) { return false }
+    let id = m.step.id.clone()
+    if m.campaign {
+        match id {
+            "episode" => {
+                m.history.push(Decision { conflict: m.conflict ?? 0, choice: std.num.parse_u64(choice) ?? 0 })
+                if m.history.len() > 6 { let _ = try m.history.remove(0) }
+                m.total += 1
+                if m.total % CASES_A_VOYAGE == 0 { m.conflict = .None; m.step = stage(b, "return-flight") } else { next_case(mut m, b) }
+            }
+            "return-flight" => { m.flying = false; m.launched = false; m.step = stage(b, "return-dock") }
+            "return-dock" => m.step = stage(b, "debrief")
+            "debrief" => m.step = stage(b, "reboard")
+            "reboard" => m.step = stage(b, "relaunch")
+            _ => { m.flying = false; m.launched = true; m.voyage += 1; next_case(mut m, b) }
+        }
+        return true
+    }
+    if id == "report-conflict" { m.report = choice.clone() } else if event == "choice" { m.choice = choice.clone() }
+    if event == "gate" { m.boarded = true }
+    if event == "flight" { m.flying = false; m.launched = true }
+    m.index += 1
+    if m.index < b.steps.len() { m.step = b.steps[m.index].clone() } else { m.campaign = true; next_case(mut m, b) }
+    true
+}
+fn docked(m: Mission) -> bool {
+    if m.flying { return false }
+    if !m.campaign { return !m.launched }
+    m.step.id == "return-dock" || m.step.id == "debrief" || m.step.id == "reboard" || m.step.id == "relaunch"
+}
+/// Whether the airlock between the station and the ship stands open.
+fn can_cross(m: Mission) -> bool {
+    if m.flying { return false }
+    if m.campaign { return m.step.kind == "gate" }
+    !m.launched && (m.boarded || m.step.kind == "gate")
+}
+
+// ---- crew politics: trust is one-sided, sparse, and moves with every decision
+struct Option_ { id: str, label: Said, trust: i64, authority: i64 }
+struct Issue { id: u64, actor: u64, kind: str, title: Said, text: Said, options: Vec<Option_> }
+struct Politics {
+    group: Vec<str>, integrity: Vec<i64>, ambition: Vec<i64>, relations: Vec<i64>, crew: Vec<u64>, count: u64,
+    captain: u64, turn: u64, issues: Vec<Issue>, history: Vec<Said>, authority: i64, crisis: i64, challenged: bool, replaced: bool
+}
+@overflow(wrap)
+fn person_hash(s: str) -> i32 {
+    let h: i32 = 17
+    for c in s.chars() { h = h * 31 + c.to_i32() }
+    h
+}
+fn positive(x: i32) -> i64 { let y = x.to_i64(); if y < 0 { 0 - y } else { y } }
+fn is_machine(id: str) -> bool { id.starts_with("android.") || id.starts_with("robot.") }
+fn group_of(a: Actor) -> str {
+    let s = std.text.lower("${a.id} ${a.role}")
+    let table: [(str, [str; 7]); 4] = [
+        ("safety", ["safety", "medic", "life-support", "security", "safety", "safety", "safety"]),
+        ("science", ["scientist", "research", "navigator", "sensor", "geolog", "archiv", "research"]),
+        ("operations", ["pilot", "engineer", "technician", "cargo", "dock", "mechanic", "robotic"]),
+        ("politics", ["director", "captain", "liaison", "station-master", "officer", "captain", "captain"])
+    ]
+    for row in table { for w in row.1 { if s.contains(w) { return row.0.clone() } } }
+    "general"
+}
+fn bound(x: i64, lo: i64, hi: i64) -> i64 { std.num.clamp(x, lo, hi) }
+
+fn new_politics(actors: Vec<Actor>) -> Politics {
+    let n = actors.len()
+    let p = Politics { group: [], integrity: [], ambition: [], relations: Vec.filled<i64>(n * n, 0), crew: [], count: n, captain: 0, turn: 0, issues: [], history: [], authority: 55, crisis: 0, challenged: false, replaced: false }
+    let shy: Vec<bool> = [] // who distrusts machines
+    for i in 0..n {
+        let h = person_hash(actors[i].id)
+        p.group.push(group_of(actors[i]))
+        p.ambition.push(positive(h % 7) + 2)
+        p.integrity.push(positive((h >> 4) % 8) + 2)
+        shy.push(!is_machine(actors[i].id) && h % 5 == 0)
+        if actors[i].sheet == 0 || actors[i].id.starts_with("android.") { p.crew.push(i) }
+    }
+    for i in 0..n {
+        for j in 0..n {
+            if i == j { continue }
+            let h = positive(person_hash("${actors[i].id}|${actors[j].id}"))
+            if h % 7 >= (if actors[i].sheet == 0 && actors[j].sheet == 0 { 5 } else { 2 }) { continue }
+            let score = h % 49 - 24
+            if p.group[i] == p.group[j] { score += 13 }
+            if is_machine(actors[i].id) != is_machine(actors[j].id) && shy[i] { score -= 25 }
+            p.relations[i * n + j] = bound(score, -100, 100)
+        }
+    }
+    p
+}
+fn relation(p: Politics, from: u64, to: u64) -> i64 { p.relations[from * p.count + to] }
+fn change(mut p: Politics, from: u64, to: u64, by: i64) {
+    if from != to { p.relations[from * p.count + to] = bound(relation(p, from, to) + by, -100, 100) }
+}
+fn supporters(p: Politics) -> u64 { let n: u64 = 0; for i in p.crew { if i != p.captain && relation(p, i, p.captain) > 15 { n += 1 } }; n }
+fn opponents(p: Politics) -> u64 { let n: u64 = 0; for i in p.crew { if i != p.captain && relation(p, i, p.captain) < -25 { n += 1 } }; n }
+fn pressure(p: Politics) -> i64 { bound(50 - p.authority + p.crisis / 2 + opponents(p).to_i64() * 2 - supporters(p).to_i64(), 0, 100) }
+fn bond(n: i64) -> Said {
+    if n > 40 { say("szövetséges", "ally") } else if n > 10 { say("barátságos", "friendly") } else if n < -35 { say("ellenséges", "hostile") } else if n < -10 { say("bizalmatlan", "distrustful") } else { say("semleges", "neutral") }
+}
+fn note(mut p: Politics, move s: Said) { p.history.push(move s); if p.history.len() > 20 { let _ = try p.history.remove(0) } }
+fn option_(id: str, hu: str, en: str, trust: i64, authority: i64) -> Option_ { Option_ { id: id.clone(), label: say(hu, en), trust, authority } }
+fn raise_issue(mut p: Politics, actor: u64, kind: str, title: Said, text: Said, move options: Vec<Option_>) {
+    if p.issues.any({ e => e.actor == actor }) { return }
+    p.turn += 1
+    p.issues.push(Issue { id: p.turn, actor, kind: kind.clone(), title: title.clone(), text: text.clone(), options: move options })
+}
+fn appoint(mut p: Politics, actors: Vec<Actor>, who: u64) {
+    p.captain = who
+    p.authority = 55
+    p.crisis = 0
+    p.challenged = false
+    p.issues = []
+    note(mut p, say("${actors[who].name.hu} kapta a kapitányi kinevezést. Nem mindenki fogadta örömmel.", "${actors[who].name.en} was appointed captain. Not everybody was pleased."))
+}
+fn least_loyal(p: Politics, skip: Vec<u64>) -> Option<u64> {
+    let best: Option<u64> = .None
+    for i in p.crew {
+        if i == p.captain || skip.contains(i) { continue }
+        if best is .Some(b) { if relation(p, i, p.captain) < relation(p, b, p.captain) { best = .Some(i) } } else { best = .Some(i) }
+    }
+    best
+}
+/// The two grievances every appointment begins with. `away`: the party, who cannot also stand about.
+fn first_issues(mut p: Politics, away: Vec<u64>) {
+    let rival: Option<u64> = .None
+    let top: i64 = -10000
+    for i in p.crew {
+        if i == p.captain || away.contains(i) { continue }
+        let x = p.ambition[i] * 12 - relation(p, i, p.captain)
+        if x > top { top = x; rival = .Some(i) }
+    }
+    let skip = away.clone()
+    if rival is .Some(r) {
+        skip.push(r)
+        raise_issue(mut p, r, "rivalry", say("A kinevezés árnyéka", "The shadow of an appointment"), say("Úgy hallom, a vezetői posztra más is készült. Nem mindenki örül a döntésnek.", "I hear somebody else was ready for the post. Not everyone is happy with the decision."), [
+            option_("listen", "Hallgasd meg az érveit", "Hear the arguments", 9, 2), option_("confront", "Kérd számon a szervezkedést", "Confront the plotting", -15, 5), option_("ignore", "Ne foglalkozz vele", "Ignore it", -7, -4)])
+    }
+    if least_loyal(p, skip) is .Some(d) {
+        raise_issue(mut p, d, "dissent", say("Szakmai kifogás", "A professional objection"), say("A döntéseinkről néhányan azt mondják, túl nagy kockázatot vállalunk. Van, aki joggal aggódik.", "Some say our decisions take too much risk. Some of them have a point."), [
+            option_("review", "Kérj közös szakmai felülvizsgálatot", "Ask for a joint review", 12, 7), option_("order", "Tarts ki a parancs mellett", "Stand by the order", -10, -3)])
+    }
+}
+fn watch_pressure(mut p: Politics) {
+    if pressure(p) < 85 || p.challenged { return }
+    p.challenged = true
+    let .Some(leader) = least_loyal(p, []) else { return }
+    p.issues.retain { e => e.actor != leader }
+    raise_issue(mut p, leader, "mutiny", say("Bizalmatlansági indítvány", "Motion of no confidence"), say("A legénység egy része új kapitányt akar. A döntés nem kerülhető el.", "Part of the crew wants a new captain. This cannot be put off."), [
+        option_("vote", "Tarts nyílt bizalmi szavazást", "Hold an open vote", 10, 8), option_("resign", "Add át a parancsnokságot", "Hand over command", 5, -15), option_("defend", "Bizonyítsd az alkalmasságodat", "Prove you are fit for it", 4, 4)])
+}
+/// After a talk or a decision with somebody.
+fn activity(mut p: Politics, decision: bool, who: u64, away: Vec<u64>) {
+    if who == p.captain { return }
+    let cap = p.captain
+    if decision {
+        let by: i64 = (if p.group[who] == "safety" { -5 } else if p.group[who] == "operations" { 3 } else { 0 }) + (if p.integrity[who] > 6 { 2 } else { -1 })
+        change(mut p, who, cap, by)
+        p.authority = bound(p.authority + (if by > 0 { 1 } else if by < 0 { -1 } else { 0 }), 0, 100)
+        p.crisis = std.num.min(100i64, p.crisis + 2)
+    } else { change(mut p, who, cap, 2) }
+    p.turn += 1
+    if p.turn % 5 == 0 && p.issues.len() < 4 {
+        let pool: Vec<u64> = []
+        for i in p.crew { if i != p.captain && !away.contains(i) && !p.issues.any({ e => e.actor == i }) { pool.push(i) } }
+        if !pool.is_empty() {
+            let t = pool[(positive(person_hash("${p.turn}/${p.captain}")).to_u64()) % pool.len()]
+            if relation(p, t, p.captain) < -15 {
+                raise_issue(mut p, t, "rumor", say("Folyosói pletyka", "Talk in the corridor"), say("Többen úgy érzik, hogy a vezetőség nem hallgat rájuk. Beszélhetnénk erről?", "Several people feel that nobody up there listens to them. Can we talk about it?"), [
+                    option_("listen", "Hallgasd végig", "Hear them out", 11, 3), option_("dismiss", "Utasítsd rendre", "Call them to order", -12, -4)])
+            } else {
+                raise_issue(mut p, t, "support", say("Váratlan szövetséges", "An unexpected ally"), say("Nem mindig értünk egyet, de láttam, hogy próbálod egyben tartani a legénységet.", "We don't always agree, but I saw you trying to keep this crew together."), [
+                    option_("thanks", "Köszönd meg a támogatást", "Thank them for the support", 7, 2), option_("task", "Bízz rá felelősséget", "Give them responsibility", 10, 4)])
+            }
+        }
+    }
+    watch_pressure(mut p)
+}
+/// One of the answers to an issue; what came of it is the last line of the history.
+fn settle(mut p: Politics, actors: Vec<Actor>, issue: u64, option: str) -> bool {
+    let at = p.issues.find_index({ e => e.id == issue })
+    let .Some(i) = at else { return false }
+    let who = p.issues[i].actor
+    let mutiny = p.issues[i].kind == "mutiny"
+    let k = p.issues[i].options.find_index({ o => o.id == option })
+    let .Some(j) = k else { return false }
+    let trust = p.issues[i].options[j].trust
+    let authority = p.issues[i].options[j].authority
+    let label = p.issues[i].options[j].label.clone()
+    let _ = try p.issues.remove(i)
+    let old = p.captain
+    change(mut p, who, old, trust)
+    p.authority = bound(p.authority + authority, 0, 100)
+    p.crisis = bound(p.crisis + (if trust < 0 { 7 } else { -4 }), 0, 100)
+    note(mut p, say("${actors[who].name.hu}: ${label.hu}. A fedélzeti viszonyok változtak.", "${actors[who].name.en}: ${label.en}. Relations on board have shifted."))
+    if mutiny {
+        if option == "resign" || (option == "vote" && p.authority + supporters(p).to_i64() * 3 < 45) {
+            if least_loyal(p, []) is .Some(next) {
+                appoint(mut p, actors, next)
+                p.replaced = true
+                note(mut p, if option == "vote" { say("A bizalmi szavazáson megbukott a kapitány. ${actors[next].name.hu} az új parancsnok.", "The captain lost the vote. ${actors[next].name.en} is in command now.") }
+                    else { say("A kapitányt leváltották. ${actors[next].name.hu} átvette a parancsnokságot. A küldetés folytatódik.", "The captain stepped down. ${actors[next].name.en} took command. The mission goes on.") })
+            }
+        } else {
+            p.challenged = false
+            p.crisis = if option == "vote" { 35 } else { 30 }
+            note(mut p, if option == "vote" { say("A legénység szavazott: a kapitány egyelőre megtartotta a posztját.", "The crew voted: the captain keeps the post for now.") }
+                else { say("A kapitány haladékot kapott, hogy bizonyítsa alkalmasságát.", "The captain was given time to prove fit for command.") })
+        }
+    } else { watch_pressure(mut p) }
+    true
+}
+
+// ---- small talk without a model: a word in the question picks the subject
+fn plain(s: str) -> str {
+    let out = std.text.lower(s)
+    for q in [("á", "a"), ("é", "e"), ("í", "i"), ("ó", "o"), ("ö", "o"), ("ő", "o"), ("ú", "u"), ("ü", "u"), ("ű", "u")] { out = out.replace(q.0, q.1) }
+    out
+}
+fn topic_of(question: str) -> str {
+    let q = plain(question).trim()
+    for w in ["hi", "hey", "hello", "szia", "szervusz", "helo", "udv", "jo napot", "szevasz"] { if q == w || q == "$w!" || q == "$w." { return "hello" } }
+    let table: [(str, [str; 9]); 5] = [
+        ("work", ["work", "job", "what do you do", "occupation", "munk", "foglalkoz", "beosztas", "mi a dolgod", "szereped"]),
+        ("drive", ["snp", "hajtas", "inverzit", "eredet", "ki talalta", "up tech", "technolog", "drive", "origin"]),
+        ("place", ["wyoming", "allomas", "kvadrans", "hol ", "merre", "hova", "zsilip", "dokk", "where"]),
+        ("mood", ["feel", "worr", "opinion", "news", "veszely", "szerinted", "velemeny", "pletyk", "miert"]),
+        ("thanks", ["thank", "bye", "kosz", "koszon", "viszlat", "goodbye", "cheers", "thx", "kosz"])
+    ]
+    for row in table { for w in row.1 { if "$q ".contains(w) { return row.0.clone() } } }
+    ""
+}
+fn greeting(b: Book, i: u64, en: bool) -> str {
+    let a = b.actors[i]
+    if !en { for l in b.sayings { if l.id == a.id { return l.hu.clone() } } }
+    if a.id.starts_with("robot.") { return a.work.of(en) }
+    if a.id.starts_with("android.") { return say("Üdvözlöm. Miben segíthetek?", "Greetings. How can I help?").of(en) }
+    if a.sheet == 2 { return say("Üdv. Van egy percem, mielőtt visszatérek a laborhoz. Miről beszéljünk?", "Hello. I have a minute before returning to the lab. What shall we discuss?").of(en) }
+    if a.sheet == 1 { return say("Szia! Új vagy itt, vagy csak a következő műszakot várod?", "Hey! New here, or waiting for your next shift?").of(en) }
+    say("Szia. Épp levegőhöz jutottam két műszak között. Mondd!", "Hello. I have a moment between shifts. Go ahead.").of(en)
+}
+fn reply(b: Book, i: u64, question: str, ship: bool, en: bool) -> str {
+    let a = b.actors[i]
+    let robot = a.id.starts_with("robot.")
+    match topic_of(question) {
+        "work" => a.work.of(en)
+        "mood" => a.sample.of(en)
+        "drive" => {
+            if en { return "We can operate and measure SNP technology, but nobody knows its true origin. UP is still investigating." }
+            for l in b.drive { if l.id == a.id { return l.hu.clone() } }
+            if a.sheet == 2 { "Vannak megismételhető próbáink. Hogy honnan származik? Arról nekem sincs hiteles forrásom." }
+            else if a.sheet == 0 { "Az eligazításon megtanultuk, mihez nyúlhatunk menet közben. Az eredetéről a fedélzeten is csak találgatnak." }
+            else if robot { "SNP-eredet: nincs hiteles rekord. Részletekért: UP Labor." }
+            else { "Mindenki el akar indulni vele. Arról, hogy honnan került ide, mindenki mást hallott." }
+        }
+        "place" => if ship { say("Ez a 7-es Kvadráns. Elöl a híd, a folyosó két oldalán a lakótér és a mintatár, középen a gravitációs mag, hátul a hangár és a géptér. A zsilipen át jutsz a Wyomingra.", "This is the 7th Quadrant. The bridge is forward, quarters and samples along the corridor, the gravity core amidships, the hangar and the engine room aft. The airlock leads to Wyoming.").of(en) }
+            else { say("Most a Wyomingon vagyunk, itt van a bár, a dokk meg az UP Labor. A 7-es Kvadránsra a beszállón át jutsz.", "This is Wyoming station. The bar, dock, UP Lab and boarding airlock are all here.").of(en) }
+        "hello" => greeting(b, i, en)
+        "thanks" => if robot { say("Nyugtázva.", "Acknowledged.").of(en) } else { say("Szívesen. Jó utat odakint.", "You're welcome. Safe travels.").of(en) }
+        _ => "${(if robot { say("Téma nincs a nyilvántartásban.", "Topic not on record.") } else { say("Erről nem tudok biztosat mondani.", "I cannot say for certain.") }).of(en)} ${a.work.of(en)}"
+    }
+}
+
+fn read_book() -> Book needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } { std.json.decode<Book>(std.sys.Fs.read_text("data/story.json")?)? }
+
+test "the mission runs from the briefing to the report, then in voyages of three cases" {
+    provide { std.sys.Host } {
+        let b = read_book()?
+        let m = new_mission(b, 7)
+        assert b.actors.len() == 64 && b.conflicts.len() == 70
+        assert !can_cross(m) && docked(m)
+        assert !advance(mut m, b, "flight", "")
+        for _ in 0..3u64 { assert advance(mut m, b, "talk", "") }
+        assert can_cross(m) && m.step.id == "board"
+        assert advance(mut m, b, "gate", "")
+        assert advance(mut m, b, "talk", "") && m.step.id == "launch"
+        m.flying = true
+        assert !can_cross(m) && advance(mut m, b, "flight", "") && m.launched
+        assert advance(mut m, b, "talk", "") && !advance(mut m, b, "choice", "nothing") && advance(mut m, b, "choice", "lab")
+        m.flying = true
+        assert advance(mut m, b, "flight", "") && advance(mut m, b, "talk", "") && advance(mut m, b, "choice", "send") && advance(mut m, b, "talk", "")
+        assert m.campaign && m.step.id == "episode" && m.choice == "lab" && m.report == "send"
+        let seen: Set<u64> = Set.new()
+        for voyage in 0..24u64 {
+            for _ in 0..3u64 {
+                if m.total < 70 { assert seen.insert(m.conflict ?? 999) }
+                assert m.step.givers.len() == 4 && advance(mut m, b, "choice", "1")
+            }
+            assert m.step.id == "return-flight" && !docked(m)
+            m.flying = true
+            assert advance(mut m, b, "flight", "") && can_cross(m) && docked(m)
+            assert advance(mut m, b, "gate", "") && !can_cross(m) && advance(mut m, b, "talk", "") && can_cross(m) && advance(mut m, b, "gate", "")
+            m.flying = true
+            assert advance(mut m, b, "flight", "") && m.voyage == voyage + 2
+        }
+        assert seen.len() == 70
+    }
+}
+test "politics: an appointment is contested, decisions move trust, a captain can fall" {
+    provide { std.sys.Host } {
+        let b = read_book()?
+        let p = new_politics(b.actors)
+        let who = actor_index(b, "wyoming.bar-owner")
+        appoint(mut p, b.actors, who)
+        first_issues(mut p, [who])
+        assert p.issues.len() == 2 && p.issues[0].actor != p.issues[1].actor && p.captain == who
+        let first = p.issues[0].id
+        let rival = p.issues[0].actor
+        let before = relation(p, rival, who)
+        assert !settle(mut p, b.actors, first, "nothing") && settle(mut p, b.actors, first, "listen")
+        assert relation(p, rival, who) == std.num.min(100i64, before + 9) && p.issues.len() == 1
+        p.authority = 0
+        p.crisis = 100
+        watch_pressure(mut p)
+        let m = p.issues.find_index({ e => e.kind == "mutiny" }) ?? 99
+        assert m < p.issues.len()
+        let id = p.issues[m].id
+        assert settle(mut p, b.actors, id, "resign") && p.replaced && p.captain != who
+    }
+}
+test "the offline answers know what a question is about" {
+    assert topic_of("Honnan van az SNP hajtás?") == "drive" && topic_of("Szia!") == "hello" && topic_of("Mivel foglalkozol?") == "work"
+    assert topic_of("Hol van a dokk?") == "place" && topic_of("Köszönöm") == "thanks" && topic_of("almafa") == ""
+}

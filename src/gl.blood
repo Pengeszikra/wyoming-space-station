@@ -1,0 +1,152 @@
+namespace wyoming
+
+// The window (SDL2) and the graphics card (OpenGL 3.3 core), called straight from Blood.
+extern service Sdl {
+    fn init(flags: u32) -> i32 = "SDL_Init";
+    fn quit() = "SDL_Quit";
+    fn gl_attr(a: i32, v: i32) -> i32 = "SDL_GL_SetAttribute";
+    fn window(title: std.ffi.CStr, x: i32, y: i32, w: i32, h: i32, flags: u32) -> u64 = "SDL_CreateWindow";
+    fn context(win: u64) -> u64 = "SDL_GL_CreateContext";
+    fn vsync(on: i32) -> i32 = "SDL_GL_SetSwapInterval";
+    fn swap(win: u64) = "SDL_GL_SwapWindow";
+    fn poll(@ptr mut e: [u8]) -> i32 = "SDL_PollEvent";
+    fn size(win: u64, @ptr mut w: [i32], @ptr mut h: [i32]) = "SDL_GetWindowSize";
+    fn pixels(win: u64, @ptr mut w: [i32], @ptr mut h: [i32]) = "SDL_GL_GetDrawableSize";
+    fn fullscreen(win: u64, flags: u32) -> i32 = "SDL_SetWindowFullscreen";
+    fn counter() -> u64 = "SDL_GetPerformanceCounter";
+    fn frequency() -> u64 = "SDL_GetPerformanceFrequency";
+    fn delay(ms: u32) = "SDL_Delay";
+    fn text_on() = "SDL_StartTextInput";
+    fn text_off() = "SDL_StopTextInput";
+    fn audio(name: u64, capture: i32, @ptr want: [u8], got: u64, changes: i32) -> u32 = "SDL_OpenAudioDevice";
+    fn audio_go(dev: u32, pause: i32) = "SDL_PauseAudioDevice";
+    fn audio_put(dev: u32, @ptr data: [f32], bytes: u32) -> i32 = "SDL_QueueAudio";
+    fn audio_waiting(dev: u32) -> u32 = "SDL_GetQueuedAudioSize";
+}
+extern service Gl {
+    fn error() -> u32 = "glGetError";
+    fn enable(x: u32) = "glEnable";
+    fn disable(x: u32) = "glDisable";
+    fn blend(a: u32, b: u32) = "glBlendFunc";
+    fn depth_write(on: u8) = "glDepthMask";
+    fn depth_test(f: u32) = "glDepthFunc";
+    fn viewport(x: i32, y: i32, w: i32, h: i32) = "glViewport";
+    fn scissor(x: i32, y: i32, w: i32, h: i32) = "glScissor";
+    fn clear_color(r: f32, g: f32, b: f32, a: f32) = "glClearColor";
+    fn clear(bits: u32) = "glClear";
+    fn offset(a: f32, b: f32) = "glPolygonOffset";
+    fn shader(kind: u32) -> u32 = "glCreateShader";
+    fn source(s: u32, n: i32, @ptr text: [u64], len: u64) = "glShaderSource";
+    fn compile(s: u32) = "glCompileShader";
+    fn shader_ok(s: u32, what: u32, @ptr mut out: [i32]) = "glGetShaderiv";
+    fn shader_log(s: u32, most: i32, len: u64, @ptr mut out: [u8]) = "glGetShaderInfoLog";
+    fn program() -> u32 = "glCreateProgram";
+    fn attach(p: u32, s: u32) = "glAttachShader";
+    fn link(p: u32) = "glLinkProgram";
+    fn program_ok(p: u32, what: u32, @ptr mut out: [i32]) = "glGetProgramiv";
+    fn program_log(p: u32, most: i32, len: u64, @ptr mut out: [u8]) = "glGetProgramInfoLog";
+    fn use_program(p: u32) = "glUseProgram";
+    fn uniform(p: u32, name: std.ffi.CStr) -> i32 = "glGetUniformLocation";
+    fn set1i(at: i32, x: i32) = "glUniform1i";
+    fn set1f(at: i32, x: f32) = "glUniform1f";
+    fn set2f(at: i32, x: f32, y: f32) = "glUniform2f";
+    fn set3f(at: i32, x: f32, y: f32, z: f32) = "glUniform3f";
+    fn set4f(at: i32, x: f32, y: f32, z: f32, w: f32) = "glUniform4f";
+    fn set4v(at: i32, n: i32, @ptr x: [f32]) = "glUniform4fv";
+    fn matrices(at: i32, n: i32, flip: u8, @ptr x: [f32]) = "glUniformMatrix4fv";
+    fn buffers(n: i32, @ptr mut out: [u32]) = "glGenBuffers";
+    fn arrays(n: i32, @ptr mut out: [u32]) = "glGenVertexArrays";
+    fn textures(n: i32, @ptr mut out: [u32]) = "glGenTextures";
+    fn frames(n: i32, @ptr mut out: [u32]) = "glGenFramebuffers";
+    fn renders(n: i32, @ptr mut out: [u32]) = "glGenRenderbuffers";
+    fn drop_textures(n: i32, @ptr x: [u32]) = "glDeleteTextures";
+    fn drop_frames(n: i32, @ptr x: [u32]) = "glDeleteFramebuffers";
+    fn drop_renders(n: i32, @ptr x: [u32]) = "glDeleteRenderbuffers";
+    fn bind_buffer(kind: u32, b: u32) = "glBindBuffer";
+    fn buffer_data(kind: u32, bytes: i64, @ptr data: [u8], use_: u32) = "glBufferData";
+    fn bind_array(a: u32) = "glBindVertexArray";
+    fn attribute(i: u32, n: i32, kind: u32, unit: u8, stride: i32, from: u64) = "glVertexAttribPointer";
+    fn attribute_on(i: u32) = "glEnableVertexAttribArray";
+    fn divisor(i: u32, n: u32) = "glVertexAttribDivisor";
+    fn draw(kind: u32, from: i32, n: i32) = "glDrawArrays";
+    fn draw_many(kind: u32, from: i32, n: i32, copies: i32) = "glDrawArraysInstanced";
+    fn active(unit: u32) = "glActiveTexture";
+    fn bind_texture(kind: u32, t: u32) = "glBindTexture";
+    fn image(kind: u32, level: i32, inside: i32, w: i32, h: i32, border: i32, format: u32, type_: u32, data: u64) = "glTexImage2D";
+    fn image_from(kind: u32, level: i32, inside: i32, w: i32, h: i32, border: i32, format: u32, type_: u32, @ptr data: [u8]) = "glTexImage2D";
+    fn texture_set(kind: u32, what: u32, x: i32) = "glTexParameteri";
+    fn unpack(what: u32, x: i32) = "glPixelStorei";
+    fn bind_frame(kind: u32, f: u32) = "glBindFramebuffer";
+    fn frame_texture(kind: u32, slot: u32, tex: u32, t: u32, level: i32) = "glFramebufferTexture2D";
+    fn bind_render(kind: u32, r: u32) = "glBindRenderbuffer";
+    fn render_many(kind: u32, samples: i32, format: u32, w: i32, h: i32) = "glRenderbufferStorageMultisample";
+    fn frame_render(kind: u32, slot: u32, k: u32, r: u32) = "glFramebufferRenderbuffer";
+    fn frame_ok(kind: u32) -> u32 = "glCheckFramebufferStatus";
+    fn blit(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32, g: i32, h: i32, bits: u32, filter: u32) = "glBlitFramebuffer";
+    fn draw_to(kind: u32) = "glDrawBuffer";
+    fn read_from(kind: u32) = "glReadBuffer";
+    fn read(x: i32, y: i32, w: i32, h: i32, f: u32, t: u32, @ptr mut px: [u8]) = "glReadPixels";
+}
+
+struct NoWindow { why: str }
+
+fn new_buffer() -> u32 needs { Gl } { let a: [u32; 1] = [0]; Gl.buffers(1, mut a); a[0] }
+fn new_array() -> u32 needs { Gl } { let a: [u32; 1] = [0]; Gl.arrays(1, mut a); a[0] }
+fn new_texture() -> u32 needs { Gl } { let a: [u32; 1] = [0]; Gl.textures(1, mut a); a[0] }
+fn new_frame() -> u32 needs { Gl } { let a: [u32; 1] = [0]; Gl.frames(1, mut a); a[0] }
+fn new_render() -> u32 needs { Gl } { let a: [u32; 1] = [0]; Gl.renders(1, mut a); a[0] }
+
+fn compile(kind: u32, text: str) -> u32 needs { Gl } fails { NoWindow, std.Malformed } {
+    let s = Gl.shader(kind)
+    provide { std.mem.Arena } {
+        let c = std.ffi.CStr.from_str("#version 330 core\n$text")?
+        let list: [u64; 1] = [std.ffi.CStr.as_ptr(c)]
+        Gl.source(s, 1, list, 0)
+        Gl.compile(s)
+    }
+    let ok: [i32; 1] = [0]
+    Gl.shader_ok(s, 0x8B81, mut ok)
+    if ok[0] == 0 {
+        let log: Vec<u8> = Vec.filled<u8>(2000, 0)
+        Gl.shader_log(s, 1999, 0, mut log)
+        fail NoWindow { why: "shader: ${std.text.from_utf8_lossy(log.view_of())}" }
+    }
+    s
+}
+struct Shader { id: u32, places: Map<str, i32> }
+fn shader(vertex: str, fragment: str) -> Shader needs { Gl } fails { NoWindow, std.Malformed } {
+    let p = Gl.program()
+    Gl.attach(p, compile(0x8B31, vertex)?)
+    Gl.attach(p, compile(0x8B30, fragment)?)
+    Gl.link(p)
+    let ok: [i32; 1] = [0]
+    Gl.program_ok(p, 0x8B82, mut ok)
+    if ok[0] == 0 {
+        let log: Vec<u8> = Vec.filled<u8>(2000, 0)
+        Gl.program_log(p, 1999, 0, mut log)
+        fail NoWindow { why: "link: ${std.text.from_utf8_lossy(log.view_of())}" }
+    }
+    Shader { id: p, places: Map.new() }
+}
+fn place_of(mut s: Shader, name: str) -> i32 needs { Gl } {
+    if s.places.lookup(name) is .Some(i) { return i }
+    let i = provide { std.mem.Arena } {
+        let c = std.ffi.CStr.from_str(name) catch { _ => c"" }
+        Gl.uniform(s.id, c)
+    }
+    s.places.insert(name.clone(), i)
+    i
+}
+fn put1(mut s: Shader, name: str, x: f64) needs { Gl } { Gl.set1f(place_of(mut s, name), x.to_f32()) }
+fn puti(mut s: Shader, name: str, x: i32) needs { Gl } { Gl.set1i(place_of(mut s, name), x) }
+fn put2(mut s: Shader, name: str, x: f64, y: f64) needs { Gl } { Gl.set2f(place_of(mut s, name), x.to_f32(), y.to_f32()) }
+fn put3(mut s: Shader, name: str, a: V) needs { Gl } { Gl.set3f(place_of(mut s, name), a.x.to_f32(), a.y.to_f32(), a.z.to_f32()) }
+fn put4(mut s: Shader, name: str, a: V, w: f64) needs { Gl } { Gl.set4f(place_of(mut s, name), a.x.to_f32(), a.y.to_f32(), a.z.to_f32(), w.to_f32()) }
+fn put_many(mut s: Shader, name: str, xs: Vec<f32>) needs { Gl } { Gl.set4v(place_of(mut s, name), (xs.len() / 4).to_i32(), xs.view_of()) }
+fn put_matrices(mut s: Shader, name: str, xs: Vec<f32>) needs { Gl } { Gl.matrices(place_of(mut s, name), (xs.len() / 16).to_i32(), 0, xs.view_of()) }
+fn upload(buffer: u32, data: std.bytes.Bytes, often: bool) needs { Gl } {
+    Gl.bind_buffer(0x8892, buffer)
+    Gl.buffer_data(0x8892, data.len().to_i64(), data.view_of(), if often { 0x88E0 } else { 0x88E4 })
+}
+fn push_f(mut b: std.bytes.Bytes, x: f64) { b.push_u32_le(std.f32.to_bits(x.to_f32())) }
+fn push_v(mut b: std.bytes.Bytes, a: V) { push_f(mut b, a.x); push_f(mut b, a.y); push_f(mut b, a.z) }

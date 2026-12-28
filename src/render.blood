@@ -1,0 +1,405 @@
+namespace wyoming
+
+/// A shape on the graphics card.
+struct Body { mesh: u32, inks: Vec<u32>, ranges: Vec<Range>, joints: Vec<Joint>, lo: V, hi: V }
+struct Target { frame: u32, color: u32, solid: u32, solid_color: u32, solid_depth: u32, small: [u32; 2], small_frame: [u32; 2], wide: i32, tall: i32 }
+struct Lamp { at: V, reach: f64, color: V }
+
+struct Renderer {
+    mesh: Shader, ink: Shader, dark: Shader, sky: Shader, shield: Shader, blur: Shader, final: Shader, flat: Shader, sign: Shader,
+    target: Target, shadow: u32, shadow_frame: u32, empty: u32, letters: u32,
+    flat_array: u32, flat_buffer: u32, sign_array: u32, sign_buffer: u32, signs: i32, ship_signs: i32, samples: i32, screen: u32
+}
+const SHADOW_SIZE: i32 = 2048
+const FLOAT: u32 = 0x1406
+const BYTE: u32 = 0x1401
+
+fn new_body(s: Shape) -> Body needs { Gl } {
+    let mesh = new_array()
+    Gl.bind_array(mesh)
+    upload(new_buffer(), s.verts, false)
+    let stride = VERTEX.to_i32()
+    Gl.attribute(0, 3, FLOAT, 0, stride, 0)
+    Gl.attribute(1, 3, FLOAT, 0, stride, 12)
+    Gl.attribute(2, 4, BYTE, 1, stride, 24)
+    Gl.attribute(3, 4, BYTE, 1, stride, 28)
+    Gl.attribute(4, 4, BYTE, 0, stride, 32)
+    Gl.attribute(5, 4, BYTE, 1, stride, 36)
+    for i in 0..6u32 { Gl.attribute_on(i) }
+    let inks: Vec<u32> = []
+    let lines = new_buffer()
+    upload(lines, s.lines, false)
+    for r in s.ranges { // (an instanced draw starts at the first line of its array, so every range has its own)
+        let ink = new_array()
+        let from = r.line * LINE
+        Gl.bind_array(ink)
+        Gl.bind_buffer(0x8892, lines)
+        Gl.attribute(0, 3, FLOAT, 0, stride, from)
+        Gl.attribute(1, 3, FLOAT, 0, stride, from + 12)
+        Gl.attribute(2, 4, BYTE, 0, stride, from + 24)
+        Gl.attribute(3, 4, BYTE, 1, stride, from + 28)
+        Gl.attribute(4, 4, BYTE, 0, stride, from + 32)
+        Gl.attribute(5, 4, BYTE, 1, stride, from + 36)
+        for i in 0..6u32 { Gl.attribute_on(i); Gl.divisor(i, 1) }
+        inks.push(ink)
+    }
+    Gl.bind_array(0)
+    Body { mesh, inks: move inks, ranges: s.ranges.clone(), joints: s.joints.clone(), lo: s.lo, hi: s.hi }
+}
+
+fn smooth_texture(t: u32) needs { Gl } {
+    Gl.bind_texture(0x0DE1, t)
+    for w in [0x2801u32, 0x2800] { Gl.texture_set(0x0DE1, w, 0x2601) }
+    for w in [0x2802u32, 0x2803] { Gl.texture_set(0x0DE1, w, 0x812F) }
+}
+fn plain_target(w: i32, h: i32) -> (u32, u32) needs { Gl } {
+    let t = new_texture()
+    smooth_texture(t)
+    Gl.image(0x0DE1, 0, 0x881A, w, h, 0, 0x1908, FLOAT, 0)
+    let f = new_frame()
+    Gl.bind_frame(0x8D40, f)
+    Gl.frame_texture(0x8D40, 0x8CE0, 0x0DE1, t, 0)
+    (f, t)
+}
+fn new_target(wide: i32, tall: i32, samples: i32) -> Target needs { Gl } fails { NoWindow } {
+    let solid = new_frame()
+    let solid_color = new_render()
+    let solid_depth = new_render()
+    Gl.bind_frame(0x8D40, solid)
+    Gl.bind_render(0x8D41, solid_color)
+    Gl.render_many(0x8D41, samples, 0x881A, wide, tall)
+    Gl.frame_render(0x8D40, 0x8CE0, 0x8D41, solid_color)
+    Gl.bind_render(0x8D41, solid_depth)
+    Gl.render_many(0x8D41, samples, 0x81A6, wide, tall)
+    Gl.frame_render(0x8D40, 0x8D00, 0x8D41, solid_depth)
+    if Gl.frame_ok(0x8D40) != 0x8CD5 { fail NoWindow { why: "the graphics card cannot draw into a ${wide}x$tall picture" } }
+    let (frame, color) = plain_target(wide, tall)
+    let w = std.num.max(wide / 4, 1i32)
+    let h = std.num.max(tall / 4, 1i32)
+    let (f0, t0) = plain_target(w, h)
+    let (f1, t1) = plain_target(w, h)
+    Target { frame, color, solid, solid_color, solid_depth, small: [t0, t1], small_frame: [f0, f1], wide, tall }
+}
+fn drop_target(t: Target) needs { Gl } {
+    Gl.drop_textures(3, [t.color, t.small[0], t.small[1]])
+    Gl.drop_frames(4, [t.frame, t.solid, t.small_frame[0], t.small_frame[1]])
+    Gl.drop_renders(2, [t.solid_color, t.solid_depth])
+}
+
+fn new_renderer(wide: i32, tall: i32, font: Font, samples: i32) -> Renderer needs { Gl } fails { NoWindow, std.Malformed } {
+    let shadow = new_texture()
+    smooth_texture(shadow)
+    Gl.image(0x0DE1, 0, 0x81A6, SHADOW_SIZE, SHADOW_SIZE, 0, 0x1902, FLOAT, 0)
+    Gl.texture_set(0x0DE1, 0x884C, 0x884E)
+    Gl.texture_set(0x0DE1, 0x884D, 0x0203)
+    let shadow_frame = new_frame()
+    Gl.bind_frame(0x8D40, shadow_frame)
+    Gl.frame_texture(0x8D40, 0x8D00, 0x0DE1, shadow, 0)
+    Gl.draw_to(0)
+    Gl.read_from(0)
+    let letters = new_texture()
+    smooth_texture(letters)
+    Gl.unpack(0x0CF5, 1)
+    Gl.image_from(0x0DE1, 0, 0x8229, font.wide.to_i32(), font.tall.to_i32(), 0, 0x1903, BYTE, font.pixels.view_of())
+    let flat_array = new_array()
+    let flat_buffer = new_buffer()
+    Gl.bind_array(flat_array)
+    Gl.bind_buffer(0x8892, flat_buffer)
+    Gl.attribute(0, 2, FLOAT, 0, 24, 0)
+    Gl.attribute(1, 2, FLOAT, 0, 24, 8)
+    Gl.attribute(2, 4, BYTE, 1, 24, 16)
+    Gl.attribute(3, 1, FLOAT, 0, 24, 20)
+    for i in 0..4u32 { Gl.attribute_on(i) }
+    let sign_array = new_array()
+    let sign_buffer = new_buffer()
+    Gl.bind_array(sign_array)
+    Gl.bind_buffer(0x8892, sign_buffer)
+    Gl.attribute(0, 3, FLOAT, 0, 24, 0)
+    Gl.attribute(1, 2, FLOAT, 0, 24, 12)
+    Gl.attribute(2, 4, BYTE, 1, 24, 20)
+    for i in 0..3u32 { Gl.attribute_on(i) }
+    Renderer {
+        mesh: shader("$GLSL_BONES$MESH_VS", "$GLSL_CUT$MESH_FS")?,
+        ink: shader("$GLSL_BONES$INK_VS", "$GLSL_CUT$INK_FS")?,
+        dark: shader("$GLSL_BONES$MESH_VS", SHADOW_FS)?,
+        sky: shader(FULL_VS, SKY_FS)?,
+        shield: shader("$GLSL_BONES$MESH_VS", SHIELD_FS)?,
+        blur: shader(FULL_VS, BLUR_FS)?,
+        final: shader(FULL_VS, FINAL_FS)?,
+        flat: shader(FLAT_VS, FLAT_FS)?,
+        sign: shader(SIGN_VS, "$GLSL_CUT$SIGN_FS")?,
+        target: new_target(wide, tall, samples)?, shadow, shadow_frame, empty: new_array(), letters,
+        flat_array, flat_buffer, sign_array, sign_buffer, signs: 0, ship_signs: 0, samples, screen: 0
+    }
+}
+fn resized(mut r: Renderer, wide: i32, tall: i32) needs { Gl } fails { NoWindow } {
+    if r.target.wide == wide && r.target.tall == tall { return }
+    drop_target(r.target)
+    r.target = new_target(wide, tall, r.samples)?
+}
+
+/// One thing to draw: a body, the range of it, and where its joints are.
+struct Draw { body: u64, range: u64, bones: Vec<f32>, far: bool, ghost: f64, shadow: bool, whole: bool, ink: f64 }
+struct Light { sun: V, color: V, sky: V, ground: V }
+struct Picture {
+    eye: Eye, light: Light, lamps: Vec<Lamp>, draws: Vec<Draw>, cut: bool, player: V, focus: V, reach: f64,
+    halo: V, halo_size: f64, halo_color: V, jump: f64, shield: f64, shield_at: Vec<f32>, shield_body: u64,
+    fade: f64, flash: f64, dim: f64, time: f64, ink: f64, station: Option<V>
+}
+
+fn bones_of(p: Place) -> Vec<f32> { let out: Vec<f32> = []; push_place(mut out, p); out }
+fn draw_range(b: Body, r: u64, glass: bool) needs { Gl } {
+    let n = if glass { b.ranges[r].glass_count } else { b.ranges[r].count }
+    if n == 0 { return }
+    Gl.bind_array(b.mesh)
+    Gl.draw(4, (if glass { b.ranges[r].glass } else { b.ranges[r].first }).to_i32(), n.to_i32())
+}
+fn draw_ink(b: Body, r: u64) needs { Gl } {
+    let n = b.ranges[r].line_count
+    if n == 0 { return }
+    Gl.bind_array(b.inks[r])
+    Gl.draw_many(5, 0, 4, n.to_i32())
+}
+fn put_cut(mut s: Shader, p: Picture, on: bool) needs { Gl } {
+    put4(mut s, "cut_at", p.player, if p.cut && on { 1.0 } else { 0.0 })
+    let d = sub(p.eye.at, p.player)
+    let l = std.f64.max(0.001, std.f64.hypot(d.x, d.z))
+    put2(mut s, "cut_way", d.x / l, d.z / l)
+}
+fn put_light(mut s: Shader, p: Picture) needs { Gl } {
+    put3(mut s, "eye", p.eye.at)
+    put3(mut s, "sun_way", p.light.sun)
+    put3(mut s, "sun_color", p.light.color)
+    put3(mut s, "sky_color", p.light.sky)
+    put3(mut s, "ground_color", p.light.ground)
+    let n = std.num.min(p.lamps.len(), 24u64)
+    let a: Vec<f32> = []
+    let c: Vec<f32> = []
+    for i in 0..n {
+        let l = p.lamps[i]
+        for x in [l.at.x, l.at.y, l.at.z, l.reach] { a.push(x.to_f32()) }
+        for x in [l.color.x, l.color.y, l.color.z, 0.0] { c.push(x.to_f32()) }
+    }
+    if n > 0 { put_many(mut s, "lamps", a); put_many(mut s, "lamp_colors", c) }
+    puti(mut s, "lamp_count", n.to_i32())
+}
+
+fn texel_shift(e: Eye, axis: V, cell: f64) -> f64 { let q = dot(axis, e.at); std.f64.round(q / cell) * cell - q }
+fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
+    // the sun's own view, around what matters
+    let sun = look(add(p.focus, scale(p.light.sun, 90.0)), p.focus, 50.0, 1.0, 1.0, 200.0)
+    let cell = p.reach * 2.0 / SHADOW_SIZE.to_f64() // whole texels: the edges of shadows stand still
+    sun.at = add(add(sun.at, scale(sun.right, texel_shift(sun, sun.right, cell))), scale(sun.up, texel_shift(sun, sun.up, cell)))
+    let sun_view = box_matrix(sun, p.reach)
+    let view = eye_matrix(p.eye)
+    Gl.enable(0x0B71)
+    Gl.depth_test(0x0203)
+    Gl.depth_write(1)
+    Gl.disable(0x0BE2)
+    Gl.bind_frame(0x8D40, r.shadow_frame)
+    Gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE)
+    Gl.clear(256)
+    Gl.use_program(r.dark.id)
+    put_matrices(mut r.dark, "view", sun_view)
+    Gl.enable(0x8037)
+    Gl.offset(1.5f32, 3.0f32)
+    for d in p.draws {
+        if !d.shadow || d.far { continue }
+        put_matrices(mut r.dark, "bones", d.bones)
+        draw_range(bodies[d.body], d.range, false)
+    }
+    Gl.disable(0x8037)
+
+    Gl.bind_frame(0x8D40, r.target.solid)
+    Gl.viewport(0, 0, r.target.wide, r.target.tall)
+    Gl.clear_color(0.0f32, 0.0f32, 0.0f32, 1.0f32)
+    Gl.clear(16640)
+    Gl.disable(0x0B71)
+    Gl.bind_array(r.empty)
+    Gl.use_program(r.sky.id)
+    put3(mut r.sky, "right", p.eye.right)
+    put3(mut r.sky, "up", p.eye.up)
+    put3(mut r.sky, "back", p.eye.back)
+    put3(mut r.sky, "sun_way", p.light.sun)
+    put2(mut r.sky, "lens", p.eye.wide, p.eye.tall)
+    put4(mut r.sky, "halo", sub(p.halo, p.eye.at), p.halo_size)
+    put3(mut r.sky, "halo_color", p.halo_color)
+    put1(mut r.sky, "jump", p.jump)
+    put1(mut r.sky, "time", p.time)
+    Gl.draw(4, 0, 3)
+    Gl.enable(0x0B71)
+
+    Gl.active(0x84C0)
+    Gl.bind_texture(0x0DE1, r.shadow)
+    Gl.use_program(r.mesh.id)
+    puti(mut r.mesh, "shadow", 0)
+    put_light(mut r.mesh, p)
+    put_matrices(mut r.mesh, "sun_view", sun_view)
+    put3(mut r.mesh, "tint", v(0.35, 0.8, 1.0))
+    put1(mut r.mesh, "glow_more", 0.0)
+    put1(mut r.mesh, "finish", 0.0)
+    // planets first, in a depth of their own
+    let wide_eye = p.eye
+    wide_eye.near = 40.0
+    wide_eye.far = 60000.0
+    put_matrices(mut r.mesh, "view", eye_matrix(wide_eye))
+    put_cut(mut r.mesh, p, false)
+    put1(mut r.mesh, "ghost", 0.0)
+    put3(mut r.mesh, "sun_color", scale(p.light.color, 0.6))
+    for d in p.draws {
+        if !d.far { continue }
+        put_matrices(mut r.mesh, "bones", d.bones)
+        draw_range(bodies[d.body], d.range, false)
+        Gl.enable(0x0BE2)
+        Gl.blend(0x0302, 0x0303)
+        draw_range(bodies[d.body], d.range, true)
+        Gl.disable(0x0BE2)
+    }
+    Gl.clear(256)
+    put3(mut r.mesh, "sun_color", p.light.color)
+    put_matrices(mut r.mesh, "view", view)
+    for d in p.draws {
+        if d.far { continue }
+        put_cut(mut r.mesh, p, !d.whole)
+        put1(mut r.mesh, "ghost", d.ghost)
+        put_matrices(mut r.mesh, "bones", d.bones)
+        draw_range(bodies[d.body], d.range, false)
+    }
+    // the letters on the walls
+    Gl.enable(0x0BE2)
+    Gl.blend(0x0302, 0x0303)
+    Gl.depth_write(0)
+    if r.signs > 0 {
+        Gl.use_program(r.sign.id)
+        Gl.bind_texture(0x0DE1, r.letters)
+        put_matrices(mut r.sign, "view", view)
+        put3(mut r.sign, "eye", p.eye.at)
+        put1(mut r.sign, "light", 1.0)
+        put_cut(mut r.sign, p, true)
+        Gl.bind_array(r.sign_array)
+        put3(mut r.sign, "shift", v(0.0, 0.0, 0.0))
+        Gl.draw(4, r.ship_signs, r.signs - r.ship_signs)
+        if p.station is .Some(o) {
+            put3(mut r.sign, "shift", o)
+            Gl.draw(4, 0, r.ship_signs)
+        }
+    }
+    if p.ink > 0.0 {
+        Gl.use_program(r.ink.id)
+        put_matrices(mut r.ink, "view", view)
+        put3(mut r.ink, "eye", p.eye.at)
+        put2(mut r.ink, "screen", r.target.wide.to_f64(), r.target.tall.to_f64())
+        for d in p.draws {
+            if d.far || d.ink <= 0.0 { continue }
+            put1(mut r.ink, "thick", p.ink * d.ink)
+            put_cut(mut r.ink, p, !d.whole)
+            put_matrices(mut r.ink, "bones", d.bones)
+            draw_ink(bodies[d.body], d.range)
+        }
+    }
+    Gl.use_program(r.mesh.id)
+    Gl.bind_texture(0x0DE1, r.shadow)
+    for d in p.draws {
+        if d.far { continue }
+        put_cut(mut r.mesh, p, !d.whole)
+        put1(mut r.mesh, "ghost", d.ghost)
+        put_matrices(mut r.mesh, "bones", d.bones)
+        draw_range(bodies[d.body], d.range, true)
+    }
+    if p.shield > 0.0 {
+        Gl.blend(1, 1)
+        Gl.use_program(r.shield.id)
+        put_matrices(mut r.shield, "view", view)
+        put_matrices(mut r.shield, "bones", p.shield_at)
+        put1(mut r.shield, "time", p.time)
+        put1(mut r.shield, "strength", p.shield)
+        draw_range(bodies[p.shield_body], 0, false)
+    }
+    Gl.disable(0x0BE2)
+    Gl.disable(0x0B71)
+    Gl.depth_write(1)
+
+    Gl.bind_frame(0x8CA8, r.target.solid)
+    Gl.bind_frame(0x8CA9, r.target.frame)
+    Gl.blit(0, 0, r.target.wide, r.target.tall, 0, 0, r.target.wide, r.target.tall, 16384, 0x2600)
+    // the glow: what is bright, small and blurred both ways
+    Gl.bind_array(r.empty)
+    Gl.use_program(r.blur.id)
+    puti(mut r.blur, "image", 0)
+    let w = std.num.max(r.target.wide / 4, 1i32)
+    let h = std.num.max(r.target.tall / 4, 1i32)
+    Gl.viewport(0, 0, w, h)
+    for i in 0..4u64 {
+        Gl.bind_frame(0x8D40, r.target.small_frame[i % 2])
+        Gl.bind_texture(0x0DE1, if i == 0 { r.target.color } else { r.target.small[(i + 1) % 2] })
+        put1(mut r.blur, "only", if i == 0 { 1.75 } else { 0.0 })
+        let k = if i < 2 { 1.0 } else { 2.6 }
+        if i % 2 == 0 { put2(mut r.blur, "step_", k / w.to_f64(), 0.0) } else { put2(mut r.blur, "step_", 0.0, k / h.to_f64()) }
+        Gl.draw(4, 0, 3)
+    }
+    Gl.bind_frame(0x8D40, r.screen)
+    Gl.viewport(0, 0, r.target.wide, r.target.tall)
+    Gl.use_program(r.final.id)
+    puti(mut r.final, "image", 0)
+    puti(mut r.final, "bloom", 1)
+    put1(mut r.final, "fade", p.fade)
+    put1(mut r.final, "flash", p.flash)
+    put1(mut r.final, "dim", p.dim)
+    Gl.active(0x84C1)
+    Gl.bind_texture(0x0DE1, r.target.small[1])
+    Gl.active(0x84C0)
+    Gl.bind_texture(0x0DE1, r.target.color)
+    Gl.draw(4, 0, 3)
+}
+
+/// A bust in a corner of the finished picture: x, y, wide and tall in pixels from the top left.
+fn draw_portrait(mut r: Renderer, b: Body, bones: Vec<f32>, x: f64, y: f64, wide: f64, tall: f64, e: Eye, light: Light) needs { Gl } {
+    let px = std.f64.round(x).to_i32()
+    let py = r.target.tall - std.f64.round(y + tall).to_i32()
+    Gl.viewport(px, py, std.f64.round(wide).to_i32(), std.f64.round(tall).to_i32())
+    Gl.enable(0x0C11)
+    Gl.scissor(px, py, std.f64.round(wide).to_i32(), std.f64.round(tall).to_i32())
+    Gl.enable(0x0B71)
+    Gl.depth_write(1)
+    Gl.disable(0x0BE2)
+    Gl.clear(256)
+    let p = Picture {
+        eye: e, light: Light { ..light }, lamps: [], draws: [], cut: false, player: e.at, focus: e.at, reach: 1.0, halo: e.at, halo_size: 0.0,
+        halo_color: e.at, jump: 0.0, shield: 0.0, shield_at: [], shield_body: 0, fade: 0.0, flash: 0.0, dim: 0.0, time: 0.0, ink: 1.0, station: .None
+    }
+    let view = eye_matrix(e)
+    Gl.use_program(r.mesh.id)
+    Gl.bind_texture(0x0DE1, r.shadow)
+    put_light(mut r.mesh, p)
+    put_cut(mut r.mesh, p, false)
+    put1(mut r.mesh, "ghost", 0.0)
+    put1(mut r.mesh, "finish", 1.0)
+    put_matrices(mut r.mesh, "view", view)
+    put_matrices(mut r.mesh, "bones", bones)
+    // everything lies outside the sun's map here, so nothing is in shadow
+    let none: Vec<f32> = Vec.filled<f32>(16, 0.0f32)
+    none[12] = 9.0f32
+    none[15] = 1.0f32
+    put_matrices(mut r.mesh, "sun_view", none)
+    draw_range(b, 0, false)
+    Gl.enable(0x0BE2)
+    Gl.blend(0x0302, 0x0303)
+    draw_range(b, 0, true)
+    Gl.disable(0x0BE2)
+    Gl.disable(0x0B71)
+    Gl.disable(0x0C11)
+    Gl.viewport(0, 0, r.target.wide, r.target.tall)
+}
+
+fn draw_flat(mut r: Renderer, data: std.bytes.Bytes, wide: f64, tall: f64) needs { Gl } {
+    if data.is_empty() { return }
+    Gl.enable(0x0BE2)
+    Gl.blend(0x0302, 0x0303)
+    Gl.use_program(r.flat.id)
+    put2(mut r.flat, "screen", wide, tall)
+    Gl.bind_texture(0x0DE1, r.letters)
+    Gl.bind_array(r.flat_array)
+    upload(r.flat_buffer, data, true)
+    Gl.draw(4, 0, (data.len() / 24).to_i32())
+    Gl.disable(0x0BE2)
+}

@@ -1,0 +1,26 @@
+scene robot.hull-repair
+part body
+box orange/white 0 0.72 0 0.6 0.42 0.8 0.08
+box white 0 0.78 0.02 0.62 0.12 0.6
+box dark 0 0.62 0 0.4 0.14 0.6 0.04
+box iron -0.28 0.95 -0.3 0.2 0.35 0.3 0.03
+cyl orange x -0.1 1.35 -0.25 0.24 0.22 12
+ring dark x -0.13 1.35 -0.25 0.2 0.32 0.04 12
+ring dark x 0.12 1.35 -0.25 0.2 0.32 0.04 12
+for i 0 4
+  turn y i*90+45
+    tube iron 0.06 6 0.3 0.75 0 0.62 0.92 0 0.82 0.5 0
+    tube orange 0.085 6 0.55 0.9 0 0.78 0.6 0
+    tube steel 0.05 6 0.8 0.55 0 0.92 0.06 0
+    box dark 0.93 0 0 0.16 0.08 0.14 0.02
+  end
+end
+part head
+box dark 0 0.8 0.42 0.42 0.24 0.06 0.03
+box amber 0.1 0.87 0.455 0.08 0.1 0.01
+box amber -0.1 0.87 0.455 0.08 0.1 0.01
+part arm.R
+tube steel 0.05 6 0.2 1.1 0 0.3 1.7 0.1 0.35 1.6 0.6 0.36 1.4 0.75
+cyl iron x 0.22 1.7 0.1 0.09 0.16 8
+box dark 0.36 1.26 0.78 0.1 0.2 0.1 0.02
+ball amber 0.36 1.22 0.8 0.04 6

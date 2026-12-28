@@ -1,0 +1,14 @@
+Package {
+    name: "wyoming"
+    version: "26.12.28001"
+    entry: "wyoming.main"
+    ffi: .Some { value: Ffi {
+      symbols: ["SDL_*", "gl*"]
+      macos: Link {
+        ld_flags: ["-L/opt/homebrew/lib", "-L/usr/local/lib"]
+        libs: ["SDL2"]
+        frameworks: ["OpenGL"]
+      }
+      linux: Link { libs: ["SDL2", "GL", "m"] }
+    } }
+}

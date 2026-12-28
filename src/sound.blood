@@ -1,0 +1,55 @@
+namespace wyoming
+
+// Everything one hears is made here, sample by sample: the hum of the station, steps, the radio, the drive.
+const RATE: f64 = 22050.0
+struct Synth { device: u32, t: f64, low: f64, seed: u64, thrust: f64, voices: Vec<Voice> }
+struct Voice { kind: u64, t: f64, long: f64 }
+
+fn open_sound() -> Synth needs { Sdl } {
+    // SDL_AudioSpec: frequency, 32-bit floats, one channel, 1024 samples, no callback
+    let spec = std.bytes.Bytes.new()
+    spec.push_u32_le(22050)
+    spec.push_u16_le(0x8120)
+    spec.push_byte(1)
+    spec.push_byte(0)
+    spec.push_u16_le(1024)
+    spec.push_u16_le(0)
+    spec.push_u32_le(0)
+    spec.push_u64_le(0)
+    spec.push_u64_le(0)
+    let device = Sdl.audio(0, 0, spec.view_of(), 0, 0)
+    if device > 0 { Sdl.audio_go(device, 0) }
+    Synth { device, t: 0.0, low: 0.0, seed: 77, thrust: 0.0, voices: [] }
+}
+fn voice(v: Voice) -> f64 {
+    let t = v.t
+    let fall = std.f64.exp(0.0 - t * 5.0 / v.long)
+    match v.kind {
+        0 => std.f64.sin(t * 700.0 * std.f64.exp(0.0 - t * 30.0)) * fall * 0.10
+        1 => std.f64.sin(t * 6.2832 * 740.0) * fall * 0.06
+        2 => (if std.f64.fract(t * 11.0) < 0.5 { std.f64.sin(t * 6.2832 * 1240.0) } else { std.f64.sin(t * 6.2832 * 930.0) }) * fall * 0.07
+        3 => std.f64.sin(t * 6.2832 * (360.0 + 60.0 * std.f64.sin(t * 60.0))) * fall * 0.06
+        4 => (std.f64.sin(t * 6.2832 * 523.25) + (if t > 0.09 { std.f64.sin(t * 6.2832 * 783.99) } else { 0.0 })) * fall * 0.06
+        5 => std.f64.sin(t * 6.2832 * (48.0 + 9.0 * t)) * std.f64.exp(0.0 - t / v.long) * sat(t * 4.0) * 0.22
+        _ => std.f64.sin(t * 6.2832 * (70.0 + 340.0 * t * t / v.long)) * sat(t * 3.0) * sat((v.long - t) * 2.0) * 0.16
+    }
+}
+fn play(mut s: Synth, mut g: Game) needs { Sdl } {
+    for q in g.sounds { if q.left == q.long { s.voices.push(Voice { kind: q.kind, t: 0.0, long: q.long }) } }
+    if s.device == 0 { return }
+    let waiting = Sdl.audio_waiting(s.device).to_u64() / 4
+    if waiting > 2600 { return }
+    let out: Vec<f32> = []
+    let goal = if g.flight.is_some() { 0.6 + 0.8 * jump_of(g) } else { 0.0 }
+    for _ in 0..1024u64 {
+        s.t += 1.0 / RATE
+        s.thrust += (goal - s.thrust) * 0.00005
+        let white = (chance(mut s.seed) % 2000).to_f64() / 1000.0 - 1.0
+        s.low += (white - s.low) * (0.012 + 0.03 * s.thrust)
+        let x = s.low * (0.16 + 0.8 * s.thrust) + std.f64.sin(s.t * 6.2832 * 55.0) * 0.012 + std.f64.sin(s.t * 6.2832 * 82.7) * 0.008 * (1.0 + std.f64.sin(s.t * 0.7))
+        for q in mut s.voices { x += voice(q); q.t += 1.0 / RATE }
+        out.push(std.f64.clamp(x, -0.9, 0.9).to_f32())
+    }
+    s.voices.retain { q => q.t < q.long }
+    let _ = Sdl.audio_put(s.device, out.view_of(), 4096)
+}

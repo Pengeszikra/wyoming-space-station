@@ -1,0 +1,30 @@
+scene robot.cargo
+part body
+mirror x
+  for i 0 2
+    cyl dark x 0.42 0.27 -0.7+i*0.56 0.27 0.2 12
+    cyl box x 0.6 0.27 -0.7+i*0.56 0.14 0.05 8
+  end
+  tube dark 0.05 6 0.4 0.95 -0.2 0.4 1.75 -0.25 0.4 1.85 -0.4 0.4 1.85 -0.8 0.4 0.95 -0.95
+end
+box mustard/yellow 0 0.3 -0.45 0.86 0.62 1.15 0.08
+box ink 0.44 0.4 -0.6 0.02 0.3 0.5
+box ink -0.44 0.4 -0.6 0.02 0.3 0.5
+box dark 0 0.3 0.2 0.7 0.5 0.3 0.05
+box dark 0 1.84 -0.6 0.86 0.06 0.5
+cyl amber y 0 1.9 -0.6 0.09 0.16 8 0.07
+part head
+box mustard 0 1.12 0.3 0.56 0.34 0.36 0.07
+box dark 0 1.16 0.47 0.44 0.22 0.03
+box amber 0.11 1.21 0.49 0.08 0.12 0.01
+box amber -0.11 1.21 0.49 0.08 0.12 0.01
+part arms
+mirror x
+  tube iron 0.07 6 0.42 0.95 0.1 0.6 1 0.4 0.55 0.6 0.75
+  box iron 0.4 0.08 0.75 0.2 0.8 0.08 0.02
+  box steel 0.3 0.06 1.05 0.14 0.05 0.7
+end
+crate box 0 0.98 0.66 0
+at 0 0.12 0
+  crate box 0 1 0.62 0
+end

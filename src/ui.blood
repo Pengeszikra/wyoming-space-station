@@ -1,0 +1,179 @@
+namespace wyoming
+
+// Letters and panels, in the manner of the UP Laboratory sheets: dark blueprint, thin steel lines, a cut corner.
+struct Glyph { x: f64, y: f64, w: f64, h: f64, ox: f64, oy: f64, go: f64 }
+struct Font { wide: u64, tall: u64, em: f64, rise: f64, glyphs: Map<u32, Glyph>, pixels: std.bytes.Bytes }
+struct BadFont {}
+
+fn font_number(s: str) -> f64 { std.num.parse_f64(s) ?? 0.0 }
+fn read_font(raw: Vec<u8>) -> Font fails { BadFont } {
+    let at: u64 = 0
+    let lines: Vec<str> = []
+    let want: u64 = 1
+    while lines.len() < want {
+        let from = at
+        while at < raw.len() && raw[at] != '\n' { at += 1 }
+        if at >= raw.len() { fail BadFont {} }
+        lines.push(std.text.from_utf8_slice(raw.view_of()[from..at]) catch { _ => fail BadFont {} })
+        at += 1
+        if lines.len() == 1 { want = 1 + (std.num.parse_u64(lines[0].split(" ")[3]) catch { _ => fail BadFont {} }) }
+    }
+    let head = lines[0].split(" ")
+    let f = Font { wide: font_number(head[0]).to_u64(), tall: font_number(head[1]).to_u64(), em: font_number(head[2]), rise: font_number(head[4]), glyphs: Map.new(), pixels: std.bytes.Bytes.new() }
+    for i in 1..lines.len() {
+        let q = lines[i].split(" ")
+        if q.len() != 8 { fail BadFont {} }
+        f.glyphs.insert(font_number(q[0]).to_u32(), Glyph { x: font_number(q[1]), y: font_number(q[2]), w: font_number(q[3]), h: font_number(q[4]), ox: font_number(q[5]), oy: font_number(q[6]), go: font_number(q[7]) })
+    }
+    if raw.len() - at != f.wide * f.tall { fail BadFont {} }
+    f.pixels.push_bytes(raw.view_of()[at..raw.len()])
+    f
+}
+
+@derive(Copy)
+struct Ink { r: u8, g: u8, b: u8, a: u8 }
+fn ink(hex: u32, a: f64) -> Ink { Ink { r: (hex >> 16).to_u8(), g: (hex >> 8).to_u8(), b: hex.to_u8(), a: byte_of(a) } }
+const PAPER: u32 = 0x0e1a28
+const LINE_C: u32 = 0x4f7391
+const WORDS: u32 = 0xe9e4d6
+const QUIET: u32 = 0x9fb2c2
+const HOT: u32 = 0xff7d1a
+const GOLD: u32 = 0xf0b93a
+const COOL: u32 = 0x6fd6ef
+const PINK: u32 = 0xff6fa8
+
+/// What a frame draws over the picture, and what can be clicked in it. Units are points; `px` pixels each.
+struct Page { data: std.bytes.Bytes, over: std.bytes.Bytes, on_top: bool, wide: f64, tall: f64, px: f64, mouse: V, click: bool, hits: Vec<Hit>, hot: str }
+struct Hit { id: str, x: f64, y: f64, w: f64, h: f64 }
+
+fn corner(mut p: Page, x: f64, y: f64, u: f64, t: f64, c: Ink, bold: f64) {
+    let one: [u8; 4] = [c.r, c.g, c.b, c.a]
+    if p.on_top {
+        push_f(mut p.over, x * p.px); push_f(mut p.over, y * p.px); push_f(mut p.over, u); push_f(mut p.over, t)
+        p.over.push_bytes(one); push_f(mut p.over, bold)
+    } else {
+        push_f(mut p.data, x * p.px); push_f(mut p.data, y * p.px); push_f(mut p.data, u); push_f(mut p.data, t)
+        p.data.push_bytes(one); push_f(mut p.data, bold)
+    }
+}
+fn quad(mut p: Page, x: f64, y: f64, w: f64, h: f64, c: Ink) {
+    for q in [(x, y), (x + w, y), (x + w, y + h), (x, y), (x + w, y + h), (x, y + h)] { corner(mut p, q.0, q.1, -1.0, 0.0, c, 0.0) }
+}
+fn tri(mut p: Page, a: (f64, f64), b: (f64, f64), d: (f64, f64), c: Ink) {
+    for q in [a, b, d] { corner(mut p, q.0, q.1, -1.0, 0.0, c, 0.0) }
+}
+fn stroke(mut p: Page, x0: f64, y0: f64, x1: f64, y1: f64, w: f64, c: Ink) {
+    let l = std.f64.max(0.001, std.f64.hypot(x1 - x0, y1 - y0))
+    let nx = 0.0 - (y1 - y0) / l * w / 2.0
+    let ny = (x1 - x0) / l * w / 2.0
+    tri(mut p, (x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), c)
+    tri(mut p, (x0 + nx, y0 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny), c)
+}
+/// A sheet with its lower right corner cut.
+fn panel(mut p: Page, x: f64, y: f64, w: f64, h: f64, back: Ink, edge: Ink) {
+    let k = 12.0
+    quad(mut p, x, y, w, h - k, back)
+    quad(mut p, x, y + h - k, w - k, k, back)
+    tri(mut p, (x + w - k, y + h - k), (x + w, y + h - k), (x + w - k, y + h), back)
+    stroke(mut p, x, y, x + w, y, 1.0, edge)
+    stroke(mut p, x, y, x, y + h, 1.0, edge)
+    stroke(mut p, x + w, y, x + w, y + h - k, 1.0, edge)
+    stroke(mut p, x + w, y + h - k, x + w - k, y + h, 1.0, edge)
+    stroke(mut p, x, y + h, x + w - k, y + h, 1.0, edge)
+}
+fn measure(f: Font, s: str, size: f64) -> f64 {
+    let w = 0.0
+    for c in s.chars() { w += if f.glyphs.get_view(c) is .Some(g) { g.go } else { f.em * 0.3 } }
+    w * size / f.em
+}
+/// A line of text; x is its left end, y the top. Returns how wide it was.
+fn words(mut p: Page, f: Font, s: str, x: f64, y: f64, size: f64, c: Ink, bold: f64) -> f64 {
+    let k = size / f.em
+    let pen = x
+    for ch in s.chars() {
+        let .Some(g) = f.glyphs.get_view(ch) else { pen += f.em * 0.3 * k; continue }
+        if g.w > 0.0 && ch != ' ' {
+            let x0 = pen + g.ox * k
+            let y0 = y + g.oy * k
+            let x1 = x0 + g.w * k
+            let y1 = y0 + g.h * k
+            let u0 = g.x / f.wide.to_f64()
+            let u1 = (g.x + g.w) / f.wide.to_f64()
+            let t0 = g.y / f.tall.to_f64()
+            let t1 = (g.y + g.h) / f.tall.to_f64()
+            for q in [(x0, y0, u0, t0), (x1, y0, u1, t0), (x1, y1, u1, t1), (x0, y0, u0, t0), (x1, y1, u1, t1), (x0, y1, u0, t1)] {
+                corner(mut p, q.0, q.1, q.2, q.3, c, bold)
+            }
+        }
+        pen += g.go * k
+    }
+    pen - x
+}
+fn centred(mut p: Page, f: Font, s: str, x: f64, y: f64, size: f64, c: Ink, bold: f64) {
+    let _ = words(mut p, f, s, x - measure(f, s, size) / 2.0, y, size, c, bold)
+}
+fn wrap(f: Font, s: str, size: f64, wide: f64) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in s.split("\n") {
+        let line = ""
+        for w in part.split(" ") {
+            let more = if line.is_empty() { w.clone() } else { "$line $w" }
+            if !line.is_empty() && measure(f, more, size) > wide { out.push(line); line = w.clone() } else { line = move more }
+        }
+        out.push(line)
+    }
+    out
+}
+/// Text in a column; returns the y under it.
+fn column(mut p: Page, f: Font, s: str, x: f64, y: f64, wide: f64, size: f64, c: Ink) -> f64 {
+    let at = y
+    for line in wrap(f, s, size, wide) { let _ = words(mut p, f, line, x, at, size, c, 0.0); at += size * 1.24 }
+    at
+}
+fn over(p: Page, x: f64, y: f64, w: f64, h: f64) -> bool { p.mouse.x >= x && p.mouse.y >= y && p.mouse.x < x + w && p.mouse.y < y + h }
+/// Something to click: remembers its place, and says if it was clicked now.
+fn hit(mut p: Page, id: str, x: f64, y: f64, w: f64, h: f64) -> bool {
+    let on = over(p, x, y, w, h)
+    if on { p.hot = id.clone() }
+    p.hits.push(Hit { id: id.clone(), x, y, w, h })
+    on && p.click
+}
+fn button(mut p: Page, f: Font, id: str, label: str, x: f64, y: f64, w: f64, strong: bool) -> (bool, f64) {
+    let lines = wrap(f, label, 17.0, w - 26.0)
+    let h = lines.len().to_f64() * 21.0 + 13.0
+    let on = over(p, x, y, w, h)
+    let back = if strong { ink(HOT, if on { 1.0 } else { 0.88 }) } else { ink(if on { 0x2c4a63u32 } else { 0x1b3146 }, 0.96) }
+    panel(mut p, x, y, w, h, back, ink(if on { WORDS } else { LINE_C }, 1.0))
+    for i in 0..lines.len() { let _ = words(mut p, f, lines[i], x + 13.0, y + 5.0 + i.to_f64() * 21.0, 17.0, ink(if strong { 0x14100cu32 } else { WORDS }, 1.0), if strong { 0.05 } else { 0.02 }) }
+    (hit(mut p, id, x, y, w, h), y + h + 6.0)
+}
+fn meter(mut p: Page, x: f64, y: f64, w: f64, h: f64, share: f64, c: Ink) {
+    quad(mut p, x, y, w, h, ink(0x22364a, 1.0))
+    quad(mut p, x, y, w * sat(share), h, c)
+}
+
+/// The letters of the signs in the world.
+fn sign_letters(f: Font, marks: [Mark], mut out: std.bytes.Bytes) {
+    for m in marks {
+        if m.kind != "sign" || m.at.len() < 10 { continue }
+        let o = v(m.at[0], m.at[1], m.at[2])
+        let x = v(m.at[3], m.at[4], m.at[5])
+        let y = v(m.at[6], m.at[7], m.at[8])
+        let k = m.at[9] / (f.em * 0.7) // the size is the height of a capital
+        let c = std.enc.hex_decode_vec(m.color[1..7]) ?? [255, 255, 255]
+        let pen = 0.0 - measure(f, m.id, f.em) / 2.0
+        for ch in m.id.chars() {
+            let .Some(g) = f.glyphs.get_view(ch) else { continue }
+            let x0 = pen + g.ox
+            let y0 = f.rise - 0.35 * f.em - g.oy
+            for q in [(0.0f64, 0.0f64), (1.0, 0.0), (1.0, 1.0), (0.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+                push_v(mut out, add(o, add(scale(x, (x0 + q.0 * g.w) * k), scale(y, (y0 - q.1 * g.h) * k))))
+                push_f(mut out, (g.x + q.0 * g.w) / f.wide.to_f64())
+                push_f(mut out, (g.y + q.1 * g.h) / f.tall.to_f64())
+                let one: [u8; 4] = [c[0], c[1], c[2], 255]
+                out.push_bytes(one)
+            }
+            pen += g.go
+        }
+    }
+}

@@ -1,0 +1,228 @@
+namespace wyoming
+
+// GLSL, the language of the graphics card. The rest of the program is Blood.
+const GLSL_CUT: str = """
+uniform vec4 cut_at;   // the player, and whether walls are cut
+uniform vec2 cut_way;  // from the player to the camera, on the floor
+bool cut_off(vec3 p){
+  if(cut_at.w<.5)return false;
+  float f=dot(p.xz-cut_at.xz,cut_way), h=p.y-cut_at.y;
+  return h>mix(3.6,.95,smoothstep(.2,1.3,f)) && f>.2;
+}
+"""
+const GLSL_BONES: str = """
+uniform mat4 bones[16];
+uniform mat4 view;
+mat4 hold(vec4 j,vec4 w){
+  return bones[int(j.x)]*w.x+bones[int(j.y)]*w.y+bones[int(j.z)]*w.z+bones[int(j.w)]*w.w;
+}
+"""
+const MESH_VS: str = """
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 nrm;
+layout(location=2) in vec4 paint;
+layout(location=3) in vec4 kind;
+layout(location=4) in vec4 joint;
+layout(location=5) in vec4 weight;
+uniform mat4 sun_view;
+out vec3 at; out vec3 way; out vec4 color; out vec4 stuff; out vec4 shade;
+void main(){
+  mat4 m=hold(joint,weight/max(.001,weight.x+weight.y+weight.z+weight.w));
+  vec4 p=m*vec4(pos,1.);
+  at=p.xyz; way=mat3(m)*nrm; color=paint; stuff=kind;
+  shade=sun_view*vec4(at+normalize(way)*.06,1.);
+  gl_Position=view*p;
+}
+"""
+const MESH_FS: str = """
+in vec3 at; in vec3 way; in vec4 color; in vec4 stuff; in vec4 shade;
+uniform vec3 eye, sun_way, sun_color, sky_color, ground_color, tint;
+uniform vec4 lamps[24]; uniform vec4 lamp_colors[24]; uniform int lamp_count;
+uniform float finish, ghost, glow_more;
+uniform sampler2DShadow shadow;
+layout(location=0) out vec4 pixel;
+float lit(){
+  vec3 q=shade.xyz*.5+.5;
+  if(any(lessThan(q,vec3(.003)))||any(greaterThan(q,vec3(.997))))return 1.;
+  float s=0.; vec2 t=1./vec2(textureSize(shadow,0));
+  for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)s+=texture(shadow,vec3(q.xy+vec2(x,y)*t*1.1,q.z-.0006));
+  return s/9.;
+}
+void main(){
+  if(cut_off(at))discard;
+  vec3 n=normalize(way), e=normalize(eye-at);
+  vec3 base=pow(color.rgb,vec3(2.2));
+  float glow=stuff.z*4.;
+  bool inner=!gl_FrontFacing;
+  if(inner){
+    if(stuff.w>.5||color.a<.99)n=-n;
+    else {pixel=vec4(.012,.014,.02,1.);return;} // the cut face of a wall, as in a cross-section
+  }
+  float d=max(0.,dot(n,sun_way));
+  float s=d>0.?lit():0.;
+  float band=mix(d,smoothstep(.05,.45,d),.35);
+  vec3 light=sun_color*band*s+mix(ground_color,sky_color,n.y*.5+.5);
+  vec3 h=normalize(sun_way+e);
+  float shine=mix(60.,6.,stuff.y);
+  vec3 spark=sun_color*s*pow(max(0.,dot(n,h)),shine)*(1.-stuff.y)*mix(.35,1.,stuff.x);
+  for(int i=0;i<lamp_count;i++){
+    vec3 l=lamps[i].xyz-at; float r=length(l), q=clamp(1.-r/lamps[i].w,0.,1.);
+    light+=lamp_colors[i].rgb*q*q*(.35+.65*max(0.,dot(n,l/max(r,.01))));
+  }
+  float rim=pow(1.-max(0.,dot(n,e)),3.);
+  vec3 c=base*light*mix(1.,.8,stuff.x)+spark*mix(vec3(1.),base,stuff.x)+rim*sky_color*.25*(base+.1);
+  c+=base*glow*(1.+glow_more);
+  c=mix(c,tint,ghost);
+  float a=color.a;
+  if(a<.99){a=clamp(a+rim*.35,0.,1.);}
+  if(finish>.5)c=pow(max(c*(1.+c*.12)/(1.+c*.55),0.),vec3(1./2.2)); // straight onto the screen
+  pixel=vec4(c,a);
+}
+"""
+const INK_VS: str = """
+layout(location=0) in vec3 a;
+layout(location=1) in vec3 b;
+layout(location=2) in vec4 ja;
+layout(location=3) in vec4 wa;
+layout(location=4) in vec4 jb;
+layout(location=5) in vec4 wb;
+uniform vec3 eye; uniform vec2 screen; uniform float thick;
+out vec3 at; out float soft; out float across;
+vec4 spot(vec3 p){vec3 d=eye-p;float l=length(d);return view*vec4(p+d/l*min(l*.5,.004+l*.0022),1.);}
+void main(){
+  vec3 p=(hold(ja,wa/max(.001,dot(wa,vec4(1.))))*vec4(a,1.)).xyz, q=(hold(jb,wb/max(.001,dot(wb,vec4(1.))))*vec4(b,1.)).xyz;
+  vec4 u=spot(p), w=spot(q);
+  float near=.06;
+  if(u.w<near&&w.w<near){gl_Position=vec4(2.,2.,2.,1.);at=p;soft=0.;across=0.;return;}
+  if(u.w<near)u=mix(u,w,(near-u.w)/(w.w-u.w)); else if(w.w<near)w=mix(w,u,(near-w.w)/(u.w-w.w));
+  bool second=gl_VertexID>1; float side=(gl_VertexID&1)==0?-1.:1.;
+  vec4 c=second?w:u; at=second?q:p;
+  vec2 way=(w.xy/w.w-u.xy/u.w)*screen;
+  float l=length(way); way=l>.001?way/l:vec2(1.,0.);
+  float far=distance(eye,at), wide=clamp(thick*13./far,.25,1.)*thick*screen.y/900.;
+  soft=clamp(1.5-far/70.,.12,1.)*clamp(l/(thick<.8?22.:6.)*900./screen.y,0.,1.);
+  across=side*(wide+1.)/max(wide,.01);
+  c.xy+=(vec2(-way.y,way.x)*side+way*(second?.4:-.4))*(wide+1.)/screen*c.w;
+  gl_Position=c;
+}
+"""
+const INK_FS: str = """
+in vec3 at; in float soft; in float across;
+layout(location=0) out vec4 pixel;
+void main(){
+  if(cut_off(at))discard;
+  pixel=vec4(.012,.014,.02,soft*clamp((1.35-abs(across)*.75)*1.4,0.,1.));
+}
+"""
+const SHADOW_FS: str = "void main(){}"
+const FULL_VS: str = """
+out vec2 uv;
+void main(){uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(uv*2.-1.,.99999,1.);}
+"""
+/// Space: stars in cells, a band of dust, the halo of a planet, and the streaks of a jump.
+const SKY_FS: str = """
+in vec2 uv;
+uniform vec3 right, up, back, sun_way, halo_color; uniform vec4 halo; uniform vec2 lens; uniform float jump, time;
+layout(location=0) out vec4 pixel;
+float hash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+    mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void main(){
+  vec2 q=uv*2.-1.;
+  vec3 d=normalize(right*q.x*lens.x+up*q.y*lens.y-back);
+  vec3 c=mix(vec3(.004,.008,.018),vec3(.010,.022,.040),d.y*.5+.5);
+  float band=exp(-pow(dot(d,normalize(vec3(.35,.8,.45)))*3.2,2.));
+  float dust=noise(d*5.)*.6+noise(d*13.)*.4;
+  c+=band*dust*dust*vec3(.030,.045,.075);
+  for(float k=0.;k<2.;k++){
+    vec3 p=d*(90.+k*110.), cell=floor(p); float r=hash(cell+k*7.);
+    if(r>.985){vec3 o=vec3(hash(cell+1.),hash(cell+2.),hash(cell+3.))*.6+.2;
+      float l=length(fract(p)-o), s=smoothstep(.16,.0,l)*(r-.985)/.015;
+      c+=s*mix(vec3(1.,.82,.6),vec3(.7,.85,1.),hash(cell+4.))*(1.2-.5*k)*(1.-jump);}
+  }
+  if(halo.w>0.){ // the air of the planet: how near the ray passes to it
+    float t=dot(halo.xyz,d), m=sqrt(max(0.,dot(halo.xyz,halo.xyz)-t*t));
+    float x=(m-halo.w)/halo.w;
+    if(t>0.&&x>-.02)c+=halo_color*(exp(-max(x,0.)*38.)*.9+exp(-max(x,0.)*9.)*.16)*smoothstep(0.,.4,t/length(halo.xyz))*(1.-jump);
+  }
+  float s=max(0.,dot(d,sun_way)); c+=vec3(1.,.9,.75)*(pow(s,1800.)*6.+pow(s,60.)*.10)*(1.-jump);
+  if(jump>0.){ // the inversion: light drawn out along the way of the ship (+z)
+    float a=atan(d.y,d.x), z=d.z/max(.02,length(d.xy));
+    float lane=floor(a*46.), r=hash(vec3(lane,3.,1.)), run=fract(z*.10*(.4+r)+time*(1.1+r*1.6)+r*9.);
+    float line=smoothstep(.5,.0,abs(fract(a*46.)-.5))*smoothstep(0.,.55,run)*smoothstep(1.,.8,run)*step(.35,r);
+    c+=jump*line*mix(vec3(.25,.75,1.),vec3(1.,.72,.4),step(.86,r))*1.6;
+    c+=jump*vec3(.10,.34,.5)*pow(abs(d.z),14.);
+  }
+  pixel=vec4(c,1.);
+}
+"""
+/// The shield: hexagons of light on a dome.
+const SHIELD_FS: str = """
+in vec3 at; in vec3 way; in vec4 color; in vec4 stuff; in vec4 shade;
+uniform vec3 eye; uniform float time, strength; uniform vec4 lamps[24]; uniform vec3 tint;
+layout(location=0) out vec4 pixel;
+float cell(vec2 p){vec2 r=vec2(1.,1.7320508);vec2 a=mod(p,r)-r*.5,b=mod(p-r*.5,r)-r*.5;vec2 g=dot(a,a)<dot(b,b)?a:b;
+  g=abs(g);return .5-max(dot(g,normalize(r)),g.x);}
+void main(){
+  vec2 p=color.rg*2.-1.; float e=cell(p*7.), r=length(p);
+  float line=smoothstep(.07,.015,e)+smoothstep(.25,.0,e)*.22;
+  float wave=.6+.4*sin(r*14.-time*5.);
+  float a=(line*wave+.05)*strength*smoothstep(1.02,.96,r)+strength*smoothstep(.05,.0,abs(r-.975))*1.2;
+  pixel=vec4(vec3(.28,.78,1.)*a*1.5,0.);
+}
+"""
+const BLUR_FS: str = """
+in vec2 uv; uniform sampler2D image; uniform vec2 step_; uniform float only;
+layout(location=0) out vec4 pixel;
+void main(){
+  vec3 c=vec3(0.); float w=0.;
+  for(int i=-6;i<7;i++){float k=exp(-float(i*i)/14.);vec3 q=texture(image,uv+step_*float(i)).rgb;
+    if(only>0.)q=max(vec3(0.),q-only)/(1.+max(q.r,max(q.g,q.b))*.25);c+=min(q,vec3(6.))*k;w+=k;}
+  pixel=vec4(c/w,1.);
+}
+"""
+const FINAL_FS: str = """
+in vec2 uv; uniform sampler2D image, bloom; uniform float fade, flash, dim;
+layout(location=0) out vec4 pixel;
+void main(){
+  vec3 c=texture(image,uv).rgb+texture(bloom,uv).rgb*.9;
+  c=c*(1.+c*.12)/(1.+c*.55);
+  c=pow(max(c,0.),vec3(1./2.2));
+  vec2 q=uv*2.-1.; c*=1.-dot(q,q)*.10;
+  c=mix(c,vec3(.75,.93,1.),flash);
+  c*=(1.-fade)*(1.-dim);
+  pixel=vec4(c,1.);
+}
+"""
+/// Flat things over the picture: panels (page < 0) and letters from the distance field.
+const FLAT_VS: str = """
+layout(location=0) in vec2 pos; layout(location=1) in vec2 page; layout(location=2) in vec4 paint; layout(location=3) in float bold;
+uniform vec2 screen; out vec2 uv; out vec4 color; out float fat;
+void main(){uv=page;color=paint;fat=bold;gl_Position=vec4(pos.x/screen.x*2.-1.,1.-pos.y/screen.y*2.,0.,1.);}
+"""
+const FLAT_FS: str = """
+in vec2 uv; in vec4 color; in float fat; uniform sampler2D letters;
+layout(location=0) out vec4 pixel;
+void main(){
+  float a=1.;
+  if(uv.x>=0.){float d=texture(letters,uv).r, w=max(fwidth(d)*.75,.004);a=smoothstep(.5-fat-w,.5-fat+w,d);}
+  pixel=vec4(color.rgb,color.a*a);
+}
+"""
+/// Letters on walls.
+const SIGN_VS: str = """
+layout(location=0) in vec3 pos; layout(location=1) in vec2 page; layout(location=2) in vec4 paint;
+uniform mat4 view; uniform vec3 eye, shift; out vec3 at; out vec2 uv; out vec4 color;
+void main(){at=pos+shift;uv=page;color=paint;gl_Position=view*vec4(at+(eye-at)*.0012,1.);}
+"""
+const SIGN_FS: str = """
+in vec3 at; in vec2 uv; in vec4 color; uniform sampler2D letters; uniform float light;
+layout(location=0) out vec4 pixel;
+void main(){
+  if(cut_off(at))discard;
+  float d=texture(letters,uv).r, w=max(fwidth(d)*.75,.004);
+  float a=smoothstep(.47-w,.47+w,d); if(a<.02)discard;
+  pixel=vec4(pow(color.rgb,vec3(2.2))*light,a);
+}
+"""

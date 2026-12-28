@@ -1,0 +1,503 @@
+namespace wyoming
+
+struct Walker { actor: u64, at: V, yaw: f64, step: f64, speed: f64 }
+struct Told { who: str, text: str, me: bool }
+struct Radio { title: str, text: str, at: f64 }
+struct Flight { t: f64, time: f64, jump: bool, leaves: bool, docks: bool, from: str, to: str }
+struct Portrait { actor: u64, x: f64, y: f64, w: f64, h: f64, talk: bool }
+
+struct Game {
+    book: Book, world: World, people: Vec<Npc>, politics: Politics, mission: Mission,
+    en: bool, picking: bool, started: bool, filter: u64, chosen: Vec<u64>, captain: u64,
+    party: Vec<Walker>, active: u64, trail: Vec<V>,
+    yaw: f64, pitch: f64, far: f64, focus: V, eye: V, drag: V,
+    contact: Option<u64>, told: Vec<Told>, typed: str, swallow: bool, talk: f64,
+    radio: Vec<Radio>, radio_open: bool, unread: u64, ground_in: f64, ground: u64,
+    toast: str, toast_left: f64, flight: Option<Flight>, scenery: u64,
+    keys: Vec<bool>, gate: f64, time: f64, help: bool, politics_open: bool, map: bool, quit: bool, sounds: Vec<Sound>, portraits: Vec<Portrait>, steps: f64
+}
+struct Sound { kind: u64, left: f64, long: f64 }
+
+fn new_game(move book: Book, move world: World, seed: u64) -> Game {
+    let people = people_of(book, world)
+    let politics = new_politics(book.actors)
+    let mission = new_mission(book, seed)
+    let captain = actor_index(book, "crew.captain")
+    Game {
+        book: move book, world: move world, people: move people, politics: move politics, mission: move mission, en: false, picking: true, started: false, filter: 0, chosen: [], captain,
+        party: [], active: 0, trail: [], yaw: 0.35, pitch: 0.82, far: 12.5, focus: START, eye: v(8.0, 22.0, 74.0), drag: v(0.0, 0.0, 0.0),
+        contact: .None, told: [], typed: "", swallow: false, talk: 0.0, radio: [], radio_open: false, unread: 0, ground_in: 65.0, ground: 0,
+        toast: "", toast_left: 0.0, flight: .None, scenery: 0, keys: Vec.filled<bool>(512, false), gate: 0.0, time: 0.0, help: false, politics_open: false, map: true, quit: false, sounds: [], portraits: [], steps: 0.0
+    }
+}
+fn here(g: Game) -> V { if g.party.is_empty() { START } else { g.party[g.active].at } }
+fn name_of(g: Game, actor: u64) -> str { g.book.actors[actor].name.of(g.en) }
+fn tell(mut g: Game, s: Said) { g.toast = s.of(g.en); g.toast_left = 5.0 }
+fn ring(mut g: Game, kind: u64, long: f64) { g.sounds.push(Sound { kind, left: long, long }) }
+fn send_radio(mut g: Game, title: str, text: str) {
+    g.radio.push(Radio { title: title.clone(), text: text.clone(), at: g.time })
+    if g.radio.len() > 18 { let _ = try g.radio.remove(0) }
+    if !g.radio_open { g.unread += 1 }
+    ring(mut g, 2, 0.35)
+}
+/// Who waits for the player now: the first of the step's people who is not in the party.
+fn giver(g: Game) -> Option<u64> {
+    for id in g.mission.step.givers {
+        for i in 0..g.people.len() {
+            if g.book.actors[g.people[i].actor].id == id && g.people[i].ship == (g.mission.step.map == "ship") && !g.chosen.contains(g.people[i].actor) { return .Some(i) }
+        }
+    }
+    .None
+}
+fn goal_spot(g: Game) -> Option<V> {
+    match g.mission.step.kind {
+        "flight" => .Some(seat_of(g.world))
+        "gate" => .Some(if g.mission.step.map == "ship" { v(16.7, 0.0, 6.0) } else { v(29.9, 0.0, 6.0) })
+        "done" => .None
+        _ => if giver(g) is .Some(i) { .Some(g.people[i].at) } else { .None }
+    }
+}
+
+fn begin(mut g: Game) {
+    if g.chosen.is_empty() && g.started { return }
+    if !g.started {
+        // the captain is always one of those who are played
+        if !g.chosen.contains(g.captain) {
+            if g.chosen.len() >= 3 { let _ = try g.chosen.remove(2) }
+            let _ = try g.chosen.insert(0, g.captain)
+        }
+        let cap = g.captain
+        appoint(mut g.politics, g.book.actors, cap)
+        first_issues(mut g.politics, g.chosen)
+        g.started = true
+    }
+    // nobody can bring a grievance before themselves
+    let taken = g.chosen.clone()
+    if g.politics.issues.any({ e => e.kind == "mutiny" && taken.contains(e.actor) }) { g.politics.challenged = false }
+    g.politics.issues.retain { e => !taken.contains(e.actor) }
+    let where_ = if g.party.is_empty() { START } else { here(g) }
+    let was = if g.party.is_empty() { g.captain } else { g.party[g.active].actor }
+    g.party = []
+    g.active = 0
+    for i in 0..g.chosen.len() {
+        if g.chosen[i] == was { g.active = i }
+        g.party.push(Walker { actor: g.chosen[i], at: add(where_, v(0.0 - i.to_f64() * 0.95, 0.0, 0.0)), yaw: 0.0, step: 0.0, speed: 0.0 })
+    }
+    g.trail = []
+    g.picking = false
+    g.focus = where_
+    tell(mut g, say("WASD: járás · egér húzása: körbenézés · E: beszélgetés · H: súgó", "WASD: walk · drag the mouse: look round · E: talk · H: help"))
+}
+fn switch_to(mut g: Game, i: u64) {
+    if i >= g.party.len() || i == g.active || g.contact.is_some() || g.flight.is_some() { return }
+    g.active = i
+    g.trail = []
+    ring(mut g, 1, 0.12)
+}
+
+// ---- talking
+fn open_talk(mut g: Game, i: u64) {
+    g.contact = .Some(i)
+    g.typed = ""
+    g.swallow = true
+    let a = g.people[i].actor
+    g.told = [Told { who: name_of(g, a), text: greeting(g.book, a, g.en), me: false }]
+    ring(mut g, 1, 0.15)
+}
+fn close_talk(mut g: Game) { g.contact = .None; g.typed = "" }
+fn ask(mut g: Game) {
+    let .Some(i) = g.contact else { return }
+    let q = g.typed.trim()
+    if q.is_empty() { return }
+    let a = g.people[i].actor
+    let me = g.party[g.active].actor
+    g.told.push(Told { who: name_of(g, me), text: q.clone(), me: true })
+    g.told.push(Told { who: name_of(g, a), text: reply(g.book, a, q, g.people[i].ship, g.en), me: false })
+    g.typed = ""
+    g.talk = 1.0
+    activity(mut g.politics, false, a, g.chosen)
+    ring(mut g, 3, 0.25)
+}
+struct Offer { label: str, id: str, issue: u64 }
+/// What can be answered in this talk: the step's choices, then those of an open issue.
+fn offers(g: Game) -> Vec<Offer> {
+    let out: Vec<Offer> = []
+    let .Some(i) = g.contact else { return out }
+    if giver(g) == .Some(i) {
+        let s = g.mission.step
+        if s.choices.is_empty() { out.push(Offer { label: s.action.of(g.en), id: "", issue: 0 }) }
+        for c in s.choices { out.push(Offer { label: c.label.of(g.en), id: c.id.clone(), issue: 0 }) }
+    }
+    for e in g.politics.issues { if e.actor == g.people[i].actor { for o in e.options { out.push(Offer { label: o.label.of(g.en), id: o.id.clone(), issue: e.id }) } } }
+    out
+}
+fn accept(mut g: Game, k: u64) {
+    let list = offers(g)
+    let .Some(i) = g.contact else { return }
+    if k >= list.len() { return }
+    let who = g.people[i].actor
+    let o = list[k]
+    g.told.push(Told { who: name_of(g, g.party[g.active].actor), text: o.label.clone(), me: true })
+    ring(mut g, 4, 0.5)
+    g.talk = 1.0
+    if o.issue > 0 {
+        if settle(mut g.politics, g.book.actors, o.issue, o.id) {
+            let last = g.politics.history[g.politics.history.len() - 1].of(g.en)
+            g.told.push(Told { who: name_of(g, who), text: last, me: false })
+        }
+        return
+    }
+    let step = g.mission.step.clone()
+    if !advance(mut g.mission, g.book, step.kind, o.id) { return }
+    if step.kind == "choice" { activity(mut g.politics, true, who, g.chosen) }
+    let effect = say("Rendben. Rögzítettem a küldetésnaplóban.", "Understood. Recorded in the mission log.").of(g.en)
+    for c in step.choices { if c.id == o.id && !c.effect.hu.is_empty() { effect = c.effect.of(g.en) } }
+    g.told.push(Told { who: name_of(g, who), text: effect, me: false })
+    if step.id == "episode" {
+        send_radio(mut g, "${step.title.of(g.en)} · ${say("következmény", "outcome").of(g.en)}", say("A legénység rögzítette a döntést: ${o.label}. Az ügy bekerül a következő wyomingi jelentésbe.", "The crew recorded the decision: ${o.label}. The case goes into the next Wyoming report.").of(g.en))
+    }
+    if step.id == "report" { tell(mut g, say("Jelentés elküldve. Új feladat érkezett a fedélzeten.", "Report sent. There is a new task on board.")) }
+    if g.mission.step.id == "return-flight" { tell(mut g, say("A kör lezárult. A Wyoming várja a legénységet.", "The round is over. Wyoming is expecting the crew.")) }
+    after_step(mut g)
+}
+/// What a new step brings with it: a debate on the radio.
+fn after_step(mut g: Game) {
+    let d = g.mission.step.debate.clone()
+    if !d.text.hu.is_empty() { send_radio(mut g, d.title.of(g.en), d.text.of(g.en)) }
+}
+fn briefing(g: Game) -> str {
+    let s = g.mission.step
+    let out = s.briefing.of(g.en)
+    if s.id == "report" { out = "$out ${(if g.mission.report == "send" { say("A bizonytalan mérést előzetes adatként jelöltük.", "The uncertain reading is marked as preliminary.") } else { say("A megismételt ellenőrzés eredményét külön csatoltuk.", "The result of the repeated check is attached.") }).of(g.en)}" }
+    if s.id == "debrief" {
+        let from = if g.mission.history.len() > 3 { g.mission.history.len() - 3 } else { 0 }
+        for i in from..g.mission.history.len() {
+            let c = g.book.conflicts[g.mission.history[i].conflict]
+            out = "$out\n· ${c.title.of(g.en)}: ${c.choices[g.mission.history[i].choice].of(g.en)}"
+        }
+    }
+    out
+}
+
+// ---- flights
+fn take_off(mut g: Game) {
+    let id = g.mission.step.id.clone()
+    if g.mission.step.kind != "flight" || g.mission.flying { return }
+    g.mission.flying = true
+    g.flight = .Some(Flight { t: 0.0, time: if id == "launch" { 15.0 } else { 19.0 }, jump: id != "launch", leaves: id == "launch" || id == "relaunch", docks: id == "return-flight", from: g.mission.step.from.clone(), to: g.mission.step.to.clone() })
+    close_talk(mut g)
+    ring(mut g, 5, 3.0)
+}
+fn fly(mut g: Game, dt: f64) {
+    let .Some(f) = g.flight.clone() else { return }
+    let before = f.t
+    f.t += dt / f.time
+    if f.jump && before < 0.36 && f.t >= 0.36 { ring(mut g, 6, 3.0) }
+    if f.jump && before < 0.72 && f.t >= 0.72 { ring(mut g, 5, 2.0) }
+    if before < 0.55 && f.t >= 0.55 { g.scenery = if f.docks { 0 } else if !f.jump { 1 } else if g.mission.step.id == "transit" { 2 } else { 3 + g.mission.voyage % 3 } }
+    if f.t < 1.0 { g.flight = .Some(move f); return }
+    g.flight = .None
+    let _ = advance(mut g.mission, g.book, "flight", "")
+    g.ground_in = 4.0
+    g.focus = here(g)
+    tell(mut g, say("Megérkeztél · ${f.to}", "Arrived · ${place_name(f.to)}"))
+    after_step(mut g)
+}
+fn place_name(hu: str) -> str {
+    for q in [("Biztonságos próbakör", "Safe test circuit"), ("Ross 128 b · megközelítés", "Ross 128 b · approach"), ("Felderítési körzet", "Survey area"), ("Wyoming · dokk", "Wyoming · dock")] { if hu == q.0 { return q.1.clone() } }
+    hu.clone()
+}
+/// Where the station is, seen from the ship, which never moves in this world: everything else does.
+fn station_shift(g: Game) -> Option<V> {
+    let .Some(f) = g.flight else { return if docked(g.mission) { .Some(v(0.0, 0.0, 0.0)) } else { .None } }
+    let s = f.t * f.time
+    if f.leaves && s < 7.0 {
+        let run = std.f64.max(0.0, s - 2.6)
+        return .Some(v(0.0 - 16.0 * ease((s - 0.6) / 3.0), -1.5 * ease(s / 4.0), 0.0 - run * run * 7.0))
+    }
+    let left = f.time - s
+    if f.docks && left < 5.4 {
+        let run = std.f64.max(0.0, left - 1.8)
+        return .Some(v(0.0 - 16.0 * ease((left - 0.3) / 2.6), 0.0, run * run * 7.0))
+    }
+    .None
+}
+/// How deep in the jump: 0 in ordinary space, 1 in the inversion.
+fn jump_of(g: Game) -> f64 {
+    let .Some(f) = g.flight else { return 0.0 }
+    if !f.jump { return 0.0 }
+    ease((f.t - 0.33) / 0.05) * (1.0 - ease((f.t - 0.70) / 0.04))
+}
+
+/// The ground calls about once a minute while the ship is out.
+fn call_ground(mut g: Game) {
+    let n = g.ground
+    g.ground += 1
+    let d = g.book.directives[n % g.book.directives.len()].clone()
+    let to: Option<u64> = .None
+    for id in d.recipients { if to.is_none() { let a = actor_index(g.book, id); if !g.chosen.contains(a) { to = .Some(a) } } }
+    let title = "${say("Földi irányítás", "Ground control").of(g.en)} → ${name_of(g, to ?? g.captain)}"
+    let text = if g.mission.campaign { say("Földi irányítás. Az aktuális ügy kockázatáról kérünk rövid helyzetjelentést.", "Ground control. We request a short report on the risks of the current case.") } else { d.text.clone() }
+    send_radio(mut g, title, text.of(g.en))
+}
+
+// ---- moving
+fn key(g: Game, a: u64, b: u64) -> f64 { if g.keys[a] || g.keys[b] { 1.0 } else { 0.0 } }
+fn nearest(g: Game) -> Option<u64> {
+    let best: Option<u64> = .None
+    let near = REACH
+    let p = here(g)
+    for i in 0..g.people.len() {
+        if g.chosen.contains(g.people[i].actor) || g.people[i].ship != aboard(p) { continue }
+        let d = flat_distance(p, g.people[i].at)
+        if d < near { near = d; best = .Some(i) }
+    }
+    best
+}
+fn at_seat(g: Game) -> bool { flat_distance(here(g), seat_of(g.world)) < 1.6 }
+/// A wall between two people muffles them: both have to be in the same room or in a doorway.
+fn walk_to(w: World, from: V, by: V, open: bool) -> V {
+    let p = from
+    if legal(w, p.x + by.x, p.z, open) { p.x += by.x }
+    if legal(w, p.x, p.z + by.z, open) { p.z += by.z }
+    p
+}
+fn update(mut g: Game, dt: f64) {
+    g.time += dt
+    g.toast_left -= dt
+    g.talk = std.f64.max(0.0, g.talk - dt * 0.28)
+    for s in mut g.sounds { s.left -= dt }
+    g.sounds.retain { s => s.left > 0.0 }
+    if g.flight.is_some() { fly(mut g, dt); return }
+    if g.picking { return }
+    let open = can_cross(g.mission)
+    g.gate = follow(g.gate, if open && flat_distance(here(g), v(23.0, 0.0, 6.0)) < 11.0 { 1.0 } else { 0.0 }, 5.0, dt)
+    let side = key(g, 7, 79) - key(g, 4, 80)
+    let ahead = key(g, 26, 82) - key(g, 22, 81)
+    let free = g.contact.is_none() && !g.help
+    let go = if free { v(side * std.f64.cos(g.yaw) - ahead * std.f64.sin(g.yaw), 0.0, 0.0 - side * std.f64.sin(g.yaw) - ahead * std.f64.cos(g.yaw)) } else { v(0.0, 0.0, 0.0) }
+    let me = g.party[g.active].clone()
+    let fast = if g.keys[225] || g.keys[229] { 5.6 } else { 3.3 }
+    let want = if long(go) > 0.01 { fast } else { 0.0 }
+    me.speed = follow(me.speed, want, 12.0, dt)
+    if want > 0.0 {
+        let next = walk_to(g.world, me.at, scale(unit(go), me.speed * dt), open)
+        me.yaw = turn_towards(me.yaw, std.f64.atan2(go.x, go.z), 12.0, dt)
+        me.at = next
+    }
+    let was = me.step
+    me.step += me.speed * dt / 1.45
+    if me.speed > 0.5 && std.f64.floor(was * 2.0) != std.f64.floor(me.step * 2.0) { ring(mut g, 0, 0.09) }
+    g.party[g.active] = me.clone()
+    // the others come after, in the leader's own steps
+    if g.trail.is_empty() || long(sub(g.trail[g.trail.len() - 1], me.at)) > 0.25 { g.trail.push(me.at); if g.trail.len() > 60 { let _ = try g.trail.remove(0) } }
+    let place: u64 = 0
+    for i in 0..g.party.len() {
+        if i == g.active { continue }
+        place += 1
+        let w = g.party[i].clone()
+        let back = place * 5
+        let goal = if g.trail.len() > back { g.trail[g.trail.len() - 1 - back] } else { g.trail[0] }
+        let d = sub(goal, w.at)
+        let l = std.f64.hypot(d.x, d.z)
+        if l > 9.0 { w.at = goal }
+        w.speed = follow(w.speed, if l > 0.35 { std.f64.min(6.0, l * 3.2) } else { 0.0 }, 9.0, dt)
+        if l > 0.2 && w.speed > 0.2 {
+            w.at = add(w.at, scale(v(d.x / l, 0.0, d.z / l), std.f64.min(l, w.speed * dt)))
+            w.yaw = turn_towards(w.yaw, std.f64.atan2(d.x, d.z), 9.0, dt)
+        }
+        w.step += w.speed * dt / 1.45
+        g.party[i] = move w
+    }
+    // people turn to who comes near
+    let p = me.at
+    for n in mut g.people {
+        let d = sub(p, n.at)
+        let close = std.f64.hypot(d.x, d.z) < 3.0
+        n.yaw = turn_towards(n.yaw, if close { std.f64.atan2(d.x, d.z) } else { n.rest }, 5.0, dt)
+    }
+    if g.contact is .Some(i) {
+        let d = sub(g.people[i].at, p)
+        g.party[g.active].yaw = turn_towards(me.yaw, std.f64.atan2(d.x, d.z), 8.0, dt)
+    }
+    // through the airlock
+    if g.mission.step.kind == "gate" && ((g.mission.step.map == "wyoming" && p.x > 29.3) || (g.mission.step.map == "ship" && p.x < 17.2)) {
+        if advance(mut g.mission, g.book, "gate", "") {
+            for i in 0..g.party.len() { if i != g.active { g.party[i].at = p } }
+            g.trail = []
+            ring(mut g, 4, 0.6)
+            tell(mut g, if aboard(p) { say("A 7-es Kvadráns fedélzetén.", "Aboard the 7th Quadrant.") } else { say("Megérkeztél a Wyomingra.", "You are on Wyoming.") })
+            after_step(mut g)
+        }
+    }
+    if g.mission.launched { g.ground_in -= dt; if g.ground_in < 0.0 { g.ground_in = 65.0; call_ground(mut g) } }
+}
+
+// ---- the camera
+fn camera_goal(g: Game) -> (V, V) { // where from, where to
+    if g.flight is .Some(f) {
+        let keys: [[f64; 4]; 6] = [[0.0, 0.45, 0.30, 92.0], [0.24, 0.95, 0.22, 84.0], [0.37, 2.95, 0.16, 80.0], [0.68, 3.45, 0.13, 74.0], [0.86, 4.9, 0.2, 84.0], [1.0, 5.75, 0.3, 74.0]]
+        let k: u64 = 0
+        while k < 4 && f.t > keys[k + 1][0] { k += 1 }
+        let u = ease((f.t - keys[k][0]) / (keys[k + 1][0] - keys[k][0]))
+        let yaw = keys[k][1] + (keys[k + 1][1] - keys[k][1]) * u + g.drag.x
+        let pitch = std.f64.clamp(keys[k][2] + (keys[k + 1][2] - keys[k][2]) * u + g.drag.y, -0.5, 1.3)
+        let far = keys[k][3] + (keys[k + 1][3] - keys[k][3]) * u
+        let to = v(37.0 - 12.0 * (1.0 - ease(f.t / 0.2)) * (if f.leaves { 1.0 } else { 0.0 }), 1.0, 1.0)
+        return (add(to, scale(v(std.f64.sin(yaw) * std.f64.cos(pitch), std.f64.sin(pitch), std.f64.cos(yaw) * std.f64.cos(pitch)), far)), to)
+    }
+    if g.picking {
+        let a = 0.25 + 0.35 * std.f64.sin(g.time * 0.06)
+        let to = v(-14.0, 0.0, 0.0)
+        return (add(to, scale(v(std.f64.sin(a), 0.30, std.f64.cos(a)), 82.0)), to)
+    }
+    if g.contact is .Some(i) {
+        let n = g.people[i]
+        let p = here(g)
+        let d = unit(v(p.x - n.at.x, 0.0, p.z - n.at.z))
+        // beside the player's shoulder; the other one stands left of the middle, clear of the sheet
+        let side = v(d.z, 0.0, 0.0 - d.x)
+        let from = add(add(n.at, scale(d, 2.9)), add(scale(side, 1.05), v(0.0, 1.72, 0.0)))
+        let ahead = unit(sub(n.at, from))
+        let right = unit(v(0.0 - ahead.z, 0.0, ahead.x))
+        return (from, add(add(n.at, v(0.0, 1.32, 0.0)), scale(right, 0.78)))
+    }
+    let to = add(g.focus, v(0.0, 1.0, 0.0))
+    (add(to, scale(v(std.f64.sin(g.yaw) * std.f64.cos(g.pitch), std.f64.sin(g.pitch), std.f64.cos(g.yaw) * std.f64.cos(g.pitch)), g.far)), to)
+}
+fn eye_of(mut g: Game, aspect: f64, dt: f64) -> Eye {
+    if !g.picking && g.flight.is_none() { let p = here(g); let k = 1.0 - std.f64.exp(-9.0 * dt); g.focus = mix(g.focus, p, k) }
+    let (from, to) = camera_goal(g)
+    let cut = long(sub(from, g.eye)) > 40.0
+    let k = if cut { 1.0 } else { 1.0 - std.f64.exp((if g.flight.is_some() || g.picking { -20.0 } else { -7.0 }) * dt) }
+    g.eye = mix(g.eye, from, k)
+    // the look follows with the eye, so nothing swims
+    let aim = add(to, scale(sub(g.eye, from), 0.25))
+    let out = g.flight.is_some() || g.picking
+    look(g.eye, aim, if g.contact.is_some() { 38.0 } else if out { 44.0 } else { 40.0 }, aspect, if out { 1.0 } else { 0.15 }, if out { 900.0 } else { 260.0 })
+}
+
+// ---- the picture
+fn whole(a: Assets, name: str, range: u64, p: Place) -> Draw { Draw { body: body_of(a, name), range, bones: bones_of(p), far: false, ghost: 0.0, shadow: true, whole: false, ink: 1.0 } }
+fn person(g: Game, a: Assets, actor: u64, p: Place, pose: Vec<V>, mut out: Vec<Draw>) {
+    let id = g.book.actors[actor].id
+    let b = body_of(a, id)
+    let bones = posed(a.bodies[b].joints, pose, p)
+    if id.starts_with("android.") { // the light at the temple rides on the head
+        let head = a.bodies[b].joints[2].at
+        let at_ = Place { x: v(bones[32].to_f64(), bones[33].to_f64(), bones[34].to_f64()), y: v(bones[36].to_f64(), bones[37].to_f64(), bones[38].to_f64()), z: v(bones[40].to_f64(), bones[41].to_f64(), bones[42].to_f64()), o: v(bones[44].to_f64(), bones[45].to_f64(), bones[46].to_f64()) }
+        out.push(Draw { body: body_of(a, "chip"), range: 0, bones: bones_of(join(at_, moved(add(head, v(0.098, 0.115, 0.03))))), far: false, ghost: 0.0, shadow: false, whole: true, ink: 0.0 })
+    }
+    out.push(Draw { body: b, range: 0, bones, far: false, ghost: 0.0, shadow: true, whole: true, ink: 0.5 })
+}
+fn actor_pose(g: Game, a: Assets, actor: u64, talk: f64) -> Vec<V> {
+    let id = g.book.actors[actor].id
+    if id.starts_with("robot.") { return robot_pose(a.bodies[body_of(a, id)].joints, g.time, actor.to_f64(), talk) }
+    stand_pose(g.time, positive(person_hash(id)).to_u64(), talk)
+}
+fn hover(g: Game, actor: u64) -> f64 {
+    let id = g.book.actors[actor].id
+    if id.ends_with("drone") { 0.12 * std.f64.sin(g.time * 1.6 + actor.to_f64()) } else { 0.0 }
+}
+fn spin(c: V, r: f64, yaw: f64, tilt: f64) -> Place { join(moved(c), join(turned(v(tilt, yaw, 0.0)), sized(r))) }
+
+fn picture_of(mut g: Game, a: Assets, aspect: f64, dt: f64) -> Picture {
+    let eye = eye_of(mut g, aspect, dt)
+    let outside = g.flight.is_some() || g.picking
+    let p = here(g)
+    let draws: Vec<Draw> = []
+    let shift = station_shift(g)
+    let jump = jump_of(g)
+    // the ship and the station, their backs only from outside
+    draws.push(whole(a, "ship", 0, home()))
+    if outside || (!aboard(p) && p.x < 11.0) { draws.push(whole(a, "ship", 1, home())) }
+    if outside { for s in [-1.0f64, 1.0] { draws.push(whole(a, "lander", 0, moved(v(37.0 + s * 5.9, 5.7, -4.5)))) } }
+    if shift is .Some(o) {
+        draws.push(whole(a, "station", 0, moved(o)))
+        if outside || aboard(p) { draws.push(whole(a, "station", 1, moved(o))) }
+        for i in 0..4u64 { // drones at work round the dock
+            let t = g.time * (0.05 + 0.012 * i.to_f64()) + i.to_f64() * 1.9
+            let c = v(12.0 + std.f64.sin(t) * (30.0 + 6.0 * i.to_f64()), 7.0 * std.f64.sin(t * 1.7) + 4.0 - 7.0 * (i % 2).to_f64(), 22.0 + 12.0 * std.f64.cos(t * 1.3))
+            draws.push(whole(a, "drone", 0, join(moved(o), stand(c, std.f64.atan2(std.f64.cos(t), 0.0 - std.f64.sin(t * 1.3))))))
+        }
+    }
+    if g.flight.is_none() || g.gate > 0.01 {
+        for x in [18.0f64, 28.42] { if x < 20.0 && shift.is_none() { continue }; draws.push(whole(a, "door", 0, moved(v(x, g.gate * 2.3, 6.0)))) }
+    } else { draws.push(whole(a, "door", 0, moved(v(28.42, 0.0, 6.0)))) }
+    if !outside {
+        for i in 0..g.people.len() {
+            let n = g.people[i]
+            if n.ship != aboard(p) && flat_distance(n.at, p) > 24.0 { continue }
+            if g.chosen.contains(n.actor) || flat_distance(n.at, p) > 34.0 { continue }
+            let talk = if g.contact == .Some(i) { std.f64.max(0.25, g.talk) } else { 0.0 }
+            person(g, a, n.actor, stand(add(n.at, v(0.0, hover(g, n.actor), 0.0)), n.yaw), actor_pose(g, a, n.actor, talk), mut draws)
+        }
+        for i in 0..g.party.len() {
+            let w = g.party[i]
+            let id = g.book.actors[w.actor].id
+            let k = sat(w.speed / 1.6)
+            let pose = actor_pose(g, a, w.actor, 0.0)
+            if !id.starts_with("robot.") { let step = walk_pose(w.step, std.f64.min(0.75, 0.2 + w.speed * 0.1)); for j in 0..pose.len() { pose[j] = mix(pose[j], step[j], k) } }
+            let place = stand(add(w.at, v(0.0, hover(g, w.actor), 0.0)), w.yaw)
+            if id.starts_with("robot.") { place = join(place, turned(v(0.05 * k, 0.0, 0.02 * k * std.f64.sin(w.step * 12.0)))) }
+            person(g, a, w.actor, place, pose, mut draws)
+        }
+    }
+    // what is far away
+    let halo = v(0.0, 0.0, 0.0)
+    let size: f64 = 0.0
+    let air = v(0.25, 0.55, 1.0)
+    let light = Light { sun: unit(v(-0.45, 0.8, 0.5)), color: v(2.1, 1.95, 1.7), sky: v(0.36, 0.42, 0.52), ground: v(0.16, 0.15, 0.16) }
+    if jump < 0.999 {
+        let drift = g.time * 0.004
+        match g.scenery {
+            0 => { halo = v(-300.0, -3130.0, -900.0); size = 3000.0; draws.push(far_body(a, "earth", spin(halo, size, drift + 0.4, 0.9))) }
+            1 => {
+                halo = v(-3600.0, -1900.0, -6400.0); size = 2700.0
+                draws.push(far_body(a, "earth", spin(halo, size, drift + 2.0, 0.5)))
+                draws.push(far_body(a, "rock", spin(v(5200.0, 1300.0, -4200.0), 420.0, 0.4, 0.2)))
+            }
+            2 => {
+                halo = v(1700.0, -2900.0, -2700.0); size = 2700.0; air = v(1.0, 0.48, 0.22)
+                light.color = v(2.3, 1.7, 1.25); light.sky = v(0.42, 0.36, 0.40)
+                draws.push(far_body(a, "ross", spin(halo, size, drift, 0.35)))
+            }
+            _ => {
+                let k = g.scenery.to_f64()
+                halo = v(6000.0 - 2600.0 * k, -2600.0, -5200.0 + 700.0 * k); size = 1500.0; air = if g.scenery == 4 { v(0.5, 0.9, 0.7) } else { v(0.8, 0.6, 1.0) }
+                draws.push(far_body(a, "ross", spin(halo, size, drift + k * 2.0, k)))
+                for i in 0..26u64 {
+                    let q = v(noise(v(i.to_f64() * 3.7, k, 0.5)) - 0.5, noise(v(i.to_f64() * 2.3, 9.0, k)) - 0.62, noise(v(4.0, i.to_f64() * 5.1, k)) - 0.5)
+                    let c = add(v(37.0, 0.0, 0.0), scale(q, 420.0))
+                    if long(sub(c, v(37.0, 0.0, 0.0))) < 62.0 { continue }
+                    draws.push(Draw { body: body_of(a, "rock"), range: 0, bones: bones_of(spin(c, 3.0 + 14.0 * noise(v(i.to_f64() * 9.1, 1.0, 2.0)), g.time * 0.02 + i.to_f64(), i.to_f64())), far: false, ghost: 0.0, shadow: false, whole: true, ink: 0.0 })
+                }
+                draws.push(whole(a, "miner", 0, stand(v(62.0 + 4.0 * std.f64.sin(g.time * 0.2), 6.0, 22.0), 0.6 + 0.2 * std.f64.sin(g.time * 0.3))))
+            }
+        }
+    }
+    let lamps: Vec<Lamp> = []
+    if !outside {
+        let near: Vec<(f64, u64)> = []
+        for i in 0..g.world.lamps.len() { near.push((flat_distance(g.world.lamps[i].at, p), i)) }
+        near.sort_by { x, y => if x.0 < y.0 { .Less } else if x.0 > y.0 { .Greater } else { .Equal } }
+        for i in 0..std.num.min(22u64, near.len()) { if near[i].0 < 26.0 { lamps.push(g.world.lamps[near[i].1].clone()) } }
+    }
+    let flash = 0.0
+    let fade = 0.0
+    let shield = 0.0
+    if g.flight is .Some(f) {
+        if f.jump {
+            flash = 0.85 * (1.0 - sat(std.f64.abs(f.t - 0.362) / 0.022)) + 0.85 * (1.0 - sat(std.f64.abs(f.t - 0.722) / 0.022))
+            shield = ease((f.t - 0.20) / 0.08) * (1.0 - ease((f.t - 0.76) / 0.08))
+        } else { fade = 1.0 - sat(std.f64.abs(f.t - 0.55) / 0.045) }
+        fade = std.f64.max(fade, std.f64.max(1.0 - sat(f.t / 0.025), 1.0 - sat((1.0 - f.t) / 0.025)))
+        light.color = mix(light.color, v(0.7, 1.5, 2.1), jump * 0.8)
+    }
+    Picture {
+        eye, light, lamps, draws, cut: !outside, player: p, focus: if outside { v(20.0, 0.0, 0.0) } else { p }, reach: if outside { 66.0 } else { 19.0 },
+        halo, halo_size: size, halo_color: air, jump, shield, shield_at: bones_of(join(stand(v(37.0, 1.0, -46.0), std.f64.PI), Place { x: v(24.0, 0.0, 0.0), y: v(0.0, 17.0, 0.0), z: v(0.0, 0.0, -20.0), o: v(0.0, 0.0, 0.0) })),
+        shield_body: body_of(a, "dome"), fade, flash, dim: if g.picking { 0.25 } else { 0.0 }, time: g.time, ink: 1.0, station: shift
+    }
+}
+fn far_body(a: Assets, name: str, q: Place) -> Draw { Draw { body: body_of(a, name), range: 0, bones: bones_of(q), far: true, ghost: 0.0, shadow: false, whole: true, ink: 0.0 } }

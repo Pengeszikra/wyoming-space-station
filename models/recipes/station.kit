@@ -1,0 +1,638 @@
+scene wyoming-wu3463
+mat sun #35618c rough=0.25 metal=0.3
+
+// ============ BAR / canteen (terracotta)  x -18..-4  z -10..-2.5
+part bar
+walk bar -17.7 -9.7 -4.3 -2.8
+deck floor2 -18 -10 -4 -2.4 10 5
+winx terra -18 -4 -10 7
+wz terra cream -10 -2.4 -18
+wz terra cream -10 -2.4 -4
+linz terra -10 -2.4 -18 1
+linz terra -10 -2.4 -4 -1
+wx terra cream -18 -14 -2.4
+wx terra cream -12 -8 -2.4
+wx terra cream -6 -4 -2.4
+doorway cream2 -13 -2.4 0.5
+doorway cream2 -7 -2.4 0.5
+// the counter and the kitchen behind it
+box cream2/wood -13 0 -7.2 7 1.05 0.7 0.04
+box cream2/wood -16.15 0 -7.85 0.7 1.05 2
+box terra -13 0.3 -6.83 6.6 0.4 0.04
+for i 0 5
+  stool -15.6+i*1.25 -6.2
+end
+solid -16.6 -9 -9.4 -6.75
+shelf wood -14.6 -9.62 2.6 0
+goods -14.6 -9.62 2.6 0 3
+box steel -11.4 0 -9.5 2.6 0.95 0.75 0.03
+for i 0 3
+  cyl dark y -12.2+i*0.8 0.95 -9.45 0.26 0.03 10
+  cyl iron y -12.2+i*0.8 0.98 -9.45 0.2 0.14+0.1*(i%2) 10
+end
+box steel -11.4 2.1 -9.6 2.4 0.5 0.7 0.05
+cyl steel y -11.4 2.6 -9.7 0.2 0.5 8
+solid -16.2 -10 -9.8 -9
+box cream -8.6 0 -9.45 0.9 2 0.8 0.05
+box cyan2 -8.6 0.9 -9.03 0.6 0.8 0.03
+solid -9.1 -10 -8.1 -8.9
+// beer taps, glasses, a tray
+for i 0 3
+  cyl steel y -13.4+i*0.3 1.05 -7.3 0.04 0.35 6
+  box yellow -13.4+i*0.3 1.36 -7.22 0.05 0.12 0.05
+end
+for i 0 6
+  cyl glass y -11.6+i*0.24 1.05 -7.3+0.1*(i%2) 0.06 0.16 7
+end
+picnic -6.6 -8 90
+solid -7.5 -9.1 -5.7 -6.9
+picnic -9.9 -4.4 0
+solid -11 -5.3 -8.8 -3.5
+// the juke screen and the menu
+box dark -4.32 0 -4.2 0.5 1.9 1 0.05
+box violet -4.58 1 -4.2 0.03 0.7 0.8
+box amber -4.58 0.72 -4.2 0.03 0.12 0.7
+box dark -4.2 1.5 -8 0.08 0.9 1.6
+box screenb -4.25 1.55 -8 0.03 0.8 1.5
+solid -4.9 -4.8 -4 -3.6
+plant -17.4 -3.2 1.5
+lampbar -13 -6.2 5 0
+lampbar -7 -6.2 3 90
+sign 식당 #2b2e33 -13 2.45 -2.12 0 0 0.42
+sign 식당 #f4eee0 -3.86 1.5 -4.6 90 0 1.3
+sign BAR #2b2e33 -7 2.45 -2.12 0 0 0.42
+spot bar -13 -8.4 0
+spot bar -11.3 -8.35 0
+spot bar -16.9 -5.2 60
+spot bar -8.1 -3.6 -60
+spot bar -5.3 -5.6 -70
+spot bar -14.8 -4.6 160
+spot bar -7.9 -6.4 0
+
+// ============ UP LABORATORY (white)  x -2..10
+part lab
+walk lab -1.7 -9.7 9.7 -2.8
+deck floor2 -2 -10 10 -2.4 9 5
+winx white -2 10 -10 6
+wz white white -10 -2.4 -2
+wz white white -10 -2.4 10
+linz teal -10 -2.4 -2 1
+linz teal -10 -2.4 10 -1
+wx white white -2 0 -2.4
+wx white white 2 6 -2.4
+wx white white 8 10 -2.4
+doorway teal 1 -2.4 0.5
+doorway teal 7 -2.4 0.5
+// the holo table: a small inversion core under a ring
+at 4 0 -6.2
+  cyl iron/dark y 0 0 0 1.25 0.8 8 1.05
+  ring steel y 0 0.8 0 0.8 1.1 0.12 12
+  cyl cyan y 0 0.8 0 0.3 1.5 8 0.22
+  ring steel y 0 1.3 0 0.42 0.55 0.08 12
+  ring orange y 0 1.8 0 0.42 0.55 0.08 12
+  cyl iron y 0 2.3 0 0.6 0.35 8 0.9
+  solid -1.2 -1.2 1.2 1.2
+  lamp 0 1.6 0 6 0.45 0.9 1
+end
+for i 0 3
+  desk white 0+i*2.4 -9.3 2 0
+  monitor screen -0.4+i*2.4 0.84 -9.5 0.8 8
+  monitor screenb 0.5+i*2.4 0.84 -9.5 0.7 -10
+end
+solid -1.2 -10 6 -8.8
+for i 0 3
+  box dark 7.4+i*0.75 0 -9.4 0.7 2.1 0.7 0.03
+  for j 0 5
+    box green 7.2+i*0.75 0.4+j*0.34 -9.04 0.08 0.04 0.02
+    box cyan2 7.5+i*0.75 0.4+j*0.34 -9.04 0.2 0.04 0.02
+  end
+end
+solid 7 -10 9.4 -8.9
+// glass cylinders: a crystal, a coral
+for i 0 2
+  at -1.2 0 -7.4+i*2.6
+    cyl dark y 0 0 0 0.42 0.75 10
+    cyl glass y 0 0.75 0 0.34 0.95 10
+    cyl dark y 0 1.7 0 0.4 0.16 10
+    if 1-i
+      frustum cyan2 0 0.8 0 0.2 0.6 0.2 0.02 0.02
+    end
+    if i
+      tube red 0.03 5 0 0.75 0 0.05 1.1 0.03 -0.08 1.4 0
+      tube red 0.03 5 0.04 1 0.02 0.14 1.3 0.08
+      tube red 0.03 5 0 0.95 0 -0.12 1.15 -0.08
+    end
+    solid -0.45 -0.45 0.45 0.45
+  end
+end
+desk white 9.2 -5.2 2.2 -90
+monitor screen 9.4 0.84 -5.6 0.9 -90
+box orange 9.1 0.84 -4.6 0.35 0.3 0.3 0.03
+solid 8.7 -6.3 10 -4
+chair teal 7.9 -5.3 90
+box dark 9.86 1.35 -7.6 0.05 1.1 1.9
+box screenb 9.82 1.4 -7.6 0.03 1 1.8
+lampbar 1 -6.2 3 90
+lampbar 7 -6.2 3 90
+sign UP_LABORATORY #2b6d6b 4 2.45 -2.12 0 0 0.4
+sign SNP #eab52e 9.8 2.5 -7.6 -90 0 0.3
+spot lab 2 -7.9 160
+spot lab 5.9 -7.9 200
+spot lab 6.3 -5.2 -100
+spot lab 1.9 -5 90
+spot lab 8 -6.6 -60
+spot lab 0.2 -6.9 -90
+spot lab 3.9 -4 180
+spot lab 6.9 -3.7 -160
+spot lab -0.7 -3.6 120
+
+// ============ GREENHOUSE (turquoise, glass)  x 12..18
+part garden
+walk garden 12.3 -9.7 17.7 -2.8
+deck floor 12 -10 18 -2.4 4 5
+winx teal 12 18 -10 3
+winz teal -10 -2.4 12 4
+winz teal -10 -2.4 18 4
+wx teal cream 12 14 -2.4
+wx teal cream 16 18 -2.4
+doorway teal 15 -2.4 0.5
+for s 0 2
+  at 13+s*4 0 -6.7
+    box cream2 0 0 0 1.1 0.62 5 0.04
+    box soil 0 0.6 0 0.94 0.05 4.8
+    for i 0 8
+      at 0 0.62 i*0.6-2.1 i*47
+        for j 0 5
+          at 0 0 0 j*72
+            face leaf 0 0 0.04 0.08 0.2 0.15 0 0.42+0.2*rnd(i+s*9) 0.26 -0.08 0.2 0.15
+            face leaf2 -0.08 0.2 0.16 0 0.42+0.2*rnd(i+s*9) 0.27 0.08 0.2 0.16 0 0 0.05
+          end
+        end
+        if rnd(i*3+s)-0.5
+          ball red 0.12 0.3 0.1 0.07 6
+        end
+      end
+    end
+    box iron 0 2.3 0 0.3 0.08 5
+    box violet 0 2.27 0 0.18 0.04 4.8
+    solid -0.6 -2.6 0.6 2.6
+    lamp 0 2 0 5 0.85 0.6 1
+  end
+end
+cyl teal y 15 0 -9.4 0.5 1.5 10
+cyl steel y 15 1.5 -9.4 0.2 0.3 8
+pipe copper 15 1.7 -9.5 13 2.3 -9.5 0.05
+pipe copper 15 1.7 -9.5 17 2.3 -9.5 0.05
+solid 14.4 -10 15.6 -8.8
+sign GREENHOUSE #f4eee0 15 2.45 -2.12 0 0 0.32
+spot garden 15.4 -8 180
+spot garden 14.6 -5.6 90
+spot garden 15.4 -3.9 -120
+
+// ============ the hall  x -18..18  z -2..2
+part hall
+walk hall -17.8 -1.75 17.8 1.75
+deck floor -18 -2.2 18 2.2 24 3
+box dark 0 -0.012 0 36 0.035 0.5
+for i 0 12
+  box amber -16.5+i*3 0.02 -1.86 1.2 0.05 0.05
+  box amber -16.5+i*3 0.02 1.86 1.2 0.05 0.05
+end
+wz cream white -2.2 2.2 -18.1
+wz cream white -2.2 2.2 18.1
+door -13.8 -2.95 -12.2 -1.6
+door -7.8 -2.95 -6.2 -1.6
+door 0.2 -2.95 1.8 -1.6
+door 6.2 -2.95 7.8 -1.6
+door 14.2 -2.95 15.8 -1.6
+door -15.8 1.6 -14.2 2.95
+door -9.8 1.6 -8.2 2.95
+door -1.8 1.6 -0.2 2.95
+door 4.2 1.6 5.8 2.95
+door 14.2 1.6 15.8 2.95
+bench blue -10 -1.6 2 0
+solid -11 -2 -9 -1.3
+bench blue 11 -1.6 2 0
+solid 10 -2 12 -1.3
+plant 4 -1.6 1.4
+solid 3.7 -2 4.3 -1.3
+plant -17.4 1.4 1.6
+box red 9.4 0 1.62 1 2 0.6 0.05
+box screenb 9.4 0.9 1.31 0.7 0.8 0.02
+box amber 9.4 1.75 1.31 0.7 0.12 0.02
+solid 8.8 1.2 10 2
+drum mustard -4.4 1.5
+solid -4.8 1.1 -4 2
+for i 0 6
+  lampbar -15+i*6 0 2.4 90
+end
+sign WU-3463 #2b2e33 -17.95 1.5 0 90 0 0.7
+sign 7Q_>> #ea6f22 17.95 1.5 0 -90 0 0.6
+
+// ============ DOCK (cream, mustard)  x -18..-6  z 2.5..10
+part dock
+walk dock -17.7 2.8 -6.3 9.7
+deck floor -18 2.4 -6 10 9 5
+wz cream2 cream 2.4 10 -18
+wz cream2 cream 2.4 10 -6
+linz mustard 2.4 10 -18 1
+linz mustard 2.4 10 -6 -1
+wx cream2 cream -18 -16 2.4
+wx cream2 cream -14 -10 2.4
+wx cream2 cream -8 -6 2.4
+doorway mustard -15 2.4 0.5
+doorway mustard -9 2.4 0.5
+hazard -17.6 -6.4 9.75 0.35
+// the open side: a low wall and a field
+box cream2/dark -12 0 10 12 0.7 0.24
+for i 0 5
+  box cream2 -17.9+i*2.95 0.7 10 0.22 2.3 0.24
+end
+box cream2 -12 2.7 10 12 0.3 0.24
+box cyan2 -12 0.7 10 11.8 0.03 0.03
+// gantry
+for i 0 2
+  box yellow -12 2.55 4.4+i*4.4 11.6 0.22 0.16
+end
+box yellow -13.2 2.62 6.6 0.36 0.26 4.6
+box iron -13.2 2.3 6.2 0.6 0.32 0.6 0.03
+cyl steel y -13.2 1.5 6.2 0.03 0.8 5
+tube steel 0.04 6 -13.2 1.5 6.2 -13.05 1.35 6.2 -13.2 1.22 6.2 -13.3 1.34 6.2
+crate box -17.1 3.7 1.1 4
+crate orange -17.1 5.1 1.1 -6
+crate box -17.05 6.5 1.2 2
+at 0 0.95 0
+  crate teal -17.1 4.3 0.9 20
+end
+solid -17.9 3 -16.4 7.2
+crate steel -6.9 8.6 1.3 0
+crate box -8.4 9 1 14
+crate orange -7 7.2 1 -8
+at 0 1.1 0
+  crate box -7 8.5 0.9 12
+end
+solid -9 6.6 -6 9.8
+drum red -6.7 3.4
+drum mustard -6.75 4.3
+solid -7.2 2.9 -6 4.8
+console screen -11.9 3 1.8 180
+solid -12.9 2.6 -10.9 3.4
+lampbar -15 6.3 3 0
+lampbar -9 6.3 3 0
+sign DOCK_W-01 #2b2e33 -12 2.45 2.12 180 0 0.4
+sign WU-DU-P71 #2b2e33 -17.85 1.7 5.2 90 0 0.5
+spot dock -14.7 5 30
+spot dock -10.6 4.6 -160
+spot dock -13.4 8.6 160
+spot dock -11.7 6.4 -70
+spot dock -9.9 7.5 -120
+spot dock -15.6 7.6 100
+spot dock -8.4 5.3 -90
+spot dock -11.4 8.8 180
+
+// ============ WORKSHOP W-02  x -4..10
+part shop
+walk shop -3.7 2.8 9.7 9.7
+deck floor -4 2.4 10 10 10 5
+wz cream2 cream 2.4 10 -4
+wz cream2 cream 2.4 10 10
+linz teal 2.4 10 -4 1
+linz teal 2.4 10 10 -1
+wx cream2 cream -4 -2 2.4
+wx cream2 cream 0 4 2.4
+wx cream2 cream 6 10 2.4
+doorway orange -1 2.4 0.5
+doorway orange 5 2.4 0.5
+winx cream2 -4 10 10 7
+desk red 2 9.2 3 180
+desk steel -2.4 9.2 2 180
+solid -3.6 8.7 3.6 10
+box teal -2 0.84 9.3 0.6 0.3 0.4 0.03
+for i 0 5
+  box steel 1+i*0.45 0.84 9.2 0.12 0.12+0.1*(i%3) 0.3
+end
+// the tool wall
+box blue 7.9 0.9 2.62 3 1.3 0.06
+for i 0 9
+  box steel 6.6+i*0.32 1.2+0.1*(i%3) 2.68 0.06 0.5-0.08*(i%4) 0.04
+  box orange 6.6+i*0.32 1.1+0.1*(i%3) 2.68 0.08 0.16 0.05
+end
+desk teal 7.9 3.1 3 0
+solid 6.3 2.5 9.6 3.6
+// two robot arms round a hull plate
+def arm s
+  cyl dark y 0 0 0 0.55 0.18 10
+  cyl yellow y 0 0.18 0 0.36 0.45 10 0.3
+  turn x s*24
+    box yellow 0 0.55 0 0.24 1.1 0.24 0.04
+  end
+  at 0 1.62 0.45*s
+    cyl dark x -0.17 0 0 0.18 0.34 8
+    turn x s*78
+      box yellow 0 0 0 0.2 1 0.2 0.04
+      cyl dark y 0 1 0 0.1 0.18 7
+      box steel 0.06 1.18 0 0.04 0.2 0.08
+      box steel -0.06 1.18 0 0.04 0.2 0.08
+    end
+  end
+end
+at 0.9 0 6.2 90
+  arm 1
+end
+at 5.2 0 6.2 -90
+  arm 1
+end
+box iron 3.05 0 6.2 1.6 0.7 1.1 0.04
+box orange 3.05 0.7 6.2 1.2 0.3 0.8 0.05
+box amber 3.05 1 6.2 0.2 0.04 0.2
+solid 0.3 5.5 5.8 6.9
+locker orange -3.6 4.4 90
+locker orange -3.6 5.2 90
+locker teal -3.6 6 90
+solid -4 3.9 -3.2 6.5
+box dark 9.4 0 8.4 0.9 1.5 1.6 0.04
+goods 9.4 8.4 1.6 90 11
+shelf steel 9.45 6.2 2.2 90
+goods 9.45 6.2 2.2 90 5
+solid 8.8 5 10 9.4
+lampbar 0 6.2 3 90
+lampbar 6 6.2 3 90
+sign WORKSHOP_W-02 #2b2e33 2 2.45 2.12 180 0 0.4
+spot shop -2 7.6 160
+spot shop 1.6 4.4 20
+spot shop 7.7 4.6 180
+spot shop 7.2 7.6 -90
+spot shop 3.4 8 180
+spot shop -2.4 3.7 60
+spot shop 5.7 8.7 -140
+
+// ============ BOARDING  x 12..18
+part gate
+walk gate 12.3 2.8 17.7 9.7
+deck floor2 12 2.4 18 10 4 5
+wz cream white 2.4 10 12
+linz orange 2.4 10 12 1
+wx cream white 12 14 2.4
+wx cream white 16 18 2.4
+doorway orange 15 2.4 0.5
+winx cream 12 18 10 3
+wz cream white 2.4 4.9 18
+wz cream white 7.1 10 18
+doorwayz orange 18 6 0.6
+box cream2/wood 13.4 0 7.6 0.7 1.05 2 0.04
+box screen 13.1 1.05 7.6 0.05 0.35 0.7
+solid 12.9 6.5 13.9 8.7
+bench orange 16.6 9.4 2 180
+solid 15.6 8.9 17.6 9.9
+// the security arch
+box dark 15.9 0 4.95 0.3 2.3 0.5 0.04
+box dark 15.9 0 7.05 0.3 2.3 0.5 0.04
+box dark 15.9 2.3 6 0.3 0.25 2.6 0.04
+box green 15.9 2.24 6 0.32 0.05 1.5
+solid 15.7 4.6 16.1 5.2
+solid 15.7 6.8 16.1 7.4
+plant 17.4 3.1 1.4
+hazard 16.4 17.9 6 0.12
+lampbar 15 6 3 90
+sign 7Q_UP_EXPLORER #ea6f22 15 2.45 9.8 180 0 0.36
+sign BOARDING #2b2e33 15 2.45 2.12 180 0 0.36
+spot gate 13 9.3 150
+spot gate 14.6 8.2 -160
+spot gate 13.3 4.4 60
+spot gate 16.9 3.8 -120
+
+// ============ the docking corridor to the ship  x 18..28
+part tube
+walk tube 17.8 5.1 28.4 6.9
+door 17.3 5.1 18.3 6.9
+deck floor2 18.3 4.8 27.9 7.2 8 2
+for i 0 5
+  at 18.6+i*2.2 0 6
+    slab mustard/cream2 x 0 0.32 -1.55 -0.4 -1.75 0 -1.75 2.1 -1.2 2.75 -1.2 3 -2 2.3 -2 -0.3 -1.6 -0.7
+    slab mustard/cream2 x 0 0.32 1.55 -0.4 1.75 0 1.75 2.1 1.2 2.75 1.2 3 2 2.3 2 -0.3 1.6 -0.7
+  end
+end
+for s 0 2
+  box cream/dark 23.2 0 4.42+s*3.16 9.4 0.9 0.14
+  box cream 23.2 2 4.5+s*3 9.4 0.3 0.14
+  box glass 23.2 0.9 4.42+s*3.16 9.4 1.1 0.04
+end
+box amber 23.2 0.02 4.86 9 0.05 0.05
+box amber 23.2 0.02 7.14 9 0.05 0.05
+lamp 20.5 2 6 5
+lamp 25.5 2 6 5
+
+// ============ what holds it together: hull, crane, tower, tanks (north and west, below)
+part hull
+box dark 0 -1.1 0 37 0.75 5 0.1
+plates cream -18.4 -1.1 2.51 36.8 0 0 0 0.72 0 18 1 0.04 0.05
+for m 0 3
+  box iron -11+m*10 -1.3 -6.2 9 0.95 6 0.1
+  box iron -11+m*10 -1.3 6.2 9 0.95 6 0.1
+end
+// the factory core under the deck
+at 0 0 0
+  frustum cream2/dark 0 -7 0 7 5.7 6 10 8
+  plates cream -3.5 -7 3.05 7 0 0 0 5 0.8 5 3 0.05 0.08
+  plates cream2 3.55 -7 3 0 0 -6 1.2 5 0 4 3 0.05 0.08
+  cyl steel/dark y 0 -9 0 2.3 2 12 2.9
+  ring mustard y 0 -8.6 0 2.4 2.62 0.3 12
+  cyl cyan2 y 0 -9.5 0 1.3 0.5 10
+  cyl cream2/dark y 0 -13 0 1.2 3.5 10 1.6
+  cyl steel y 0 -16 0 0.7 3 8 1
+  cyl steel y 0 -20 0 0.16 4 6 0.5
+  for i 0 4
+    pipe dark 3.4-i*0.5 -1 3.4 4.4-i*0.5 -7 2.8 0.16
+  end
+  cyl mustard z 2.2 -3.4 3.2 1 0.3 14
+  cyl dark z 2.2 -3.4 3.3 0.4 0.4 10
+  cyl steel z 0.6 -4.8 3.2 0.6 0.28 12
+end
+// the big sloped hull in the west
+at -25 0 0
+  slab cream/cream2 z -7 14 -8 -4.5 6.4 -4.5 6.4 6 1 6 -3 10 -6 10 -8 7
+  plates cream -8 -4.5 7.05 14.4 0 0 0 10.5 0 7 5 0.05 0.07
+  cyl cream/cream2 x -13 0 2 3.1 13 12
+  ring cream2 x -10 0 2 3 3.4 0.5 12
+  ring cream2 x -6.5 0 2 3 3.4 0.5 12
+  cyl iron x -14.5 0 2 2.6 1.6 12
+  ring cream2 x -15.3 0 2 1.7 2.7 0.9 12
+  for i 0 6
+    at -15 0 2
+      turn x i*60
+        box cream2 0 0 0 0.25 2.2 0.3
+      end
+    end
+  end
+  // docked pipes and the west mast
+  cyl cream y -6 10 -3 1.4 5 10
+  ring mustard y -6 11 -3 1.36 1.5 0.2 10
+  cyl cream2 y -6 15 -3 1 4 10
+  ring dark y -6 14.8 -3 1 1.46 0.3 10
+  for s 0 2
+    pipe cream2 3+s*0.8 -3 7.4 3+s*0.8 5.6 7.4 0.28
+    pipe cream2 3+s*0.8 5.6 7.4 1.5+s*0.8 7 4 0.28
+  end
+  sign UP_LABORATORY #2b2e33 -2.6 3.4 7.2 0 0 1.35
+  sign UP-9G #2b2e33 -4.6 7.4 7.1 0 0 0.7
+  // spires
+  cyl cream/cream2 y -4 -9 -1 1.6 4.6 10 2
+  cyl cream2 y -4 -13 -1 1.1 4 10
+  ring mustard y -4 -11 -1 1.08 1.24 0.25 10
+  cyl steel y -4 -18 -1 0.7 5 8
+  cyl steel y -4 -23 -1 0.12 5 6 0.4
+  pipe steel 1 -4.5 3 1 -12 3 0.08
+  box cream2 1 -13.5 3 0.8 1.5 0.6 0.05
+  box cream2 -9 -10 0 2 3.4 0.7 0.06
+  pipe steel -9 -6.6 0 -9 -4 0 0.1
+end
+rail yellow -33 -3 -27.5 -3 10 1.1
+rail yellow -33 3 -27.5 3 10 1.1
+// the crane
+at -31 19 -3
+  box mustard 0 0 0 1.6 0.5 1.6
+  cyl cream2 y 0 0.5 0 0.5 1.2 8
+  def jib l
+    for i 0 l
+      box steel i*1.2+0.6 1.7 0.3 1.2 0.12 0.12
+      box steel i*1.2+0.6 1.7 -0.3 1.2 0.12 0.12
+      box steel i*1.2+0.6 2.5 0 1.2 0.12 0.12
+      pipe steel i*1.2 1.75 0.3 i*1.2+0.6 2.55 0 0.045
+      pipe steel i*1.2+0.6 2.55 0 i*1.2+1.2 1.75 0.3 0.045
+      pipe steel i*1.2 1.75 -0.3 i*1.2+0.6 2.55 0 0.045
+      pipe steel i*1.2+0.6 2.55 0 i*1.2+1.2 1.75 -0.3 0.045
+    end
+  end
+  turn y 14
+    jib 13
+    turn y 180
+      jib 5
+      box mustard 5 1 0 1.6 1.4 1.2 0.05
+    end
+    pipe steel 0 6 0 13 2.6 0 0.05
+    pipe steel 0 6 0 -5 2.6 0 0.05
+    pipe steel 11 1.7 0 11 -4 0 0.04
+    box mustard 11 -4.6 0 0.7 0.6 0.4 0.05
+    tube dark 0.09 6 11 -4.6 0 11.3 -5.1 0 11 -5.5 0 10.7 -5.2 0
+  end
+  mast 0 1.7 0 8
+end
+// the teal house on its stilts, north of the bar
+at -11 3.5 -15
+  box dark 0 -5 0 9 5 6 0.1
+  plates cream2 -4.5 -5 3.05 9 0 0 0 5 0 6 3 0.05 0.06
+  box teal/steel 0 0 0 13 5 7 0.4
+  plates teal -6.4 0.3 3.52 12.8 0 0 0 1.4 0 16 1 0.03 0.05
+  plates teal -6.4 3.3 3.52 12.8 0 0 0 1.4 0 16 1 0.03 0.05
+  box smoke 0 1.8 3.5 12 1.4 0.08
+  for i 0 9
+    box teal -6+i*1.5 1.75 3.54 0.14 1.5 0.1
+  end
+  box lampw 0 1.9 3.3 11 0.06 0.05
+  rail yellow -6 3.3 6 3.3 5 1.2
+  rail yellow -6 -3.3 -6 3.3 5 1.1
+  tank cream2 -3.5 5 -0.5 1.6 3.4
+  tank cream 1.3 5 -0.3 2.1 4.2
+  mast 5 5 -1 12
+  mast 4.2 5 0.6 7
+  box cream2 5.4 8.5 -0.8 0.8 1.4 0.6 0.05
+end
+// the control tower
+at 11 0 -16
+  cyl cream2/dark y 0 -4 0 3.4 4.5 10
+  box dark 0 -1 3 5 1 3 0.1
+  cyl mustard y 0 0.5 0 2.2 7 10 2
+  for i 0 4
+    ring dark y 0 1.4+i*1.7 0 2.02 2.2-i*0.03 0.08 10
+  end
+  box dark 0 0.6 2.05 1 2 0.2
+  cyl mustard y 0 7.5 0 2 1.3 10 3.1
+  cyl smoke y 0 8.8 0 2.9 1.7 10 3.2
+  cyl cyan2 y 0 8.8 0 2.3 0.35 10
+  cyl lampw y 0 10.3 0 2.4 0.1 10
+  for i 0 10
+    turn y i*36+18
+      frustum mustard 3 8.8 0 0.14 1.7 0.2 0.14 0.2 0.28 0
+    end
+  end
+  cyl mustard y 0 10.5 0 3.4 0.5 10 3.5
+  for i 0 10
+    turn y i*36
+      box yellow 3.3 11 0 0.07 0.9 0.07
+      box yellow 3.14 11.85 1 0.06 0.06 2.1
+    end
+  end
+  cyl mustard y 0 11 0 1.1 1.4 8
+  cyl cream y 0 12.4 0 1.3 0.4 8 0.9
+  ball cream 0 13.3 0 0.7 8
+  mast 1.2 11 0.6 6
+  mast -1.4 11 -0.4 7
+  sign WU-3463 #2b2e33 0 5.6 2.2 0 0 1
+  // the satellite on its pole
+  cyl steel y 6 -2 0 0.16 15 6 0.1
+  box cream2 6 6 0.2 0.8 1.2 0.6 0.05
+  ball steel 6 14 0 1.2 14
+  pipe steel 6 14.4 0 11 16.4 -2 0.04
+  pipe steel 6 14 0 12 14 1 0.04
+  pipe steel 6 13.6 0 10.6 11.4 -1 0.04
+  pipe steel 6 14.4 0 10 17 2 0.04
+end
+// grey machinery behind the lab
+at 3 0 -14
+  box cream2/steel 0 -2 0 9 5 5 0.2
+  plates cream -4.5 -2 2.52 9 0 0 0 5 0 6 3 0.05 0.06
+  for i 0 4
+    box iron -3.3+i*2.2 3 -0.4 1.6 0.8+0.5*rnd(i) 2 0.08
+  end
+  pipe cream2 -4 3.4 1.6 4 3.4 1.6 0.22
+  pipe copper -4 3.9 1.2 4 3.9 1.2 0.12
+  mast 3.4 3 -1.4 5
+end
+// solar panels and tanks under the south side
+for i 0 5
+  at -10+i*1.9 -7.8 8
+    box navy 0 0 0 1.7 5.4 0.1
+    plates sun -0.8 0.1 0.06 1.6 0 0 0 5.2 0 3 9 0.02 0.03
+    box cream2 0.9 -0.2 0 0.1 5.8 0.18
+    box yellow 0.9 5.5 0 0.14 0.4 0.3
+  end
+end
+box iron -6.2 -2 8 10 0.3 0.4
+at 10.5 -5.2 7
+  box cream/cream2 0 0 0 6 3.6 4 0.3
+  plates cream -2.8 0.3 2.02 5.6 0 0 0 3 0 5 3 0.05 0.05
+  sign WERQ_W-02 #2b2e33 -1 2 2.15 0 0 0.6
+  box lampw 1.8 0.4 2.05 0.8 0.1 0.05
+  cyl mustard/dark z 2 1.4 2 0.7 0.3 10
+  cyl steel y 0 -4 0 0.9 4 8 1.4
+  cyl steel y 0 -8 0 0.3 4 6 0.8
+  cyl steel y 0 -11 0 0.05 3 5 0.25
+end
+// tanks hung under the corridor
+cyl white/cream2 x 19.6 -1.7 6.8 0.6 5.4 10
+ring mustard x 20.4 -1.7 6.8 0.58 0.68 0.2 10
+ring mustard x 24 -1.7 6.8 0.58 0.68 0.2 10
+cyl amber x 25 -1.7 6.8 0.25 0.06 8
+
+// ============ roofs: only seen from outside
+part roof
+box terra/terra- -11 3 -6.2 14.3 0.5 8 0.2
+plates terra -17.8 3.5 -2.6 13.6 0 0 0 0 -7.2 7 4 0.05 0.06
+box teal/teal- 15 3 -6.2 6.3 0.4 8 0.2
+box smoke 15 3.4 -6.2 5 0.5 6.4 0.2
+box white/cream 4 3 -6.2 12.3 0.5 8 0.2
+plates cream -1.8 3.5 -2.6 11.6 0 0 0 0 -7.2 7 4 0.05 0.06
+box cream2/steel 0 3 0 36.6 0.4 4.6 0.15
+box cream/cream2 -12 3 6.2 12.3 0.5 8 0.2
+plates cream -17.8 3.5 9.8 11.6 0 0 0 0 -7.2 7 4 0.05 0.06
+box cream/cream2 3 3 6.2 14.3 0.5 8 0.2
+plates cream2 -3.8 3.5 9.8 13.6 0 0 0 0 -7.2 8 4 0.05 0.06
+box cream/cream2 15 3 6.2 6.3 0.5 8 0.2
+for i 0 5
+  box cream2/iron 0.5+i*1.9 3.5 -5 1.3 0.7 1.2 0.08
+end
+rail yellow -17.6 -2.8 -4.4 -2.8 3.5 1.2
+box mustard/yellow 23.2 3 6 9.6 0.2 2.6 0.1
+dome cream 12.6 3.4 7.4 1.2
+mast 8 3.5 8 5
+mast 9 3.5 8.4 3.4

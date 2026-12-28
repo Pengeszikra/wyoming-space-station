@@ -1,0 +1,202 @@
+namespace wyoming
+
+// .3draft files (version 3) as they are: triangles, ink lines, and what the recipe wrote down about the place.
+@derive(std.Json)
+struct FilePaint { name: str, color: str, metal: f64 = 0.0, rough: f64 = 0.5, alpha: f64 = 1.0, emit: f64 = 0.0 }
+@derive(std.Json)
+struct FileMesh { pos: Vec<f64>, faces: Vec<Vec<u64>>, mats: Vec<str> = [], faceMats: Vec<i64> = [] }
+@derive(std.Json)
+struct FileItem { name: str = "", mesh: FileMesh }
+@derive(std.Json)
+struct FileJoint { name: str, parent: i64, at: Vec<f64> }
+@derive(std.Json)
+struct FileSkin { object: str, joints: Vec<u64>, weights: Vec<f64> }
+@derive(std.Json)
+struct FileRig { joints: Vec<FileJoint> = [], skin: Vec<FileSkin> = [] }
+@derive(std.Json)
+struct Mark { kind: str, id: str, color: str, at: Vec<f64> }
+@derive(std.Json)
+struct FileMeta { rig: FileRig = FileRig {}, marks: Vec<Mark> = [] }
+@derive(std.Json)
+struct FileScene { format: str, version: u64, palette: Vec<FilePaint>, objects: Vec<FileItem>, metadata: FileMeta = FileMeta {} }
+
+struct BadScene { why: str }
+
+struct Joint { name: str, parent: i64, at: V }
+/// One drawable group of a file: its solid faces, its see-through ones and its lines, as ranges of the buffers.
+struct Range { name: str, first: u64, count: u64, glass: u64, glass_count: u64, line: u64, line_count: u64 }
+struct Shape {
+    verts: std.bytes.Bytes, lines: std.bytes.Bytes, ranges: Vec<Range>, joints: Vec<Joint>, marks: Vec<Mark>, lo: V, hi: V
+}
+const VERTEX: u64 = 40
+const LINE: u64 = 40
+
+struct Paint { r: u8, g: u8, b: u8, a: u8, metal: u8, rough: u8, emit: u8 }
+fn byte_of(x: f64) -> u8 { std.f64.round(sat(x) * 255.0).to_u8() }
+fn paint_of(p: FilePaint) -> Paint fails { BadScene } {
+    let c = std.enc.hex_decode_vec(if p.color.len() == 7 { p.color[1..7] } else { "" }) catch { _ => fail BadScene { why: "colour ${p.color}" } }
+    if c.len() != 3 { fail BadScene { why: "colour ${p.color}" } }
+    Paint { r: c[0], g: c[1], b: c[2], a: byte_of(p.alpha), metal: byte_of(p.metal), rough: byte_of(p.rough), emit: byte_of(p.emit / 4.0) }
+}
+
+@derive(Copy)
+struct Fold { a: u64, b: u64, n: V, paint: u64, times: u64, ink: bool }
+struct Hold { joints: [u8; 4], weights: [u8; 4] }
+
+fn face_way(pts: Vec<V>, f: Vec<u64>) -> V {
+    let n = v(0.0, 0.0, 0.0)
+    for k in 2..f.len() { n = add(n, cross(sub(pts[f[k - 1]], pts[f[0]]), sub(pts[f[k]], pts[f[0]]))) }
+    unit(n)
+}
+fn mill(x: f64) -> u64 { (std.f64.round(x * 1000.0) + 1048576.0).to_u64() & 2097151 }
+fn weld_key(p: V) -> u64 {
+    (mill(p.x) << 42) | (mill(p.y) << 21) | mill(p.z)
+}
+fn push_corner(mut out: std.bytes.Bytes, p: V, n: V, c: Paint, kind: u8, h: Hold) {
+    push_v(mut out, p)
+    push_v(mut out, n)
+    let tail: [u8; 16] = [c.r, c.g, c.b, c.a, c.metal, c.rough, c.emit, kind, h.joints[0], h.joints[1], h.joints[2], h.joints[3], h.weights[0], h.weights[1], h.weights[2], h.weights[3]]
+    out.push_bytes(tail)
+}
+
+/// `group` says which range an object belongs to; `ink`: with the lines of its folds.
+fn read_shape(text: str, ink: bool, roofs: bool) -> Shape fails { BadScene } {
+    let file = std.json.decode<FileScene>(text) catch { _ => fail BadScene { why: "not a scene" } }
+    if file.format != "3draft-scene" || file.version != 3 { fail BadScene { why: "not a version 3 scene" } }
+    let paints: Vec<Paint> = []
+    let slots: Map<str, u64> = Map.new()
+    for p in file.palette { slots.insert(p.name.clone(), paints.len()); paints.push(paint_of(p)?) }
+    let joints: Vec<Joint> = []
+    for j in file.metadata.rig.joints { joints.push(Joint { name: j.name.clone(), parent: j.parent, at: v(j.at[0], j.at[1], j.at[2]) }) }
+    let rigged = joints.len() > 0
+    let names: Vec<str> = ["all"]
+    if roofs { names.push("roof") }
+    let solid: Vec<std.bytes.Bytes> = []
+    let glass: Vec<std.bytes.Bytes> = []
+    let lines: Vec<std.bytes.Bytes> = []
+    for _ in names { solid.push(std.bytes.Bytes.new()); glass.push(std.bytes.Bytes.new()); lines.push(std.bytes.Bytes.new()) }
+    let lo = v(1e9, 1e9, 1e9)
+    let hi = v(-1e9, -1e9, -1e9)
+    for o in file.objects {
+        let set: u64 = if roofs && o.name == "roof" { 1 } else { 0 }
+        let pts: Vec<V> = []
+        for i in 0..(o.mesh.pos.len() / 3) { pts.push(v(o.mesh.pos[3 * i], o.mesh.pos[3 * i + 1], o.mesh.pos[3 * i + 2])) }
+        let low = v(1e9, 1e9, 1e9)
+        let high = v(-1e9, -1e9, -1e9)
+        for p in pts {
+            low = v(std.f64.min(low.x, p.x), std.f64.min(low.y, p.y), std.f64.min(low.z, p.z))
+            high = v(std.f64.max(high.x, p.x), std.f64.max(high.y, p.y), std.f64.max(high.z, p.z))
+        }
+        lo = v(std.f64.min(low.x, lo.x), std.f64.min(low.y, lo.y), std.f64.min(low.z, lo.z))
+        hi = v(std.f64.max(high.x, hi.x), std.f64.max(high.y, hi.y), std.f64.max(high.z, hi.z))
+        // who holds each point: the skeleton of a figure, or for a robot the part itself
+        let holds: Vec<Hold> = []
+        let skin: Option<u64> = .None
+        for k in 0..file.metadata.rig.skin.len() { if file.metadata.rig.skin[k].object == o.name { skin = .Some(k) } }
+        let own: u8 = 0
+        if !rigged && (o.name == "head" || o.name == "arm.L" || o.name == "arm.R") {
+            if joints.is_empty() || joints[0].name != "root" { joints.push(Joint { name: "root", parent: -1, at: v(0.0, 0.0, 0.0) }) }
+            let y = if o.name == "head" { low.y } else { high.y - 0.08 }
+            let x = if o.name == "head" { (low.x + high.x) / 2.0 } else if o.name == "arm.L" { low.x + 0.08 } else { high.x - 0.08 }
+            own = joints.len().to_u8()
+            joints.push(Joint { name: o.name.clone(), parent: 0, at: v(x, y, 0.0) })
+        }
+        for i in 0..pts.len() {
+            if skin is .Some(k) {
+                let s = file.metadata.rig.skin[k]
+                if s.joints.len() < 3 * i + 3 || s.weights.len() < 3 * i + 3 { fail BadScene { why: "a skin too short" } }
+                let w = [byte_of(s.weights[3 * i]), byte_of(s.weights[3 * i + 1]), byte_of(s.weights[3 * i + 2]), 0u8]
+                holds.push(Hold { joints: [s.joints[3 * i].to_u8(), s.joints[3 * i + 1].to_u8(), s.joints[3 * i + 2].to_u8(), 0], weights: w })
+            } else { holds.push(Hold { joints: [own, 0, 0, 0], weights: [255, 0, 0, 0] }) }
+        }
+        let weld: Map<u64, u64> = Map.new()
+        let same: Vec<u64> = []
+        if ink {
+            for i in 0..pts.len() {
+                let key = weld_key(pts[i])
+                if weld.lookup(key) is .Some(j) { same.push(j) } else { weld.insert(key, i); same.push(i) }
+            }
+        }
+        let folds: Vec<Fold> = []
+        let known: Map<u64, u64> = Map.new()
+        let of_face: Vec<u64> = []
+        for r in 0..(o.mesh.faceMats.len() / 2) {
+            let slot = o.mesh.faceMats[2 * r]
+            if slot < 0 || slot.to_u64() >= o.mesh.mats.len() { fail BadScene { why: "a face without paint in ${o.name}" } }
+            let .Some(m) = slots.lookup(o.mesh.mats[slot.to_u64()]) else { fail BadScene { why: "no such paint" } }
+            for _ in 0..o.mesh.faceMats[2 * r + 1] { of_face.push(m) }
+        }
+        if of_face.len() != o.mesh.faces.len() { fail BadScene { why: "faces and paints differ in ${o.name}" } }
+        if ink {
+            for i in 0..o.mesh.faces.len() {
+                let f = o.mesh.faces[i]
+                let n = face_way(pts, f)
+                for k in 0..f.len() {
+                    let a = same[f[k]]
+                    let b = same[f[(k + 1) % f.len()]]
+                    if a == b { continue }
+                    let key = if a < b { (a << 32) | b } else { (b << 32) | a }
+                    if known.lookup(key) is .Some(j) {
+                        let e = folds[j]
+                        e.times += 1
+                        if dot(e.n, n) < 0.87 || paint_step(paints[e.paint], paints[of_face[i]]) { e.ink = true }
+                        folds[j] = e
+                    } else {
+                        known.insert(key, folds.len())
+                        folds.push(Fold { a, b, n, paint: of_face[i], times: 1, ink: false })
+                    }
+                }
+            }
+            for e in folds {
+                if !(e.ink || e.times == 1) || long(sub(pts[e.a], pts[e.b])) < 0.02 || paints[e.paint].emit > 60 { continue }
+                push_v(mut lines[set], pts[e.a])
+                push_v(mut lines[set], pts[e.b])
+                for q in [e.a, e.b] {
+                    lines[set].push_bytes(holds[q].joints)
+                    lines[set].push_bytes(holds[q].weights)
+                }
+            }
+        }
+        for i in 0..o.mesh.faces.len() {
+            let f = o.mesh.faces[i]
+            let n = face_way(pts, f)
+            let c = paints[of_face[i]]
+            // a sheet has no inside: it is painted on both sides
+            let kind: u8 = 0
+            if ink {
+                let a = same[f[0]]
+                let b = same[f[1]]
+                let key = if a < b { (a << 32) | b } else { (b << 32) | a }
+                if known.lookup(key) is .Some(j) { if folds[j].times == 1 { kind = 255 } }
+            }
+            for k in 2..f.len() {
+                for q in [f[0], f[k - 1], f[k]] {
+                    if c.a < 255 { push_corner(mut glass[set], pts[q], n, c, kind, holds[q]) }
+                    else { push_corner(mut solid[set], pts[q], n, c, kind, holds[q]) }
+                }
+            }
+        }
+    }
+    let shape = Shape { verts: std.bytes.Bytes.new(), lines: std.bytes.Bytes.new(), ranges: [], joints: move joints, marks: file.metadata.marks.clone(), lo, hi }
+    for i in 0..names.len() {
+        let first = shape.verts.len() / VERTEX
+        shape.verts.push_bytes(solid[i].view_of())
+        let clear = shape.verts.len() / VERTEX
+        shape.verts.push_bytes(glass[i].view_of())
+        let line = shape.lines.len() / LINE
+        shape.lines.push_bytes(lines[i].view_of())
+        shape.ranges.push(Range { name: names[i].clone(), first, count: clear - first, glass: clear, glass_count: shape.verts.len() / VERTEX - clear, line, line_count: shape.lines.len() / LINE - line })
+    }
+    shape
+}
+fn apart(x: u8, y: u8) -> i64 { let q = x.to_i64() - y.to_i64(); if q < 0 { 0 - q } else { q } }
+fn paint_step(a: Paint, b: Paint) -> bool {
+    apart(a.r, b.r) + apart(a.g, b.g) + apart(a.b, b.b) > 90
+}
+
+test "a box has twelve ink lines and twelve triangles" {
+    let text = "{\"format\":\"3draft-scene\",\"version\":3,\"palette\":[{\"name\":\"m\",\"color\":\"#ff0000\"}],\"objects\":[{\"name\":\"b\",\"mesh\":{\"pos\":[0,0,0,1,0,0,1,1,0,0,1,0,0,0,1,1,0,1,1,1,1,0,1,1],\"faces\":[[3,2,1,0],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],\"mats\":[\"m\"],\"faceMats\":[0,6]}}]}"
+    let s = read_shape(text, true, false)?
+    assert s.ranges[0].line_count == 12 && s.ranges[0].count == 36 && s.ranges[0].glass_count == 0
+    assert s.hi.x == 1.0 && s.lo.y == 0.0
+}
