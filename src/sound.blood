@@ -30,8 +30,7 @@ fn voice(v: Voice) -> f64 {
         2 => (if std.f64.fract(t * 11.0) < 0.5 { std.f64.sin(t * 6.2832 * 1240.0) } else { std.f64.sin(t * 6.2832 * 930.0) }) * fall * 0.07
         3 => std.f64.sin(t * 6.2832 * (360.0 + 60.0 * std.f64.sin(t * 60.0))) * fall * 0.06
         4 => (std.f64.sin(t * 6.2832 * 523.25) + (if t > 0.09 { std.f64.sin(t * 6.2832 * 783.99) } else { 0.0 })) * fall * 0.06
-        5 => std.f64.sin(t * 6.2832 * (48.0 + 9.0 * t)) * std.f64.exp(0.0 - t / v.long) * sat(t * 4.0) * 0.22
-        _ => std.f64.sin(t * 6.2832 * (70.0 + 340.0 * t * t / v.long)) * sat(t * 3.0) * sat((v.long - t) * 2.0) * 0.16
+        _ => std.f64.sin(t * 6.2832 * (48.0 + 9.0 * t)) * std.f64.exp(0.0 - t / v.long) * sat(t * 4.0) * 0.22
     }
 }
 fn play(mut s: Synth, mut g: Game) needs { Sdl } {
@@ -40,7 +39,7 @@ fn play(mut s: Synth, mut g: Game) needs { Sdl } {
     let waiting = Sdl.audio_waiting(s.device).to_u64() / 4
     if waiting > 2600 { return }
     let out: Vec<f32> = []
-    let goal = if g.flight.is_some() { 0.6 + 0.8 * jump_of(g) } else { 0.0 }
+    let goal = if g.flight.is_some() { 0.35 + 0.7 * g.burn } else if g.run.is_some() { 0.45 } else { 0.0 }
     for _ in 0..1024u64 {
         s.t += 1.0 / RATE
         s.thrust += (goal - s.thrust) * 0.00005

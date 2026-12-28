@@ -1,0 +1,771 @@
+namespace wyoming
+
+// The deep sky: the real places of stars, planets, galaxies and black holes, and the ship among them. The scene, its measures and
+// the way of flying (`vehicle: starship`) come from Spider Paint. One unit is one light year, the Sun is the origin.
+@derive(std.Json)
+struct Globe { kind: str, colors: Vec<u32>, seed: f64, pole: Vec<f64>, detail: f64 = -1.0, light: Vec<f64> = [], spot: bool = false, air: f64 = 0.0, tint: u32 = 0x99bfff, ring: Vec<f64> = [] }
+@derive(std.Json)
+struct Exo { host: str = "", a: f64 = 0.0, size: f64 = 0.0, heat: f64 = 0.0, year: u64 = 0 }
+/// A galaxy is a few numbers; its points are sampled from them when it is big enough in the picture. (-1: as usual for its kind)
+@derive(std.Json)
+struct Recipe {
+    kind: str = "", seed: u64 = 0, n: u64 = 0, arms: u64 = 2, pitch: f64 = 17.0, share: f64 = 0.6, bar: f64 = 0.0, b: f64 = -1.0, c: f64 = 0.9, clumps: i64 = -1, halo: f64 = 0.15, agn: bool = false,
+    ratio: f64 = 0.5, peri: f64 = 1.0, ecc: f64 = 1.0, time: f64 = 3.0, size: f64 = -1.0, incl1: f64 = 20.0, incl2: f64 = 45.0, merge: f64 = 0.0, other: str = "", first: bool = true
+}
+@derive(std.Json)
+struct BodyFile { n: str, k: u64, at: Vec<f64>, r: f64, glow: f64, c: u32, rot: Vec<f64> = [0.0, 0.0], planet: Option<Globe> = .None, exo: Option<Exo> = .None, galaxy: Option<Recipe> = .None }
+@derive(std.Json)
+struct Figure { name: str, lines: Vec<Vec<u64>> }
+@derive(std.Json)
+struct Orbit { name: str, c: u32, pts: Vec<f64> }
+@derive(std.Json)
+struct CloudFile { unit: f64, p: Vec<f64>, r: Vec<f64>, c: Vec<u32>, l: Vec<f64> }
+@derive(std.Json)
+struct SkyFile { bodies: Vec<BodyFile>, figures: Vec<Figure>, paths: Vec<Orbit>, cloud: CloudFile }
+
+const STAR: u64 = 0
+const PLANET: u64 = 1
+const GALAXY: u64 = 2
+const HOLE: u64 = 3
+const PORT: u64 = 4 // Wyoming itself
+const PORT_R: f64 = 5e-15 // 47 m, its true size
+const LY_KM: f64 = 9.4607304725808e12
+const LY_AU: f64 = 63241.077
+const LY_M: f64 = 9.4607304725808e15
+const LIGHT: f64 = 3.168808781e-8 // light years a second: the speed of light
+
+struct Sky { bodies: Vec<BodyFile>, at: Vec<V>, r: Vec<f64>, kind: Vec<u64>, color: Vec<V>, figures: Vec<Figure>, paths: Vec<Orbit>, cloud: std.bytes.Bytes, cloud_n: u64, sun: u64, earth: u64, port: u64, dock: Place }
+
+fn rgb(c: u32) -> V { v(((c >> 16) & 255).to_f64() / 255.0, ((c >> 8) & 255).to_f64() / 255.0, (c & 255).to_f64() / 255.0) }
+fn triple(a: Vec<f64>) -> V { if a.len() < 3 { v(0.0, 0.0, 0.0) } else { v(a[0], a[1], a[2]) } }
+fn body_named(k: Sky, name: str) -> Option<u64> { k.bodies.find_index({ b => b.n == name }) }
+
+fn from_sun(k: Sky, name: str) -> f64 { long(sub(k.at[body_named(k, name) ?? 0], k.at[k.sun])) }
+
+/// The turn that carries the direction a onto p, and b as near to q as it goes.
+fn turn_between(a: V, b: V, p: V, q: V) -> Place {
+    let l = [a, unit(sub(b, scale(a, dot(a, b)))), v(0.0, 0.0, 0.0)]
+    l[2] = cross(l[0], l[1])
+    let d = [p, unit(sub(q, scale(p, dot(p, q)))), v(0.0, 0.0, 0.0)]
+    d[2] = cross(d[0], d[1])
+    Place {
+        x: add(add(scale(d[0], l[0].x), scale(d[1], l[1].x)), scale(d[2], l[2].x)), y: add(add(scale(d[0], l[0].y), scale(d[1], l[1].y)), scale(d[2], l[2].y)),
+        z: add(add(scale(d[0], l[0].z), scale(d[1], l[1].z)), scale(d[2], l[2].z)), o: v(0.0, 0.0, 0.0)
+    }
+}
+const DOCK_HEIGHT: f64 = 1.45 // radii of the Earth from its middle: Wyoming flies 2900 km up
+fn read_sky(text: str) -> Sky fails { std.json.Bad } {
+    let f = std.json.decode<SkyFile>(text)?
+    let k = Sky { bodies: f.bodies.clone(), at: [], r: [], kind: [], color: [], figures: f.figures.clone(), paths: f.paths.clone(), cloud: std.bytes.Bytes.new(), cloud_n: f.cloud.r.len(), sun: 0, earth: 0, port: 0, dock: home() }
+    for b in k.bodies { k.at.push(triple(b.at)); k.r.push(b.r); k.kind.push(b.k); k.color.push(rgb(b.c)) }
+    for i in 0..f.cloud.r.len() {
+        push_v(mut k.cloud, scale(v(f.cloud.p[3 * i], f.cloud.p[3 * i + 1], f.cloud.p[3 * i + 2]), f.cloud.unit))
+        push_f(mut k.cloud, f.cloud.r[i])
+        push_v(mut k.cloud, rgb(f.cloud.c[i]))
+        push_f(mut k.cloud, f.cloud.l[i] / 100.0)
+    }
+    k.sun = body_named(k, "Sun") ?? 0
+    k.earth = body_named(k, "Earth") ?? 0
+    // the station, over the day side: the Earth below the decks, the Sun high over the bar
+    let below = unit(v(-300.0, -3130.0, -900.0))
+    let shine = unit(v(-0.45, 0.8, 0.5))
+    let sun = unit(sub(k.at[k.sun], k.at[k.earth]))
+    let a = std.f64.acos(dot(scale(below, -1.0), shine))
+    let over = add(scale(sun, std.f64.cos(a)), scale(unit(cross(sun, v(0.0, 1.0, 0.0))), std.f64.sin(a)))
+    k.dock = turn_between(scale(below, -1.0), shine, over, sun)
+    k.port = k.at.len()
+    let place = add(k.at[k.earth], scale(over, k.r[k.earth] * DOCK_HEIGHT))
+    k.bodies.push(BodyFile { n: "Wyoming WU–3463", k: PORT, at: [place.x, place.y, place.z], r: PORT_R, glow: 0.0, c: 0xffe0a0 })
+    k.at.push(place); k.r.push(PORT_R); k.kind.push(PORT); k.color.push(rgb(0xffe0a0))
+    k
+}
+
+// ---- how far, in the unit that fits: metres, kilometres, astronomical units, light years
+fn digits(x: f64, n: u64, en: bool) -> str {
+    let m: f64 = 1.0
+    for _ in 0..n { m *= 10.0 }
+    let w = std.f64.round(std.f64.abs(x) * m).to_u64()
+    let p = m.to_u64()
+    let whole_ = "${w / p}"
+    let out = ""
+    for i in 0..whole_.len() { if i > 0 && (whole_.len() - i) % 3 == 0 { out.push(if en { "," } else { " " }) }; out.push(whole_[i..i + 1]) }
+    if n > 0 {
+        let rest = "${w % p}"
+        while rest.len() < n { rest = "0$rest" }
+        out = "$out${if en { "." } else { "," }}$rest"
+    }
+    if x < 0.0 && w > 0 { "-$out" } else { out }
+}
+fn short(x: f64, en: bool) -> str { let a = std.f64.abs(x); digits(x, if a >= 100.0 { 0 } else if a >= 10.0 { 1 } else { 2 }, en) }
+fn far_text(ly: f64, en: bool) -> str {
+    let a = std.f64.abs(ly)
+    let unit_ = if en { "ly" } else { "fényév" }
+    if a >= 1e9 { "${short(ly / 1e9, en)} ${if en { "billion" } else { "milliárd" }} $unit_" }
+    else if a >= 1e6 { "${short(ly / 1e6, en)} ${if en { "million" } else { "millió" }} $unit_" }
+    else if a >= 0.01 { "${short(ly, en)} $unit_" }
+    else if a * LY_AU >= 0.01 { "${short(ly * LY_AU, en)} ${if en { "AU" } else { "CSE" }}" }
+    else if a * LY_KM >= 1.0 { "${short(ly * LY_KM, en)} km" }
+    else { "${digits(ly * LY_M, 0, en)} m" }
+}
+fn speed_text(s: f64, en: bool) -> str {
+    let c = std.f64.abs(s) / LIGHT
+    let more = if c >= 1e9 { "${short(c / 1e9, en)} ${if en { "billion" } else { "milliárd" }} c" } else if c >= 1e6 { "${short(c / 1e6, en)} ${if en { "million" } else { "millió" }} c" } else if c >= 0.01 { "${short(c, en)} c" } else { "" }
+    let first = "${far_text(s, en)}/s"
+    if more.is_empty() { first } else { "$first · $more" }
+}
+/// The step of scale the ship is in, by what is nearest.
+fn realm(d: f64) -> Said {
+    if d < 2e-8 { say("bolygóközel", "planetary") } else if d < 0.02 { say("csillagrendszer", "star system") } else if d < 3000.0 { say("csillagközi tér", "interstellar") } else if d < 3e5 { say("galaktikus", "galactic") } else { say("galaxisközi tér", "intergalactic") }
+}
+
+// ---- the flight
+const UNIT: f64 = 0.25 // light years a second at the first level, far from everything
+const SYSTEM_PACE: f64 = 0.2 // near a body the levels shrink with the distance to its surface: level 1 is 5 % of it a second
+const STEER_RATE: f64 = 3.0
+const BRAKE_S: f64 = 2.0
+const BRAKE_RATE: f64 = 4.0
+const BRAKE_HARD: f64 = 0.6
+const GALAXY_BRAKE: f64 = 1e5
+const ORBIT_BRAKE: f64 = 6.0
+const SWING: f64 = 0.175
+const ZOOM: f64 = 0.09
+
+/// The ship: `base` is the middle of the body nearest to it and `off` the way from there, so it keeps metres among light years.
+struct Helm {
+    anchor: u64, base: V, off: V, face: Place, // the bow is +z of face, the mast +y
+    ahead: f64, right: f64, up: f64, throttle: f64, pace: f64, // the levels, what the braking leaves of them, and the scale
+    target: Option<u64>, steer: bool, turning: bool, braking: bool, engaged: bool, landed: bool,
+    orbit: u64, wait: f64, // 0 none, 1 braking, 2 armed, 3 round the target
+    cruise: V, pull: Option<V>, spin: V, // the speed that is left without the levels (right, up, ahead), and what it circles
+    speed: f64, near: f64, near_body: u64, guard: f64, guard_aft: f64,
+    auto: bool, since: f64, since_aft: f64 // the ship flies itself to the target; seconds since each shield came on
+}
+fn docked_helm(k: Sky) -> Helm {
+    Helm {
+        anchor: k.port, base: k.at[k.port], off: v(0.0, 0.0, 0.0), face: k.dock, ahead: 0.0, right: 0.0, up: 0.0, throttle: 1.0, pace: 1e-14,
+        target: .None, steer: false, turning: false, braking: false, engaged: false, landed: false, orbit: 0, wait: 0.0, cruise: v(0.0, 0.0, 0.0), pull: .None, spin: v(0.0, 1.0, 0.0),
+        speed: 0.0, near: 0.0, near_body: k.port, guard: 0.0, guard_aft: 0.0, auto: false, since: 99.0, since_aft: 99.0
+    }
+}
+/// From the ship to the middle of a body.
+fn towards(k: Sky, h: Helm, i: u64) -> V { sub(sub(k.at[i], h.base), h.off) }
+/// 1, 2.7, 5.6, 9.9, 16 ...: the speed grows faster than the level.
+fn pace_of(l: f64) -> f64 { let p = (std.f64.exp(std.f64.abs(l) * 0.5306282510621704) - 1.0) / 0.7; if l < 0.0 { 0.0 - p } else { p } }
+fn is_far(kind: u64) -> bool { kind == GALAXY || kind == HOLE }
+fn nearest_body(k: Sky, h: Helm) -> (f64, u64) {
+    let best = 1e30
+    let which = h.anchor
+    for i in 0..k.at.len() {
+        if is_far(k.kind[i]) { continue }
+        let d = long(towards(k, h, i)) - k.r[i]
+        if d < best { best = d; which = i }
+    }
+    (best, which)
+}
+/// How near to its middle a body lets the ship, in radii: to the rim of a galaxy, clear of the light of a hole, over the air of a planet.
+fn hold_of(kind: u64) -> f64 { match kind { 0 => 3.0, 1 => 1.9, 2 => 1.05, 3 => 20.0, _ => 1.0 } }
+fn stop_at(k: Sky, i: u64) -> f64 { if k.kind[i] == PORT { return 2.2e-14 }; std.f64.max(k.r[i] * hold_of(k.kind[i]), 1e-13) }
+fn halt(mut h: Helm) { h.ahead = 0.0; h.right = 0.0; h.up = 0.0; h.throttle = 1.0; h.cruise = v(0.0, 0.0, 0.0); h.pull = .None; h.auto = false }
+fn spun_about(p: V, n: V, a: f64) -> V {
+    let (s, c) = std.f64.sin_cos(a)
+    add(add(scale(p, c), scale(cross(n, p), s)), scale(n, dot(n, p) * (1.0 - c)))
+}
+fn face_about(mut h: Helm, n: V, a: f64) {
+    let z = unit(spun_about(h.face.z, n, a))
+    let y = spun_about(h.face.y, n, a)
+    y = unit(sub(y, scale(z, dot(y, z))))
+    h.face = Place { x: cross(y, z), y, z, o: v(0.0, 0.0, 0.0) }
+}
+/// The hand on the wheel: to the right and up, in radians, and a roll.
+fn turn_ship(mut h: Helm, right: f64, up: f64, roll: f64) {
+    if h.orbit == 3 { swing(mut h, right, up); return }
+    h.steer = false
+    h.turning = false
+    h.auto = false
+    let mast = h.face.y
+    face_about(mut h, mast, 0.0 - right)
+    let beam = h.face.x
+    face_about(mut h, beam, 0.0 - up)
+    let bow = h.face.z
+    if roll != 0.0 { face_about(mut h, bow, roll) }
+}
+fn aim_at(mut h: Helm, i: u64) {
+    h.target = .Some(i)
+    h.steer = true
+    h.turning = true
+    h.braking = true
+    h.engaged = false
+    h.landed = false
+    h.orbit = 0
+    h.auto = false
+}
+fn let_go(mut h: Helm) { h.target = .None; h.steer = false; h.turning = false; h.orbit = 0; h.landed = false; h.auto = false }
+/// A speed key: the braking begins again from here.
+fn change_level(mut h: Helm, ahead: f64, right: f64, up: f64) {
+    h.throttle = 1.0
+    h.landed = false
+    h.auto = false
+    h.ahead = std.f64.clamp(h.ahead + ahead, -40.0, 40.0)
+    h.right = std.f64.clamp(h.right + right, -40.0, 40.0)
+    h.up = std.f64.clamp(h.up + up, -40.0, 40.0)
+}
+/// The SNP drive flies the whole way by itself: it turns to the target, speeds up as far as the way is worth it, and brakes over it.
+fn auto_go(mut h: Helm) -> bool {
+    let .Some(i) = h.target else { return false }
+    if h.landed { return false }
+    halt(mut h)
+    aim_at(mut h, i)
+    h.auto = true
+    true
+}
+fn auto_level(k: Sky, mut h: Helm, dt: f64) {
+    let .Some(i) = h.target else { h.auto = false; return }
+    let rest = std.f64.max(0.0, long(towards(k, h, i)) - stop_at(k, i))
+    if dot(unit(towards(k, h, i)), h.face.z) < 0.97 { return } // (first the bow, then the drive)
+    let top = std.f64.clamp(std.f64.ceil(std.f64.ln(1.0 + 0.7 * 1.5 * rest / (UNIT * h.pace)) / 0.5306282510621704), 1.0, 40.0)
+    if h.ahead < top { h.ahead = std.f64.min(top, h.ahead + 6.0 * dt) }
+}
+fn in_ship(h: Helm, right: f64, up: f64, ahead: f64) -> V { add(add(scale(h.face.x, 0.0 - right), scale(h.face.y, up)), scale(h.face.z, ahead)) }
+fn velocity(h: Helm) -> V {
+    let u = UNIT * h.pace * h.throttle
+    add(in_ship(h, pace_of(h.right) * u, pace_of(h.up) * u, pace_of(h.ahead) * u), in_ship(h, h.cruise.x, h.cruise.y, h.cruise.z))
+}
+/// Round the target on a sphere, the bow kept on it.
+fn swing(mut h: Helm, right: f64, up: f64) {
+    let pole = h.face.y
+    let side = scale(h.face.x, -1.0)
+    let p = spun_about(spun_about(h.off, pole, right), side, 0.0 - up)
+    face_about(mut h, pole, right)
+    face_about(mut h, side, 0.0 - up)
+    h.off = p
+}
+fn settle_on(k: Sky, mut h: Helm, i: u64) {
+    if h.anchor == i { return }
+    h.off = add(sub(h.base, k.at[i]), h.off)
+    h.base = k.at[i]
+    h.anchor = i
+}
+/// 0: into the orbit of the target or out of it; without a target what is near and in front becomes the middle the ship's own speed circles.
+fn toggle_orbit(k: Sky, mut h: Helm) -> bool {
+    if h.target is .Some(i) {
+        if h.orbit > 0 {
+            if h.orbit == 3 && (h.right != 0.0 || h.up != 0.0) {
+                let d = long(towards(k, h, i))
+                h.cruise = v(pace_of(h.right) * SWING * d, pace_of(h.up) * SWING * d, 0.0)
+                h.ahead = 0.0; h.right = 0.0; h.up = 0.0
+                h.target = .None
+                h.orbit = 0
+                return start_pull(k, mut h, i)
+            }
+            h.orbit = 0
+            return true
+        }
+        h.orbit = 1
+        h.braking = false
+        h.steer = true
+        h.turning = true
+        return true
+    }
+    if h.pull.is_some() { h.pull = .None; return true }
+    let best = 1e30
+    let which: Option<u64> = .None
+    for i in 0..k.at.len() {
+        let d = towards(k, h, i)
+        let l = long(d)
+        if l < best && dot(d, h.face.z) > l * 0.6 { best = l; which = .Some(i) }
+    }
+    if which is .Some(i) { start_pull(k, mut h, i) } else { false }
+}
+fn start_pull(k: Sky, mut h: Helm, i: u64) -> bool {
+    let r = scale(towards(k, h, i), -1.0)
+    let w = velocity(h)
+    let n = cross(unit(r), w)
+    if long(n) <= 1e-9 * long(w) || long(w) <= 0.0 { return false }
+    h.pull = .Some(k.at[i])
+    h.spin = unit(n)
+    true
+}
+/// Moves the ship on. True in the step in which it has come to its target.
+fn step_helm(k: Sky, mut h: Helm, dt: f64) -> bool {
+    let came = false
+    if h.orbit == 3 {
+        if h.target is .Some(i) { // the orbit proper: W and S nearer and farther, the rest round it
+            settle_on(k, mut h, i)
+            let d = long(h.off)
+            let next = std.f64.max(k.r[i] * 1.05, d * std.f64.exp(0.0 - pace_of(h.ahead) * ZOOM * dt))
+            if next <= k.r[i] * 1.0501 && h.ahead > 0.0 { h.ahead = 0.0 }
+            h.off = scale(h.off, next / d)
+            let still = h.right == 0.0 && h.up == 0.0
+            swing(mut h, if still { 0.004 * dt } else { pace_of(h.right) * SWING * dt }, pace_of(h.up) * SWING * dt)
+            h.speed = (d - next) / std.f64.max(dt, 1e-6)
+        } else { h.orbit = 0 }
+        let (d, i) = nearest_body(k, h)
+        h.near = d
+        h.near_body = i
+        h.pace = std.f64.clamp(d * SYSTEM_PACE, 1e-14, 1.0)
+        guard(mut h, dt)
+        return false
+    }
+    let (d, near) = nearest_body(k, h)
+    h.near = d
+    h.near_body = near
+    settle_on(k, mut h, near)
+    let wide = d
+    if h.target is .Some(i) { if !is_far(k.kind[i]) { wide = std.f64.max(wide, long(towards(k, h, i))) } }
+    h.pace = std.f64.clamp(wide * SYSTEM_PACE, 1e-14, 1.0)
+    if h.target is .Some(i) {
+        let to = towards(k, h, i)
+        // by the station the ship levels with it and comes in a little lower, so its own back does not hide it
+        let port = k.kind[i] == PORT
+        let way_ = unit(if port { add(to, scale(k.dock.y, -3.8e-15)) } else { to })
+        let off = std.f64.acos(std.f64.clamp(dot(way_, h.face.z), -1.0, 1.0))
+        if !h.turning && h.ahead > 0.0 && dot(way_, h.face.z) < 0.0 { let_go(mut h) } // flown past it: on, freely
+        else if h.steer && (h.turning || off < 1.396) {
+            let n = cross(h.face.z, way_)
+            if long(n) < 1e-9 { n = h.face.y }
+            face_about(mut h, unit(n), off * (1.0 - std.f64.exp(0.0 - STEER_RATE * dt)))
+            // and the mast slowly up again
+            let up = sub(if port { k.dock.y } else { v(0.0, 1.0, 0.0) }, scale(h.face.z, if port { dot(k.dock.y, h.face.z) } else { h.face.z.y }))
+            if long(up) > 0.15 {
+                let lean = std.f64.atan2(dot(up, h.face.x), dot(up, h.face.y))
+                let bow = h.face.z
+                face_about(mut h, bow, 0.0 - lean * (1.0 - std.f64.exp(-1.2 * dt)))
+            }
+            if off < 0.01 { h.turning = false }
+        }
+    }
+    if h.auto { auto_level(k, mut h, dt) }
+    if h.orbit == 1 {
+        let q = std.f64.exp(0.0 - dt * ORBIT_BRAKE)
+        h.throttle *= q
+        h.cruise = scale(h.cruise, q)
+        h.pull = .None
+        h.wait += dt
+        if long(velocity(h)) < 0.02 * UNIT * h.pace || h.wait > 1.5 { halt(mut h); h.orbit = 2; h.wait = 0.0 }
+    } else if h.orbit == 2 {
+        h.wait += dt
+        if h.wait > 1.0 && !h.turning { h.orbit = 3; h.steer = false }
+    } else { h.wait = 0.0 }
+    if h.pull is .Some(o) {
+        let r = add(sub(h.base, o), h.off)
+        let along = unit(cross(h.spin, r))
+        let w = dot(velocity(h), along)
+        if w <= 1e-4 * UNIT * h.pace { h.pull = .None } else { face_about(mut h, h.spin, w / long(r) * dt) }
+    }
+    if h.target is .Some(i) { if h.braking { came = brake(k, mut h, i, dt) } }
+    let w = velocity(h)
+    h.off = add(h.off, scale(w, dt))
+    h.speed = dot(w, h.face.z)
+    guard(mut h, dt)
+    came
+}
+/// The shield stands where the way leads: at the bow going ahead, at the stern going back.
+fn guard(mut h: Helm, dt: f64) {
+    let bow = h.ahead > 0.0 || h.cruise.z > 0.0
+    let stern = h.ahead < 0.0 || h.cruise.z < 0.0
+    // it lights up only as it comes on; after that it stands there unseen
+    h.since = if bow && h.guard < 0.05 { 0.0 } else { h.since + dt }
+    h.since_aft = if stern && h.guard_aft < 0.05 { 0.0 } else { h.since_aft + dt }
+    h.guard = follow(h.guard, if bow { 1.0 } else { 0.0 }, 3.0, dt)
+    h.guard_aft = follow(h.guard_aft, if stern { 1.0 } else { 0.0 }, 3.0, dt)
+}
+/// How bright a shield is so many seconds after it came on: up at once, gone in three.
+fn shield_light(since: f64) -> f64 { ease(since / 0.12) * std.f64.exp(0.0 - std.f64.max(0.0, since - 0.35) * 1.5) * (1.0 - ease((since - 2.0) / 1.0)) }
+/// Closing in on the target the ship slows down by itself, and stops over it.
+fn brake(k: Sky, mut h: Helm, i: u64, dt: f64) -> bool {
+    let w = in_ship(h, pace_of(h.right), pace_of(h.up), pace_of(h.ahead))
+    let full = long(w) * UNIT * h.pace
+    let to = towards(k, h, i)
+    if full <= 0.0 || dot(to, w) <= 0.0 { return false }
+    let l = long(to)
+    let r = k.r[i]
+    let stop = stop_at(k, i)
+    let galaxy = k.kind[i] == GALAXY
+    if galaxy { // only who comes fast from afar is stopped at the rim, once: from there one flies in
+        if l <= stop { return false }
+        if !h.engaged { if full * h.throttle < GALAXY_BRAKE { return false }; h.engaged = true }
+    }
+    let rest = l - stop
+    if rest <= (if k.kind[i] == PORT { 1e-15 } else { std.f64.max(r * 0.02, 1e-14) }) {
+        if galaxy { h.braking = false }
+        halt(mut h)
+        h.landed = true
+        return true
+    }
+    let want = std.f64.min(1.0, std.f64.max(std.f64.min(0.5, rest * 4.0), rest / BRAKE_S) / full)
+    if want < h.throttle { h.throttle += (want - h.throttle) * (1.0 - std.f64.exp(0.0 - dt * BRAKE_RATE)) }
+    h.throttle = std.f64.min(h.throttle, rest / BRAKE_HARD / full)
+    false
+}
+/// Where the light of a planet comes from.
+fn light_of(k: Sky, i: u64) -> V {
+    if k.bodies[i].planet is .Some(p) { if p.light.len() == 3 { return unit(sub(triple(p.light), k.at[i])) } }
+    unit(sub(k.at[k.sun], k.at[i]))
+}
+/// Puts the ship over the lit side of a body, for the pictures and the tests. In the game every way is flown.
+fn put_over(k: Sky, mut h: Helm, i: u64) {
+    let from = unit(scale(towards(k, h, i), -1.0))
+    let side = match k.kind[i] {
+        1 => { let l = light_of(k, i); unit(add(scale(l, 0.72), scale(unit(cross(l, v(0.12, 1.0, 0.0))), 0.70))) }
+        3 => { // a little over the disc of the hole
+            let n = hole_axis(k.bodies[i])
+            let flat = sub(from, scale(n, dot(n, from)))
+            if long(flat) < 1e-6 { flat = cross(n, v(1.0, 0.0, 0.0)) }
+            unit(add(unit(flat), scale(n, 0.16)))
+        }
+        2 => unit(add(from, v(0.0, 0.5, 0.0)))
+        _ => from
+    }
+    halt(mut h)
+    h.anchor = i
+    h.base = k.at[i]
+    h.off = scale(side, std.f64.max(stop_at(k, i), k.r[i] * (if k.kind[i] == GALAXY { 1.5 } else { 0.0 })))
+    let z = scale(side, -1.0)
+    let up = if std.f64.abs(z.y) > 0.95 { v(1.0, 0.0, 0.0) } else { v(0.0, 1.0, 0.0) }
+    let x = unit(cross(up, z))
+    h.face = Place { x, y: cross(z, x), z, o: v(0.0, 0.0, 0.0) }
+    aim_at(mut h, i)
+    h.turning = false
+    h.landed = true
+    let (d, near) = nearest_body(k, h)
+    h.near = d
+    h.near_body = near
+}
+fn hole_axis(b: BodyFile) -> V { v(std.f64.sin(b.rot[0]) * std.f64.sin(b.rot[1]), std.f64.cos(b.rot[0]), std.f64.sin(b.rot[0]) * std.f64.cos(b.rot[1])) }
+
+/// Names that hold what was typed, the best first: those that begin with it, then the nearer ones.
+fn find_bodies(k: Sky, h: Helm, typed: str, most: u64) -> Vec<u64> {
+    let q = std.text.lower(typed.trim())
+    let list: Vec<(f64, u64)> = []
+    if q.is_empty() { return [] }
+    for i in 0..k.bodies.len() {
+        let n = std.text.lower(k.bodies[i].n)
+        if !n.contains(q) { continue }
+        let d = long(towards(k, h, i))
+        list.push(((if n == q { 0.0 } else if n.starts_with(q) { 1e12 } else { 2e12 }) + std.f64.min(d, 9e11), i))
+    }
+    list.sort_by { x, y => if x.0 < y.0 { .Less } else if x.0 > y.0 { .Greater } else { .Equal } }
+    let out: Vec<u64> = []
+    for q in list { if out.len() < most { out.push(q.1) } }
+    out
+}
+
+// ---- the points of a galaxy, from its recipe: always the same ones. Radius 1, the disc in x-z. Eight numbers each: place, size, colour, light
+struct Dice { s: u64 }
+fn roll(mut d: Dice) -> f64 { d.s = d.s * 16807 % 2147483647; d.s.to_f64() / 2147483647.0 }
+fn gauss(mut d: Dice) -> f64 { let a = std.f64.sqrt(-2.0 * std.f64.ln(1.0 - roll(mut d))); a * std.f64.cos(std.f64.TAU * roll(mut d)) }
+fn expo(mut d: Dice, s: f64) -> f64 { 0.0 - s * std.f64.ln(1.0 - roll(mut d)) }
+fn way_out(mut d: Dice) -> V { let x = gauss(mut d); let y = gauss(mut d); unit(v(x, y, gauss(mut d))) }
+struct Speck { at: V, r: f64, c: V, l: f64 }
+fn blend(a: u32, b: u32, t: f64) -> V { mix(rgb(a), rgb(b), t) }
+const BLUE_S: u32 = 0xaac3ff
+const WHITE_S: u32 = 0xfff0e1
+const GOLD_S: u32 = 0xffcd8c
+const RED_S: u32 = 0xffaa69
+const PINK_S: u32 = 0xffbed7
+const UV_S: u32 = 0x96a5ff
+const TEAL_S: u32 = 0x8cffd7
+fn young(mut d: Dice) -> V { if roll(mut d) < 0.2 { blend(UV_S, BLUE_S, roll(mut d)) } else { blend(BLUE_S, WHITE_S, roll(mut d) * 0.8) } }
+fn gas(mut d: Dice) -> V { if roll(mut d) < 0.6 { blend(PINK_S, WHITE_S, roll(mut d) * 0.3) } else { blend(TEAL_S, WHITE_S, roll(mut d) * 0.3) } }
+
+fn recipe_count(g: Recipe) -> u64 { if g.n > 0 { g.n } else { match g.kind { "S" => 1800, "E" => 1400, "I" => 700, "D" => 350, "P" => 2400, _ => 900 } } }
+fn galaxy_specks(g: Recipe) -> Vec<Speck> {
+    let d = Dice { s: g.seed % 2147483646 + 1 }
+    let n = recipe_count(g)
+    let m = n.to_f64()
+    let out: Vec<Speck> = []
+    let left = n * 50 // (the draw never goes on for ever)
+    match g.kind {
+        "S" => {
+            let arms = std.num.max(1u64, g.arms)
+            let slope = std.f64.tan(g.pitch * std.f64.PI / 180.0)
+            let bulge = std.f64.round(m * 0.16).to_u64()
+            let bar = bulge + (if g.bar > 0.0 { std.f64.round(m * 0.08).to_u64() } else { 0 })
+            while out.len() < bulge { let x = gauss(mut d) * 0.1; let y = gauss(mut d) * 0.06; let z = gauss(mut d) * 0.1; out.push(Speck { at: v(x, y, z), r: 0.04, c: blend(GOLD_S, RED_S, roll(mut d) * 0.5), l: 1.4 }) }
+            while out.len() < bar { let x = (roll(mut d) * 2.0 - 1.0) * g.bar; let y = gauss(mut d) * 0.03; let z = gauss(mut d) * g.bar * 0.18; out.push(Speck { at: v(x, y, z), r: 0.04, c: blend(GOLD_S, WHITE_S, roll(mut d) * 0.4), l: 1.2 }) }
+            let r0 = std.f64.max(0.2, if g.bar > 0.0 { g.bar } else { 0.35 }) // the arms begin at the end of the bar
+            while out.len() < n && left > 0 {
+                left -= 1
+                let r = 0.06 + expo(mut d, 0.3)
+                if r > 1.0 { continue }
+                let y = gauss(mut d) * 0.02
+                if roll(mut d) < g.share && r > r0 * 0.6 {
+                    let arm = std.f64.floor(roll(mut d) * arms.to_f64())
+                    let a = std.f64.ln(r / r0) / slope + arm * std.f64.TAU / arms.to_f64() + gauss(mut d) * (0.04 + 0.07 * r) / r
+                    let c = if roll(mut d) < 0.55 { blend(BLUE_S, WHITE_S, roll(mut d) * 0.5) } else { blend(WHITE_S, GOLD_S, roll(mut d) * 0.5) }
+                    out.push(Speck { at: v(r * std.f64.cos(a), y, r * std.f64.sin(a)), r: 0.035, c, l: 1.1 })
+                } else {
+                    let a = roll(mut d) * std.f64.TAU
+                    out.push(Speck { at: v(r * std.f64.cos(a), y, r * std.f64.sin(a)), r: 0.037, c: blend(WHITE_S, GOLD_S, roll(mut d) * 0.7), l: 0.8 })
+                }
+            }
+        }
+        "E" => {
+            let b = if g.b < 0.0 { 0.8 } else { g.b }
+            while out.len() < n && left > 0 {
+                left -= 1
+                let u = std.f64.max(std.f64.cbrt(roll(mut d)), 1e-3)
+                let s = 0.3 / std.f64.sqrt(std.f64.max(1e-6, 1.0 / (u * u) - 1.0))
+                if s > 1.0 { continue }
+                let w = way_out(mut d)
+                out.push(Speck { at: v(w.x * s, w.y * s * b, w.z * s * g.c), r: 0.04, c: blend(GOLD_S, RED_S, roll(mut d) * 0.7), l: 1.0 })
+            }
+        }
+        "I" => {
+            let clumps = if g.clumps < 1 { 6u64 } else { g.clumps.to_u64() }
+            let mids: Vec<(V, f64)> = []
+            for _ in 0..clumps { let x = gauss(mut d) * 0.3; let y = gauss(mut d) * 0.08; let z = gauss(mut d) * 0.3; mids.push((v(x, y, z), 0.07 + roll(mut d) * 0.12)) }
+            while out.len() < n && left > 0 {
+                left -= 1
+                let (c, s) = mids[std.f64.floor(roll(mut d) * clumps.to_f64()).to_u64()]
+                let x = c.x + gauss(mut d) * s
+                let y = c.y + gauss(mut d) * s * 0.5
+                let p = v(x, y, c.z + gauss(mut d) * s)
+                if long(p) > 1.0 { continue }
+                out.push(Speck { at: p, r: 0.05, c: if roll(mut d) < 0.2 { blend(PINK_S, WHITE_S, roll(mut d)) } else { blend(BLUE_S, WHITE_S, roll(mut d) * 0.6) }, l: 1.0 })
+            }
+        }
+        "H" => early_galaxy(g, mut d, n, mut out)
+        "P" => galaxy_pair(g, mut d, n, mut out)
+        _ => while out.len() < n && left > 0 {
+            left -= 1
+            let x = gauss(mut d) * 0.28
+            let y = gauss(mut d) * 0.22
+            let p = v(x, y, gauss(mut d) * 0.28)
+            if long(p) > 1.0 { continue }
+            out.push(Speck { at: p, r: 0.07, c: blend(WHITE_S, GOLD_S, roll(mut d)), l: 0.7 })
+        }
+    }
+    // shuffled: any first part of the list is an even sample of the whole
+    let i = out.len()
+    while i > 1 {
+        i -= 1
+        let j = std.f64.floor(roll(mut d) * (i + 1).to_f64()).to_u64()
+        let a = out[i].clone()
+        out[i] = out[j].clone()
+        out[j] = a
+    }
+    out
+}
+/// A galaxy of the cosmic dawn: knots of new stars, a faint envelope, a bright small body.
+fn early_galaxy(g: Recipe, mut d: Dice, n: u64, mut out: Vec<Speck>) {
+    let b = if g.b < 0.0 { 0.75 } else { g.b }
+    let (st, ct) = std.f64.sin_cos(roll(mut d) * std.f64.PI)
+    let m = n.to_f64()
+    if g.agn {
+        out.push(Speck { at: v(0.0, 0.0, 0.0), r: 0.06, c: blend(WHITE_S, BLUE_S, 0.2), l: 6.0 })
+        for _ in 0..std.num.max(3u64, std.f64.round(m * 0.015).to_u64()) { out.push(Speck { at: scale(way_out(mut d), 0.015), r: 0.03, c: blend(WHITE_S, UV_S, roll(mut d) * 0.5), l: 2.5 }) }
+    }
+    let clumps = if g.clumps < 0 { 3u64 } else { g.clumps.to_u64() }
+    let knots: Vec<(V, f64)> = []
+    for _ in 0..clumps { let r = 0.1 + roll(mut d) * 0.3; let a = roll(mut d) * std.f64.TAU; knots.push((v(r * std.f64.cos(a), gauss(mut d) * 0.05, r * std.f64.sin(a) * b), 0.025 + roll(mut d) * 0.04)) }
+    let first = out.len() + (if clumps > 0 { std.f64.round(m * 0.22).to_u64() } else { 0 })
+    let second = first + std.f64.round(m * g.halo).to_u64()
+    let left = n * 50
+    while out.len() < n && left > 0 {
+        left -= 1
+        let q = if out.len() < first {
+            let (c, s) = knots[std.f64.floor(roll(mut d) * clumps.to_f64()).to_u64()]
+            let x = gauss(mut d) * s
+            let y = gauss(mut d) * s
+            Speck { at: add(c, v(x, y, gauss(mut d) * s)), r: 0.03, c: if roll(mut d) < 0.3 { gas(mut d) } else { young(mut d) }, l: 1.6 }
+        } else if out.len() < second {
+            let r = expo(mut d, 0.3)
+            let w = way_out(mut d)
+            Speck { at: v(w.x * r, w.y * r * 0.7, w.z * r * b), r: 0.05, c: if roll(mut d) < 0.25 { gas(mut d) } else { young(mut d) }, l: 0.45 }
+        } else {
+            let r = expo(mut d, 0.13)
+            let w = way_out(mut d)
+            Speck { at: v(w.x * r, w.y * r * 0.55, w.z * r * b), r: 0.035, c: if roll(mut d) < 0.12 { gas(mut d) } else { young(mut d) }, l: 1.2 + std.f64.max(0.0, 0.3 - r) * 3.0 }
+        }
+        q.at = v(q.at.x * ct - q.at.z * st, q.at.y, q.at.x * st + q.at.z * ct)
+        if long(q.at) <= 1.0 { out.push(q) }
+    }
+}
+fn pull_of(x: V, o: V, m: f64) -> V { let d = sub(o, x); let q = dot(d, d) + 0.0225; scale(d, m / (q * std.f64.sqrt(q))) }
+fn leaned(p: V, incl: f64) -> V { let (s, c) = std.f64.sin_cos(incl * std.f64.PI / 180.0); v(p.x, p.y * c - p.z * s, p.y * s + p.z * c) }
+/// Two galaxies that meet: their stars feel the two masses, the masses each other.
+fn galaxy_pair(g: Recipe, mut d: Dice, n: u64, mut out: Vec<Speck>) {
+    let m2 = std.f64.max(1e-4, g.ratio)
+    let mt = 1.0 + m2
+    let peri = std.f64.max(0.05, g.peri)
+    let r2 = if g.size < 0.0 { std.f64.max(0.2, std.f64.sqrt(m2)) } else { g.size }
+    let r = v(0.0, 0.0, 0.0)
+    let w = v(0.0, 0.0, 0.0)
+    let total = g.time
+    if g.ecc < 1.0 {
+        let ra = peri * (1.0 + g.ecc) / (1.0 - g.ecc)
+        r = v(ra, 0.0, 0.0)
+        w = v(0.0, std.f64.sqrt(mt * (1.0 - g.ecc) / ra), 0.0)
+    } else {
+        let pp = 2.0 * peri
+        let r0 = std.f64.max(4.0 * peri, 4.0)
+        let f0 = 0.0 - std.f64.acos(std.f64.clamp(pp / r0 - 1.0, -1.0, 1.0))
+        let q = std.f64.sqrt(mt / pp)
+        let (s, c) = std.f64.sin_cos(f0)
+        let vr = q * s
+        let vt = q * (1.0 + c)
+        r = v(r0 * c, r0 * s, 0.0)
+        w = v(vr * c - vt * s, vr * s + vt * c, 0.0)
+        let t = std.f64.tan(f0 / 2.0)
+        total = 0.0 - std.f64.sqrt(pp * pp * pp / mt) / 2.0 * (t + t * t * t / 3.0) + g.time // from the start to the nearest point, then on
+    }
+    let mass: [f64; 2] = [1.0, m2]
+    let x = [scale(r, 0.0 - m2 / mt), scale(r, 1.0 / mt)]
+    let s = [scale(w, 0.0 - m2 / mt), scale(w, 1.0 / mt)]
+    let bulge = std.f64.round(n.to_f64() * 0.12).to_u64()
+    let share = if g.first { std.f64.min(0.5, 0.15 + 0.35 * std.f64.sqrt(m2)) } else { 1.0 }
+    let at_: Vec<V> = []
+    let go: Vec<V> = []
+    let of: Vec<(u64, f64)> = []
+    for _ in 0..(n - bulge) {
+        let who: u64 = if roll(mut d) < share { 1 } else { 0 }
+        let big = if who == 1 { r2 } else { 1.0 }
+        let ball = who == 1 && g.other == "E"
+        let q = big * (if ball { 0.1 + 0.9 * std.f64.sqrt(roll(mut d)) } else { 0.12 + 0.88 * std.f64.sqrt(roll(mut d)) })
+        let e = q * q + 0.0225
+        let sp = std.f64.sqrt(mass[who] * q * q / (e * std.f64.sqrt(e)))
+        let p = v(0.0, 0.0, 0.0)
+        let u = v(0.0, 0.0, 0.0)
+        if ball {
+            let a = way_out(mut d)
+            let b = way_out(mut d)
+            p = scale(a, q)
+            u = scale(unit(sub(b, scale(a, dot(a, b)))), sp)
+        } else {
+            let (sn, cs) = std.f64.sin_cos(roll(mut d) * std.f64.TAU)
+            let incl = if who == 1 { g.incl2 } else { g.incl1 }
+            p = leaned(v(q * cs, q * sn, 0.0), incl)
+            u = leaned(v(0.0 - sp * sn, sp * cs, 0.0), incl)
+        }
+        at_.push(add(p, x[who]))
+        go.push(add(u, s[who]))
+        of.push((who, q / big))
+    }
+    let done = 0.0
+    while done < total {
+        let h = std.f64.min(0.02, total - done)
+        done += 0.02
+        for i in 0..at_.len() {
+            let a = add(pull_of(at_[i], x[0], 1.0), pull_of(at_[i], x[1], m2))
+            go[i] = add(go[i], scale(a, h))
+            at_[i] = add(at_[i], scale(go[i], h))
+        }
+        let a = [pull_of(x[0], x[1], m2), pull_of(x[1], x[0], 1.0)]
+        if g.merge > 0.0 { // they slow each other down and become one
+            let e = sub(x[1], x[0])
+            let f = scale(sub(s[1], s[0]), g.merge / (1.0 + dot(e, e) / 0.5) / mt)
+            a[1] = sub(a[1], f)
+            a[0] = add(a[0], scale(f, m2))
+        }
+        for b in 0..2u64 { s[b] = add(s[b], scale(a[b], h)); x[b] = add(x[b], scale(s[b], h)) }
+    }
+    let mid = if g.first { scale(add(x[0], scale(x[1], m2)), 1.0 / mt) } else { x[0] }
+    let all: Vec<Speck> = []
+    for i in 0..at_.len() {
+        let (who, q) = of[i]
+        let c = if who == 0 { blend(GOLD_S, BLUE_S, std.f64.min(1.0, q * 1.2)) } else if g.other == "E" { blend(GOLD_S, RED_S, roll(mut d) * 0.6) } else { blend(WHITE_S, BLUE_S, std.f64.min(1.0, q)) }
+        all.push(Speck { at: sub(at_[i], mid), r: 0.035, c, l: if q > 0.7 { 0.8 } else { 1.1 } })
+    }
+    for _ in 0..bulge {
+        let who: u64 = if !g.first || roll(mut d) < share { 1 } else { 0 }
+        let q = 0.08 * (if who == 1 { r2 } else { 1.0 })
+        let a = gauss(mut d) * q
+        let b = gauss(mut d) * q
+        all.push(Speck { at: add(sub(x[who], mid), v(a, b, gauss(mut d) * q)), r: 0.04, c: blend(GOLD_S, RED_S, roll(mut d) * 0.5), l: 1.4 })
+    }
+    let far: Vec<f64> = []
+    for q in all { far.push(long(q.at)) }
+    far.sort_by { p, q => if p < q { .Less } else if p > q { .Greater } else { .Equal } }
+    let k = 1.0 / std.f64.max(1e-6, far[far.len() * 99 / 100])
+    for q in all { let p = v(q.at.x * k, q.at.z * k, q.at.y * k); if long(p) <= 1.0 { out.push(Speck { at: p, ..q.clone() }) } }
+}
+
+test "the sky keeps its true distances, in the unit that fits" {
+    provide { std.sys.Host } {
+        let k = read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?
+        let h = docked_helm(k)
+        assert std.f64.abs(from_sun(k, "Earth") * LY_AU - 1.0) < 0.02
+        assert std.f64.abs(from_sun(k, "Ross 128") - 10.94) < 0.1 && std.f64.abs(from_sun(k, "Proxima Centauri") - 4.23) < 0.05
+        assert std.f64.abs(from_sun(k, "Andromeda (M31)") / 2.5e6 - 1.0) < 0.05
+        assert std.f64.abs(k.r[k.earth] * LY_KM - 6371.0) < 10.0
+        // the station: 2867 km over the ground, the Earth under its decks, the day over them
+        assert std.f64.abs((long(towards(k, h, k.earth)) - k.r[k.earth]) * LY_KM - 2867.0) < 20.0
+        assert dot(unit(towards(k, h, k.earth)), h.face.y) < -0.9 && dot(unit(towards(k, h, k.sun)), h.face.y) > 0.7
+        assert far_text(1.0 / LY_AU, true) == "1.00 AU" && far_text(10.94, false) == "10,9 fényév" && far_text(384400.0 / LY_KM, true) == "384,400 km" && far_text(2.5e6, true) == "2.50 million ly"
+    }
+}
+test "the levels shrink near a body, and the ship brakes by itself over its target" {
+    provide { std.sys.Host } {
+        let k = read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?
+        let h = docked_helm(k)
+        assert std.f64.abs(pace_of(1.0) - 1.0) < 1e-9 && std.f64.abs(pace_of(-2.0) + 2.7) < 1e-9
+        for name in ["Moon", "Saturn", "Ross 128 b", "Betelgeuse", "Kepler-452 b", "Sagittarius A* (Milky Way black hole)", "Wyoming WU–3463"] {
+            let i = body_named(k, name) ?? k.sun
+            assert i != k.sun
+            aim_at(mut h, i)
+            change_level(mut h, 20.0, 0.0, 0.0)
+            let came = false
+            let least = 1e30
+            let steps: u64 = 0
+            while !came && steps < 9000 { came = step_helm(k, mut h, 0.02); least = std.f64.min(least, long(towards(k, h, i))); steps += 1 }
+            assert came && h.ahead == 0.0 && h.landed
+            assert least >= stop_at(k, i) * 0.999 && least <= std.f64.max(stop_at(k, i) * 1.05, stop_at(k, i) + 2e-14)
+            assert dot(unit(towards(k, h, i)), h.face.z) > (if k.kind[i] == PORT { 0.94 } else { 0.999 })
+        }
+        // the shield: at the bow ahead, at the stern back
+        let_go(mut h)
+        change_level(mut h, 2.0, 0.0, 0.0)
+        for _ in 0..100u64 { let _ = step_helm(k, mut h, 0.02) }
+        assert h.guard > 0.9 && h.guard_aft < 0.1 && h.speed > 0.0
+        change_level(mut h, -4.0, 0.0, 0.0)
+        for _ in 0..100u64 { let _ = step_helm(k, mut h, 0.02) }
+        assert h.guard < 0.1 && h.guard_aft > 0.9 && h.speed < 0.0
+        // the orbit keeps the bow on the planet
+        let i = body_named(k, "Ross 128 b") ?? 0
+        put_over(k, mut h, i)
+        let _ = toggle_orbit(k, mut h)
+        for _ in 0..200u64 { let _ = step_helm(k, mut h, 0.02) }
+        assert h.orbit == 3
+        change_level(mut h, 0.0, 2.0, 0.0)
+        let d = long(towards(k, h, i))
+        for _ in 0..200u64 { let _ = step_helm(k, mut h, 0.02) }
+        assert std.f64.abs(long(towards(k, h, i)) / d - 1.0) < 1e-6 && dot(unit(towards(k, h, i)), h.face.z) > 0.999
+    }
+}
+test "the drive flies the whole way to near and far targets by itself, and the shield is seen only as it comes on" {
+    provide { std.sys.Host } {
+        let k = read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?
+        for name in ["Moon", "Saturn", "Ross 128 b", "Kepler-186 f", "Gaia BH1", "Andromeda (M31)", "Wyoming WU–3463"] {
+            let i = body_named(k, name) ?? k.sun
+            let h = docked_helm(k)
+            if name.starts_with("Wyoming") { put_over(k, mut h, body_named(k, "Saturn") ?? 0) }
+            aim_at(mut h, i)
+            assert auto_go(mut h)
+            let came = false
+            let steps: u64 = 0
+            let seen_: f64 = 0.0
+            while !came && steps < 6000 { came = step_helm(k, mut h, 0.02); steps += 1; if h.guard > 0.9 { seen_ = std.f64.max(seen_, shield_light(h.since)) } }
+            assert came && h.landed && !h.auto && h.ahead == 0.0
+            assert steps > 200 && seen_ > 0.3
+        }
+        assert shield_light(0.3) > 0.99 && shield_light(3.0) == 0.0 && shield_light(99.0) == 0.0
+    }
+}
+test "every kind of galaxy has its points, always the same" {
+    provide { std.sys.Host } {
+        let k = read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?
+        for kind in ["S", "E", "I", "D", "P", "H"] {
+            for b in k.bodies {
+                let .Some(g) = b.galaxy else { continue }
+                if g.kind != kind { continue }
+                let a = galaxy_specks(g)
+                assert a.len() * 10 >= recipe_count(g) * 9
+                for q in a { assert long(q.at) < 1.6 }
+                let again = galaxy_specks(g)
+                assert a[a.len() / 2].at.x == again[a.len() / 2].at.x
+                break
+            }
+        }
+    }
+}

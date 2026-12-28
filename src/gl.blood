@@ -16,6 +16,7 @@ extern service Sdl {
     fn counter() -> u64 = "SDL_GetPerformanceCounter";
     fn frequency() -> u64 = "SDL_GetPerformanceFrequency";
     fn delay(ms: u32) = "SDL_Delay";
+    fn hold_mouse(on: i32) -> i32 = "SDL_SetRelativeMouseMode";
     fn text_on() = "SDL_StartTextInput";
     fn text_off() = "SDL_StopTextInput";
     fn audio(name: u64, capture: i32, @ptr want: [u8], got: u64, changes: i32) -> u32 = "SDL_OpenAudioDevice";
@@ -62,6 +63,8 @@ extern service Gl {
     fn drop_textures(n: i32, @ptr x: [u32]) = "glDeleteTextures";
     fn drop_frames(n: i32, @ptr x: [u32]) = "glDeleteFramebuffers";
     fn drop_renders(n: i32, @ptr x: [u32]) = "glDeleteRenderbuffers";
+    fn drop_buffers(n: i32, @ptr x: [u32]) = "glDeleteBuffers";
+    fn drop_arrays(n: i32, @ptr x: [u32]) = "glDeleteVertexArrays";
     fn bind_buffer(kind: u32, b: u32) = "glBindBuffer";
     fn buffer_data(kind: u32, bytes: i64, @ptr data: [u8], use_: u32) = "glBufferData";
     fn bind_array(a: u32) = "glBindVertexArray";

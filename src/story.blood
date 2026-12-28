@@ -38,14 +38,14 @@ fn actor_index(b: Book, id: str) -> u64 {
 // ---- the mission, then rounds of three cases each with a visit to Wyoming between them
 struct Decision { conflict: u64, choice: u64 }
 struct Mission {
-    index: u64, boarded: bool, launched: bool, flying: bool, choice: str, report: str,
+    index: u64, boarded: bool, launched: bool, flying: bool, moored: bool, choice: str, report: str,
     campaign: bool, step: Step, conflict: Option<u64>, remaining: Vec<u64>, history: Vec<Decision>, total: u64, voyage: u64, seed: u64
 }
 const CASES_A_VOYAGE: u64 = 3
 
 fn new_mission(b: Book, seed: u64) -> Mission {
     Mission {
-        index: 0, boarded: false, launched: false, flying: false, choice: "", report: "", campaign: false, step: b.steps[0].clone(), conflict: .None,
+        index: 0, boarded: false, launched: false, flying: false, moored: false, choice: "", report: "", campaign: false, step: b.steps[0].clone(), conflict: .None,
         remaining: [], history: [], total: 0, voyage: 1, seed: seed | 1
     }
 }
@@ -107,14 +107,17 @@ fn advance(mut m: Mission, b: Book, event: str, choice: str) -> bool {
     if m.index < b.steps.len() { m.step = b.steps[m.index].clone() } else { m.campaign = true; next_case(mut m, b) }
     true
 }
+/// `moored`: at the dock of the captain's own will, whatever the mission is at.
 fn docked(m: Mission) -> bool {
     if m.flying { return false }
+    if m.moored { return true }
     if !m.campaign { return !m.launched }
     m.step.id == "return-dock" || m.step.id == "debrief" || m.step.id == "reboard" || m.step.id == "relaunch"
 }
 /// Whether the airlock between the station and the ship stands open.
 fn can_cross(m: Mission) -> bool {
     if m.flying { return false }
+    if m.moored { return true }
     if m.campaign { return m.step.kind == "gate" }
     !m.launched && (m.boarded || m.step.kind == "gate")
 }

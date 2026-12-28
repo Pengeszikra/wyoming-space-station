@@ -1,0 +1,348 @@
+namespace wyoming
+
+// How the deep sky is drawn, after Spider Paint: far bodies as glows, near ones as balls under a ray, galaxies as clouds of points
+// that thin out with their size in the picture, black holes with their bent light. All of it is reckoned from the eye in doubles.
+struct Swarm { array: u32, buffer: u32, n: u64, used: u64 }
+struct Deep {
+    cloud: Shader, glow: Shader, line: Shader, planet: Shader, hole: Shader, copy: Shader,
+    frame: u32, image: u32, half: u32, half_image: u32, wide: i32, tall: i32,
+    milky: u32, milky_n: i32, glows: u32, glows_buffer: u32, lines: u32, lines_buffer: u32, empty: u32,
+    pool: Map<u64, Swarm>, held: u64, turn: u64, waits: bool
+}
+/// The eye in the deep sky: its way from the ship in light years, and its axes there.
+@derive(Copy)
+struct Gaze { from: V, right: V, up: V, back: V, wide: f64, tall: f64 }
+struct Backdrop { gaze: Gaze, time: f64, figures: bool, paths: bool, target: Option<u64> }
+
+fn cloud_array(data: std.bytes.Bytes) -> (u32, u32) needs { Gl } {
+    let a = new_array()
+    let b = new_buffer()
+    Gl.bind_array(a)
+    upload(b, data, false)
+    Gl.attribute(0, 3, FLOAT, 0, 32, 0)
+    Gl.attribute(1, 1, FLOAT, 0, 32, 12)
+    Gl.attribute(2, 3, FLOAT, 0, 32, 16)
+    Gl.attribute(3, 1, FLOAT, 0, 32, 28)
+    for i in 0..4u32 { Gl.attribute_on(i) }
+    Gl.bind_array(0)
+    (a, b)
+}
+fn new_deep(k: Sky, wide: i32, tall: i32) -> Deep needs { Gl } fails { NoWindow, std.Malformed } {
+    let (milky, _) = cloud_array(k.cloud)
+    let glows = new_array()
+    let glows_buffer = new_buffer()
+    Gl.bind_array(glows)
+    Gl.bind_buffer(0x8892, glows_buffer)
+    Gl.attribute(0, 2, FLOAT, 0, 28, 0)
+    Gl.attribute(1, 1, FLOAT, 0, 28, 8)
+    Gl.attribute(2, 4, FLOAT, 0, 28, 12)
+    for i in 0..3u32 { Gl.attribute_on(i) }
+    let lines = new_array()
+    let lines_buffer = new_buffer()
+    Gl.bind_array(lines)
+    Gl.bind_buffer(0x8892, lines_buffer)
+    Gl.attribute(0, 3, FLOAT, 0, 28, 0)
+    Gl.attribute(1, 4, FLOAT, 0, 28, 12)
+    for i in 0..2u32 { Gl.attribute_on(i) }
+    let (frame, image) = plain_target(wide, tall)
+    let (half, half_image) = plain_target(std.num.max(wide / 2, 1i32), std.num.max(tall / 2, 1i32))
+    Deep {
+        cloud: shader("$GLSL_VIEW$CLOUD_VS", CLOUD_FS)?, glow: shader(GLOW_VS, GLOW_FS)?, line: shader("$GLSL_VIEW$LINE_VS", LINE_FS)?,
+        planet: shader(PATCH_VS, PLANET_FS)?, hole: shader(PATCH_VS, HOLE_FS)?, copy: shader(FULL_VS, COPY_FS)?,
+        frame, image, half, half_image, wide, tall, milky, milky_n: k.cloud_n.to_i32(), glows, glows_buffer, lines, lines_buffer, empty: new_array(),
+        pool: Map.new(), held: 0, turn: 0, waits: false
+    }
+}
+fn deep_resized(mut d: Deep, wide: i32, tall: i32) needs { Gl } {
+    if d.wide == wide && d.tall == tall { return }
+    Gl.drop_textures(2, [d.image, d.half_image])
+    Gl.drop_frames(2, [d.frame, d.half])
+    let (frame, image) = plain_target(wide, tall)
+    let (half, half_image) = plain_target(std.num.max(wide / 2, 1i32), std.num.max(tall / 2, 1i32))
+    d.frame = frame; d.image = image; d.half = half; d.half_image = half_image; d.wide = wide; d.tall = tall
+}
+fn put_gaze(mut s: Shader, g: Gaze) needs { Gl } {
+    put3(mut s, "right", g.right)
+    put3(mut s, "up", g.up)
+    put3(mut s, "back", g.back)
+    put2(mut s, "lens", g.wide, g.tall)
+}
+/// The points of a galaxy on the card. The big ones take a moment, so a frame makes only a few; the others keep their glow until then.
+fn swarm_of(mut d: Deep, k: Sky, i: u64, mut fresh: u64) -> Option<(u32, u64)> needs { Gl } {
+    if d.pool.lookup(i) is .Some(s) { let q = s.clone(); q.used = d.turn; let out = (q.array, q.n); d.pool.insert(i, move q); return .Some(out) }
+    let .Some(g) = k.bodies[i].galaxy else { return .None }
+    let n = recipe_count(g)
+    if fresh > 0 && fresh + n > 40000 { d.waits = true; return .None }
+    fresh += n
+    let data = std.bytes.Bytes.new()
+    let specks = galaxy_specks(g)
+    for q in specks { push_v(mut data, q.at); push_f(mut data, q.r); push_v(mut data, q.c); push_f(mut data, q.l) }
+    // room for 3 million points: the ones that were longest out of sight go
+    while d.held + specks.len() > 3000000 && d.pool.len() > 0 {
+        let oldest: u64 = 0
+        let when = d.turn
+        for key in d.pool.keys_view() { if d.pool.lookup(key) is .Some(s) { if s.used < when { when = s.used; oldest = key } } }
+        if when == d.turn { break }
+        if d.pool.remove(oldest) is .Some(s) { d.held -= s.n; Gl.drop_arrays(1, [s.array]); Gl.drop_buffers(1, [s.buffer]) }
+    }
+    let (array, buffer) = cloud_array(data)
+    d.held += specks.len()
+    d.pool.insert(i, Swarm { array, buffer, n: specks.len(), used: d.turn })
+    .Some((array, specks.len()))
+}
+fn draw_cloud(mut s: Shader, array: u32, n: i32, from: V, ax: V, ay: V, az: V, grain: f64, lift: f64) needs { Gl } {
+    put3(mut s, "from", from)
+    put3(mut s, "ax", ax)
+    put3(mut s, "ay", ay)
+    put3(mut s, "az", az)
+    put1(mut s, "grain", grain)
+    put1(mut s, "lift", lift)
+    Gl.bind_array(array)
+    Gl.draw(0, 0, n)
+}
+/// The part of the picture (-1..1) a ball at p of radius r can touch; none if it is out of sight.
+fn patch_of(g: Gaze, p: V, r: f64) -> Option<[f64; 4]> {
+    let whole_: [f64; 4] = [-1.0, -1.0, 1.0, 1.0]
+    let d = long(p)
+    if d < r * 1.05 { return .Some(whole_) }
+    let depth = 0.0 - dot(p, g.back)
+    if depth < 0.0 - r { return .None }
+    let t = r / std.f64.sqrt(d * d - r * r)
+    if depth <= r * 1.02 { return .Some(whole_) }
+    let out: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
+    let x = dot(p, g.right) / depth
+    let y = dot(p, g.up) / depth
+    let c = std.f64.hypot(x, y)
+    if c * t > 0.8 { return .Some(whole_) }
+    let reach = t * (1.0 + c * c) / (1.0 - c * t) * 1.02
+    out[0] = std.f64.max(-1.0, (x - reach) / g.wide)
+    out[1] = std.f64.max(-1.0, (y - reach) / g.tall)
+    out[2] = std.f64.min(1.0, (x + reach) / g.wide)
+    out[3] = std.f64.min(1.0, (y + reach) / g.tall)
+    if out[0] >= out[2] || out[1] >= out[3] { .None } else { .Some(out) }
+}
+fn put_patch(mut s: Shader, q: [f64; 4]) needs { Gl } { put4(mut s, "patch_", v(q[0], q[1], q[2]), q[3]) }
+fn kind_number(s: str) -> f64 { match s { "gas" => 1.0, "earth" => 2.0, "ice" => 3.0, "cloud" => 4.0, "lava" => 5.0, _ => 0.0 } }
+fn push_line(mut out: std.bytes.Bytes, a: V, b: V, c: V, alpha: f64) { for p in [a, b] { push_v(mut out, unit(p)); push_v(mut out, c); push_f(mut out, alpha) } }
+fn nearer_last(mut list: Vec<(f64, u64)>) { list.sort_by { x, y => if x.0 > y.0 { .Less } else if x.0 < y.0 { .Greater } else { .Equal } } }
+
+fn draw_deep(mut d: Deep, k: Sky, h: Helm, w: Backdrop) needs { Gl } {
+    let g = w.gaze
+    let dots = std.f64.max(0.75, d.tall.to_f64() / 800.0) // pixels for one point of the picture
+    let focal = d.tall.to_f64() / dots / 2.0 / g.tall // a slope of 1, in points
+    let here_ = add(h.off, g.from)
+    d.turn += 1
+    d.waits = false
+    Gl.bind_frame(0x8D40, d.frame)
+    Gl.viewport(0, 0, d.wide, d.tall)
+    Gl.disable(0x0B71)
+    Gl.enable(0x0BE2)
+    Gl.enable(0x8642) // the shaders set the size of points
+    Gl.clear_color(0.0f32, 0.0f32, 0.0f32, 1.0f32)
+    Gl.clear(16384)
+
+    // what is where: every body once
+    let glow = std.bytes.Bytes.new()
+    let balls: Vec<(f64, u64)> = []
+    let holes: Vec<(f64, u64)> = []
+    let clouds: Vec<(f64, u64)> = []
+    let faint: Vec<(u64, f64)> = [] // galaxies that wait for their points or are small: with their glow
+    for i in 0..k.at.len() {
+        let kind = k.kind[i]
+        let p = sub(sub(k.at[i], h.base), here_)
+        let depth = 0.0 - dot(p, g.back)
+        let r = k.r[i]
+        let dist = long(p)
+        if kind == PORT { // from near it is built up in the picture of the ship; from farther off a point of light
+            if depth > 0.0 && dist > 1.2e-12 && dist < 3e-8 {
+                push_f(mut glow, dot(p, g.right) / depth / g.wide)
+                push_f(mut glow, dot(p, g.up) / depth / g.tall)
+                push_f(mut glow, 5.0 * dots)
+                push_v(mut glow, k.color[i])
+                push_f(mut glow, 0.95)
+            }
+            continue
+        }
+        if kind == GALAXY {
+            let px = if dist > r { r * focal / dist } else { 1e9 }
+            let in_sight = if patch_of(g, p, r) is .Some(_) { true } else { false }
+            if px >= 12.0 && in_sight { clouds.push((0.0 - px, i)) }
+        } else if kind == HOLE {
+            if 15.0 * r * focal / std.f64.max(dist, 1e-30) >= 6.0 { holes.push((dist, i)); continue }
+        } else if r * focal / std.f64.max(dist, 1e-30) > 0.7 { balls.push((dist, i)) }
+        if depth <= 0.0 || (!is_far(kind) && dist > 7000.0) { continue }
+        let x = dot(p, g.right) / depth / g.wide
+        let y = dot(p, g.up) / depth / g.tall
+        if std.f64.abs(x) > 1.1 || std.f64.abs(y) > 1.1 { continue }
+        let natural = k.bodies[i].glow * focal / depth
+        let alpha = (if natural < 2.0 { natural * natural / 4.0 } else { 1.0 }) * (if natural > 20.0 { 0.55 } else { 0.9 })
+        let ball = r * focal / depth
+        if kind == GALAXY { if ball > 30.0 { alpha *= std.f64.max(0.0, 1.0 - (ball - 30.0) / 60.0) } }
+        else if kind != HOLE && ball > 3.0 { alpha *= std.f64.max(0.0, 1.0 - (ball - 3.0) / 12.0) }
+        if alpha < 0.01 { continue }
+        push_f(mut glow, x)
+        push_f(mut glow, y)
+        push_f(mut glow, std.f64.clamp(natural, 1.2, 48.0) * 2.0 * dots)
+        push_v(mut glow, k.color[i])
+        push_f(mut glow, alpha)
+    }
+
+    // the Milky Way, and the galaxies that are big enough
+    Gl.blend(1, 0x0301) // a dense core stays bright without turning white
+    Gl.use_program(d.cloud.id)
+    put_gaze(mut d.cloud, g)
+    put1(mut d.cloud, "focal", focal)
+    put1(mut d.cloud, "dots", dots)
+    draw_cloud(mut d.cloud, d.milky, d.milky_n, scale(add(h.base, here_), -1.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, 1.0), 1.0, 1.0)
+    clouds.sort_by { x, y => if x.0 < y.0 { .Less } else if x.0 > y.0 { .Greater } else { .Equal } }
+    let fresh: u64 = 0
+    let drawn: u64 = 0
+    for c in 0..std.num.min(64u64, clouds.len()) {
+        let (minus, i) = clouds[c]
+        let .Some((array, n)) = swarm_of(mut d, k, i, mut fresh) else { continue }
+        let step = std.f64.clamp(std.f64.round(std.f64.log2(300.0 / std.f64.min(0.0 - minus, 1e6))), 0.0, 5.0) // all of its points, a half ... a 32nd
+        let m = std.num.min(n, std.num.max(200u64, std.f64.ceil(n.to_f64() / std.f64.exp2(step)).to_u64()))
+        if drawn + m > 1200000 { break }
+        drawn += m
+        let r = k.r[i]
+        let (sa, ca) = std.f64.sin_cos(k.bodies[i].rot[0])
+        let (sb, cb) = std.f64.sin_cos(k.bodies[i].rot[1])
+        let grain = std.f64.min(r, 3500.0 * std.f64.max(1.0, r / 45000.0)) / r
+        Gl.use_program(d.cloud.id)
+        draw_cloud(mut d.cloud, array, m.to_i32(), scale(sub(sub(k.at[i], h.base), here_), 1.0 / r), v(cb, 0.0, 0.0 - sb), v(sa * sb, ca, sa * cb), v(ca * sb, 0.0 - sa, ca * cb), grain, std.f64.min(2.0, std.f64.sqrt(n.to_f64() / m.to_f64())))
+    }
+
+    // the paths of the planets, the figures of the sky
+    Gl.blend(1, 1)
+    let lines = std.bytes.Bytes.new()
+    let home_ = long(add(h.base, here_))
+    if w.paths && home_ < 0.02 {
+        let earth = sub(sub(k.at[k.earth], h.base), here_)
+        for q in k.paths {
+            let moon = q.name == "Moon orbit"
+            if moon && long(earth) > 2e-6 { continue }
+            let c = rgb(q.c)
+            let last = v(0.0, 0.0, 0.0)
+            for j in 0..q.pts.len() / 3 {
+                let p = sub(sub(v(q.pts[3 * j], q.pts[3 * j + 1], q.pts[3 * j + 2]), h.base), here_)
+                if j > 0 { push_line(mut lines, last, p, c, 0.32) }
+                last = p
+            }
+        }
+    }
+    if w.figures && home_ < 300.0 {
+        for q in k.figures { for l in q.lines { for j in 1..l.len() {
+            push_line(mut lines, sub(sub(k.at[l[j - 1]], h.base), here_), sub(sub(k.at[l[j]], h.base), here_), v(0.35, 0.62, 0.85), 0.42)
+        } } }
+    }
+    if !lines.is_empty() {
+        Gl.use_program(d.line.id)
+        put_gaze(mut d.line, g)
+        Gl.bind_array(d.lines)
+        upload(d.lines_buffer, lines, true)
+        Gl.draw(1, 0, (lines.len() / 28).to_i32())
+    }
+    if !glow.is_empty() {
+        Gl.use_program(d.glow.id)
+        Gl.bind_array(d.glows)
+        upload(d.glows_buffer, glow, true)
+        Gl.draw(0, 0, (glow.len() / 28).to_i32())
+    }
+
+    // black holes, at half the size: the rays are the costly part
+    Gl.bind_array(d.empty)
+    if !holes.is_empty() {
+        nearer_last(mut holes)
+        Gl.bind_frame(0x8D40, d.half)
+        Gl.viewport(0, 0, std.num.max(d.wide / 2, 1i32), std.num.max(d.tall / 2, 1i32))
+        Gl.clear_color(0.0f32, 0.0f32, 0.0f32, 0.0f32)
+        Gl.clear(16384)
+        Gl.blend(1, 0x0303)
+        Gl.use_program(d.hole.id)
+        put_gaze(mut d.hole, g)
+        let any = false
+        for c in (if holes.len() > 4 { holes.len() - 4 } else { 0 })..holes.len() {
+            let i = holes[c].1
+            let p = scale(sub(sub(k.at[i], h.base), here_), 1.0 / k.r[i])
+            let .Some(q) = patch_of(g, p, 15.0) else { continue }
+            any = true
+            let n = hole_axis(k.bodies[i])
+            put_patch(mut d.hole, q)
+            put3(mut d.hole, "c_", p)
+            put3(mut d.hole, "axis", n)
+            put3(mut d.hole, "east", unit(cross(if std.f64.abs(n.x) < 0.9 { v(1.0, 0.0, 0.0) } else { v(0.0, 1.0, 0.0) }, n)))
+            Gl.draw(5, 0, 4)
+        }
+        Gl.bind_frame(0x8D40, d.frame)
+        Gl.viewport(0, 0, d.wide, d.tall)
+        if any {
+            Gl.use_program(d.copy.id)
+            Gl.active(0x84C0)
+            Gl.bind_texture(0x0DE1, d.half_image)
+            puti(mut d.copy, "image", 0)
+            Gl.draw(4, 0, 3)
+        }
+    }
+
+    // the balls, the nearest last
+    Gl.blend(1, 0x0303)
+    Gl.use_program(d.planet.id)
+    put_gaze(mut d.planet, g)
+    nearer_last(mut balls)
+    for b in balls {
+        let i = b.1
+        let r = k.r[i]
+        let p = scale(sub(sub(k.at[i], h.base), here_), 1.0 / r)
+        let q = k.bodies[i].planet ?? Globe { kind: "star", colors: [k.bodies[i].c, k.bodies[i].c, k.bodies[i].c], seed: (i % 997).to_f64(), pole: [0.0, 1.0, 0.0] }
+        let star = q.kind == "star"
+        let ring_ = q.ring.len() == 2
+        let reach = if star { 2.6 } else { std.f64.max(1.0 + q.air * 1.5, if ring_ { q.ring[1] } else { 0.0 }) * 1.02 }
+        let .Some(area) = patch_of(g, p, reach) else { continue }
+        let pole = unit(triple(q.pole))
+        let e1 = unit(cross(if std.f64.abs(pole.y) > 0.9 { v(1.0, 0.0, 0.0) } else { v(0.0, 1.0, 0.0) }, pole))
+        put_patch(mut d.planet, area)
+        put3(mut d.planet, "c", p)
+        put4(mut d.planet, "pole_", pole, if star { 6.0 } else { kind_number(q.kind) })
+        put4(mut d.planet, "east", e1, std.f64.rem_euclid(q.seed, 1000.0))
+        put4(mut d.planet, "light", if star { v(0.0, 1.0, 0.0) } else { light_of(k, i) }, if ring_ { q.ring[0] } else { 0.0 })
+        put4(mut d.planet, "c0", rgb(q.colors[0]), if ring_ { q.ring[1] } else { 0.0 })
+        put4(mut d.planet, "c1", rgb(q.colors[1]), q.air)
+        put4(mut d.planet, "c2", rgb(q.colors[2]), q.detail)
+        put4(mut d.planet, "c3", rgb(q.tint), (if q.spot { 1.0 } else { 0.0 }) + std.f64.floor(w.time) * 2.0)
+        Gl.draw(5, 0, 4)
+    }
+    Gl.disable(0x0BE2)
+    Gl.disable(0x8642)
+}
+
+/// The star that lights the ship: which way it is, its colour, how strong its light is, and whether a planet stands before it.
+struct Shine { way: V, color: V, power: f64, flare: f64 }
+fn shine_on(k: Sky, h: Helm) -> Shine {
+    let best = 0.0
+    let which = k.sun
+    for i in 0..k.at.len() {
+        if k.kind[i] != STAR { continue }
+        let p = towards(k, h, i)
+        let q = k.r[i] * k.r[i] / std.f64.max(dot(p, p), 1e-40)
+        if q > best { best = q; which = i }
+    }
+    let to = towards(k, h, which)
+    let way_ = unit(to)
+    // light as at the Earth is 1; a tenth of a millionth of it still shows a shape
+    let power = std.f64.clamp(1.0 + std.f64.log10(std.f64.max(best, 1e-30) / 2.2e-5) / 7.0, 0.1, 1.15)
+    let flare = std.f64.clamp(1.0 + std.f64.log10(std.f64.max(best, 1e-30) / 2.2e-5) / 4.0, 0.0, 1.0) * std.f64.clamp(1.5 - 40.0 * std.f64.sqrt(best), 0.0, 1.0)
+    for i in 0..k.at.len() {
+        if k.kind[i] != PLANET || k.r[i] <= 0.0 { continue }
+        let p = towards(k, h, i)
+        let b = dot(p, way_)
+        if b > 0.0 && b < long(to) && dot(p, p) - b * b < k.r[i] * k.r[i] { flare = 0.0 }
+    }
+    Shine { way: v(dot(way_, h.face.x), dot(way_, h.face.y), dot(way_, h.face.z)), color: k.color[which], power, flare }
+}
+/// Where a body stands in the picture (0..1 from the top left), and how far it is.
+fn glimpse(k: Sky, h: Helm, g: Gaze, i: u64) -> V {
+    let p = sub(towards(k, h, i), g.from)
+    let depth = 0.0 - dot(p, g.back)
+    let w = std.f64.max(1e-30, std.f64.abs(depth))
+    v(0.5 + 0.5 * dot(p, g.right) / (w * g.wide), 0.5 - 0.5 * dot(p, g.up) / (w * g.tall), depth)
+}

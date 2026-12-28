@@ -11,7 +11,7 @@ fn mix(a: V, b: V, t: f64) -> V { add(scale(a, 1.0 - t), scale(b, t)) }
 fn dot(a: V, b: V) -> f64 { a.x * b.x + a.y * b.y + a.z * b.z }
 fn cross(a: V, b: V) -> V { v(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) }
 fn long(a: V) -> f64 { std.f64.sqrt(dot(a, a)) }
-fn unit(a: V) -> V { scale(a, 1.0 / std.f64.max(1e-12, long(a))) }
+fn unit(a: V) -> V { scale(a, 1.0 / std.f64.max(1e-60, long(a))) } // (metres are 1e-16 of a light year)
 fn flat_distance(a: V, b: V) -> f64 { std.f64.hypot(a.x - b.x, a.z - b.z) }
 fn sat(x: f64) -> f64 { std.f64.clamp(x, 0.0, 1.0) }
 fn ease(x: f64) -> f64 { let t = sat(x); t * t * (3.0 - 2.0 * t) }

@@ -43,7 +43,9 @@ const COOL: u32 = 0x6fd6ef
 const PINK: u32 = 0xff6fa8
 
 /// What a frame draws over the picture, and what can be clicked in it. Units are points; `px` pixels each.
-struct Page { data: std.bytes.Bytes, over: std.bytes.Bytes, on_top: bool, wide: f64, tall: f64, px: f64, mouse: V, click: bool, hits: Vec<Hit>, hot: str }
+struct Page { data: std.bytes.Bytes, over: std.bytes.Bytes, on_top: bool, wide: f64, tall: f64, px: f64, mouse: V, click: bool, hits: Vec<Hit>, hot: str, taken: Vec<Area> }
+/// What a sheet or a label covers; the labels of the world keep off it.
+struct Area { x: f64, y: f64, w: f64, h: f64 }
 struct Hit { id: str, x: f64, y: f64, w: f64, h: f64 }
 
 fn corner(mut p: Page, x: f64, y: f64, u: f64, t: f64, c: Ink, bold: f64) {
@@ -69,9 +71,37 @@ fn stroke(mut p: Page, x0: f64, y0: f64, x1: f64, y1: f64, w: f64, c: Ink) {
     tri(mut p, (x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), c)
     tri(mut p, (x0 + nx, y0 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny), c)
 }
+fn is_free(p: Page, x: f64, y: f64, w: f64, h: f64) -> bool {
+    !p.taken.any({ t => x < t.x + t.w + 3.0 && x + w > t.x - 3.0 && y < t.y + t.h + 3.0 && y + h > t.y - 3.0 })
+}
+/// Moves a box out of the sheets it lies under, the shorter way, and keeps it in the picture.
+fn beside(p: Page, x: f64, y: f64, w: f64, h: f64) -> (f64, f64) {
+    let ax = x
+    let ay = y
+    for _ in 0..3u64 {
+        for t in p.taken {
+            let l = ax + w + 8.0 - t.x
+            let r = t.x + t.w + 8.0 - ax
+            let u = ay + h + 8.0 - t.y
+            let d = t.y + t.h + 8.0 - ay
+            if l <= 0.0 || r <= 0.0 || u <= 0.0 || d <= 0.0 { continue }
+            // (not towards an edge without room for it)
+            let far = 1e9
+            if t.x - 8.0 - w < 0.0 { l = far }
+            if t.x + t.w + 8.0 + w > p.wide { r = far }
+            if t.y - 8.0 - h < 0.0 { u = far }
+            if t.y + t.h + 8.0 + h > p.tall { d = far }
+            let least = std.f64.min(std.f64.min(l, r), std.f64.min(u, d))
+            if least >= far { continue }
+            if least == l { ax -= l } else if least == r { ax += r } else if least == u { ay -= u } else { ay += d }
+        }
+    }
+    (std.f64.clamp(ax, 4.0, p.wide - w - 4.0), std.f64.clamp(ay, 4.0, p.tall - h - 4.0))
+}
 /// A sheet with its lower right corner cut.
 fn panel(mut p: Page, x: f64, y: f64, w: f64, h: f64, back: Ink, edge: Ink) {
     let k = 12.0
+    p.taken.push(Area { x, y, w, h })
     quad(mut p, x, y, w, h - k, back)
     quad(mut p, x, y + h - k, w - k, k, back)
     tri(mut p, (x + w - k, y + h - k), (x + w, y + h - k), (x + w - k, y + h), back)

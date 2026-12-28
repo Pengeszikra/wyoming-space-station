@@ -13,7 +13,8 @@ fn way_to(w: World, from: V, to: V, near: f64, open: bool) -> Vec<V> {
     while i < list.len() {
         let (c, _) = list[i]
         let p = v(c.0.to_f64() / 4.0, 0.0, c.1.to_f64() / 4.0)
-        if flat_distance(p, to) < near {
+        // the first cell is only the rounded start: near enough there may be too far from here
+        if i > 0 && flat_distance(p, to) < near {
             let out: Vec<V> = []
             let k = i
             while k > 0 { let q = list[k].0; out.push(v(q.0.to_f64() / 4.0, 0.0, q.1.to_f64() / 4.0)); k = list[k].1 }
@@ -64,14 +65,29 @@ fn rest(mut g: Game, seconds: f64) { for _ in 0..(seconds * 50.0).to_u64() { upd
 fn take_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, folder: str) -> u8 needs { Gl, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, NoWindow, Lost } {
     let album = Album { folder: folder.clone(), n: 0 }
     std.sys.Fs.make_dir_all(folder)?
-    g.chosen = [actor_index(g.book, "crew.pilot"), actor_index(g.book, "robot.bartender")]
+    g.pick = actor_index(g.book, "crew.pilot")
     g.time = 3.0
     p.mouse = v(300.0, 220.0, 0.0)
     picture(mut g, a, mut r, mut p, f, s, mut album, "pick")?
     p.mouse = v(-1.0, -1.0, 0.0)
+    // a start aboard, then the whole game from the station
+    let whole_ = new_game(g.book.clone(), g.world.clone(), g.sky.clone(), g.mission.seed)
+    whole_.pick = g.pick
+    whole_.time = 3.0
+    g.on_ship = true
+    picture(mut g, a, mut r, mut p, f, s, mut album, "pick-ship")?
+    begin(mut g)
+    rest(mut g, 1.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "start-ship")?
+    act(mut g)
+    if g.flight.is_none() { fail Lost { why: "no way off from the start aboard" } }
+    g = move whole_
     begin(mut g)
     rest(mut g, 6.0)
     picture(mut g, a, mut r, mut p, f, s, mut album, "hall")?
+    change_view(mut g)
+    for q in [("east", 4.4f64), ("west", 1.2)] { g.yaw = q.1; rest(mut g, 0.1); picture(mut g, a, mut r, mut p, f, s, mut album, "eyes-hall-${q.0}")? }
+    change_view(mut g)
     let voyage = g.mission.voyage
     let steps: u64 = 0
     while g.mission.voyage < voyage + 2 {
@@ -90,6 +106,12 @@ fn take_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: S
                 if step.id == "briefing" { g.swallow = false; g.typed = "Honnan van az SNP hajtás?"; ask(mut g) }
                 rest(mut g, 0.6)
                 if first && g.mission.total < 2 { picture(mut g, a, mut r, mut p, f, s, mut album, "talk-${step.id}")? }
+                if first && g.mission.total == 0 { // the same face to face
+                    g.inside = true
+                    rest(mut g, 1.0)
+                    picture(mut g, a, mut r, mut p, f, s, mut album, "eyes-talk-${step.id}")?
+                    g.inside = false
+                }
                 accept(mut g, if step.kind == "choice" { 1 } else { 0 })
                 close_talk(mut g)
             }
@@ -103,14 +125,43 @@ fn take_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: S
                 stroll(mut g, seat_of(g.world), 1.2)?
                 g.yaw = 0.35
                 rest(mut g, 0.5)
-                if step.id == "launch" { picture(mut g, a, mut r, mut p, f, s, mut album, "bridge")? }
+                if step.id == "launch" { picture(mut g, a, mut r, mut p, f, s, mut album, "bridge")?; g.inside = true; g.nod = 0.0; for q in [("bow", 3.1f64), ("back", 0.0)] { g.yaw = q.1; rest(mut g, 0.1); picture(mut g, a, mut r, mut p, f, s, mut album, "eyes-bridge-${q.0}")? }; g.inside = false }
                 act(mut g)
                 if g.flight.is_none() { fail Lost { why: "the seat does not start ${step.id}" } }
-                for k in [0.10f64, 0.24, 0.45, 0.80, 0.93] {
-                    while (if g.flight is .Some(q) { q.t < k } else { false }) { update(mut g, 0.02) }
-                    if g.mission.voyage == voyage { picture(mut g, a, mut r, mut p, f, s, mut album, "fly-${step.id}")? }
+                let show = g.mission.voyage == voyage
+                if g.flight is .Some(q) { if q.leaves { for _ in 0..2u64 { rest(mut g, 2.4); if show { picture(mut g, a, mut r, mut p, f, s, mut album, "leave-${step.id}")? } }; rest(mut g, 2.4) } }
+                if step.id == "launch" || step.id == "transit" { // by hand, as far as it is: the braking does the rest
+                    rest(mut g, 0.5)
+                    change_level(mut g.helm, if step.id == "launch" { 7.0 } else { 14.0 }, 0.0, 0.0)
+                    let left: u64 = 40000
+                    let due = [0.8f64, 0.35, 0.06]
+                    let shot: u64 = 0
+                    let all = if g.helm.target is .Some(i) { long(towards(g.sky, g.helm, i)) } else { 1.0 }
+                    while at_helm(g) {
+                        update(mut g, 0.02)
+                        left -= 1
+                        if left == 0 { fail Lost { why: "${step.id} does not arrive" } }
+                        if show && shot < 3 { if g.helm.target is .Some(i) { if long(towards(g.sky, g.helm, i)) < all * due[shot] { shot += 1; picture(mut g, a, mut r, mut p, f, s, mut album, "fly-${step.id}")? } } }
+                    }
+                } else {
+                    // the drive does it alone, and meanwhile the captain goes for a walk
+                    go_there(mut g)
+                    rest(mut g, 1.6)
+                    if show { picture(mut g, a, mut r, mut p, f, s, mut album, "drive-${step.id}")? }
+                    stand_up(mut g)
+                    if g.run.is_none() { fail Lost { why: "cannot get up on the way: ${step.id}" } }
+                    stroll(mut g, v(37.0, 0.0, 18.0), 0.6)?
+                    if show { picture(mut g, a, mut r, mut p, f, s, mut album, "aboard-${step.id}")? }
+                    let wait: u64 = 9000
+                    while g.run.is_some() { update(mut g, 0.02); wait -= 1; if wait == 0 { fail Lost { why: "${step.id} does not arrive by itself" } } }
                 }
-                while g.flight.is_some() { update(mut g, 0.02) }
+                let left: u64 = 2000
+                while g.flight.is_some() {
+                    update(mut g, 0.02)
+                    left -= 1
+                    if left == 1960 && show { picture(mut g, a, mut r, mut p, f, s, mut album, "arrive-${step.id}")? }
+                    if left == 0 { fail Lost { why: "${step.id} does not end" } }
+                }
                 rest(mut g, 0.4)
             }
         }
@@ -136,11 +187,185 @@ fn take_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: S
             g.yaw = q.1
             rest(mut g, 1.0)
             picture(mut g, a, mut r, mut p, f, s, mut album, "room-${q.0}")?
+            change_view(mut g)
+            g.yaw = q.1
+            g.nod = 0.0
+            rest(mut g, 0.1)
+            picture(mut g, a, mut r, mut p, f, s, mut album, "eyes-${q.0}")?
+            change_view(mut g)
             break
         }
     }
+    // the crew wants another captain: the end, and a new beginning
+    g.politics.issues = []
+    g.politics.challenged = false
+    g.politics.authority = 0
+    g.politics.crisis = 100
+    watch_pressure(mut g.politics)
+    if g.politics.issues.is_empty() { fail Lost { why: "no motion of no confidence" } }
+    let rebel = g.politics.issues[0].actor
+    open_talk(mut g, g.people.find_index({ n => n.actor == rebel }) ?? 0)
+    accept(mut g, offers(g).find_index({ o => o.id == "vote" }) ?? 99)
+    if !g.over { fail Lost { why: "the captain did not fall" } }
+    let cases = g.mission.total
+    let voyages = g.mission.voyage
+    for en in [false, true] { g.en = en; picture(mut g, a, mut r, mut p, f, s, mut album, if en { "over-en" } else { "over" })? }
+    g.en = false
+    restart(mut g)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "pick-again")?
     let e = Gl.error()
     if e != 0 { fail Lost { why: "OpenGL error $e" } }
-    std.sys.Stdio.write_out("The tour is over: ${g.mission.total} cases, voyage ${g.mission.voyage}, no errors.\n")?
+    std.sys.Stdio.write_out("The tour is over: $cases cases, voyage $voyages, no errors.\n")?
+    0
+}
+
+/// --sky FOLDER: only the corridor, the shields and the deep sky, place by place.
+fn take_sky(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, folder: str) -> u8 needs { Gl, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, NoWindow, Lost } {
+    let album = Album { folder: folder.clone(), n: 0 }
+    std.sys.Fs.make_dir_all(folder)?
+    p.mouse = v(-1.0, -1.0, 0.0)
+    begin(mut g)
+    g.toast_left = 0.0
+    change_view(mut g)
+    for i in 0..g.book.steps.len() { if g.book.steps[i].kind == "gate" { g.mission.index = i; g.mission.step = g.book.steps[i].clone() } }
+    let views: Vec<(str, f64, f64)> = [("in", 17.0, 4.712), ("middle", 23.0, 4.712), ("back", 26.5, 1.571), ("side", 22.0, 3.6)]
+    for q in views {
+        g.me.at = v(q.1, 0.0, 6.0)
+        g.yaw = q.2
+        rest(mut g, 1.2)
+        picture(mut g, a, mut r, mut p, f, s, mut album, "tube-${q.0}")?
+    }
+    change_view(mut g)
+    g.me.at = v(23.0, 0.0, 6.0)
+    rest(mut g, 1.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "tube-above")?
+    g.me.at = seat_of(g.world)
+    for i in 0..g.book.steps.len() { if g.book.steps[i].id == "launch" { g.mission.index = i; g.mission.step = g.book.steps[i].clone() } }
+    g.mission.boarded = true
+    take_off(mut g)
+    rest(mut g, 5.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "leave")?
+    rest(mut g, 6.0)
+    let_go(mut g.helm)
+    change_level(mut g.helm, 3.0, 0.0, 0.0)
+    rest(mut g, 1.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "shield-bow")?
+    change_level(mut g.helm, -6.0, 0.0, 0.0)
+    rest(mut g, 1.5)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "shield-stern")?
+    halt(mut g.helm)
+    // the seat: the shield as it comes on, the open view after it, the board, and from outside the engines
+    g.inside = true
+    aim_at(mut g.helm, body_named(g.sky, "Saturn") ?? 0)
+    rest(mut g, 2.0)
+    change_level(mut g.helm, 1.0, 0.0, 0.0)
+    for q in [("on", 0.45f64), ("fading", 0.9), ("gone", 2.5)] { rest(mut g, q.1); picture(mut g, a, mut r, mut p, f, s, mut album, "seat-shield-${q.0}")? }
+    go_there(mut g)
+    rest(mut g, 5.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "seat-drive")?
+    g.drag = v(1.1, 0.1, 0.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "seat-look")?
+    g.drag = v(0.0, 0.0, 0.0)
+    g.inside = false
+    aim_at(mut g.helm, body_named(g.sky, "Betelgeuse") ?? 0)
+    go_there(mut g)
+    rest(mut g, 4.0)
+    for q in [("behind", 0.0f64, 78.0f64), ("side", 0.9, 60.0), ("near", 0.45, 48.0), ("bow", 2.5, 60.0)] { g.drag = v(q.1, 0.05, 0.0); g.chase = q.2; picture(mut g, a, mut r, mut p, f, s, mut album, "engines-${q.0}")? }
+    g.drag = v(0.0, 0.0, 0.0)
+    g.chase = 78.0
+    stand_up(mut g)
+    g.inside = true
+    g.yaw = std.f64.PI
+    g.me.at = v(37.0, 0.0, 25.0)
+    rest(mut g, 0.3)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "walk-bridge")?
+    g.inside = false
+    g.me.at = seat_of(g.world)
+    rest(mut g, 0.3)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "walk-above")?
+    take_off(mut g)
+    halt(mut g.helm)
+    let shown: u64 = 0
+    for name in ["Earth", "Moon", "Sun", "Jupiter", "Saturn", "Ross 128 b", "TRAPPIST-1 e", "Betelgeuse", "Gaia BH1", "Sagittarius A* (Milky Way black hole)", "Andromeda (M31)", "M81 + M82 (interacting)", "MoM-z14 (z 14.44, 280 Myr after the Big Bang)"] {
+        let .Some(i) = body_named(g.sky, name) else { fail Lost { why: "no $name in the sky" } }
+        put_over(g.sky, mut g.helm, i)
+        shown += 1
+        rest(mut g, 0.5)
+        for _ in 0..4u64 { draw_frame(mut g, a, mut r, mut p, f, s, 0.02)? } // (the points of the galaxies come one after the other)
+        picture(mut g, a, mut r, mut p, f, s, mut album, "at-$shown")?
+        if name == "Saturn" || name == "Ross 128 b" { g.inside = true; rest(mut g, 0.3); picture(mut g, a, mut r, mut p, f, s, mut album, "eyes")?; g.inside = false }
+    }
+    // home: Wyoming where it truly is, from outside, from the seat, and from a kilometre and a half
+    aim_at(mut g.helm, g.sky.port)
+    put_over(g.sky, mut g.helm, body_named(g.sky, "Moon") ?? 0)
+    aim_at(mut g.helm, g.sky.port)
+    go_there(mut g)
+    let near_ = false
+    let left_: u64 = 6000
+    while !g.helm.landed && left_ > 0 {
+        update(mut g, 0.02)
+        left_ -= 1
+        if !near_ && long(towards(g.sky, g.helm, g.sky.port)) * LY_M < 1500.0 { near_ = true; picture(mut g, a, mut r, mut p, f, s, mut album, "wyoming-near")? }
+    }
+    if !g.helm.landed { fail Lost { why: "Wyoming is not reached" } }
+    rest(mut g, 1.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "wyoming")?
+    g.inside = true
+    rest(mut g, 0.3)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "wyoming-seat")?
+    g.inside = false
+    g.drag = v(1.2, 0.15, 0.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "wyoming-side")?
+    g.drag = v(0.0, 0.0, 0.0)
+    let _ = toggle_orbit(g.sky, mut g.helm)
+    rest(mut g, 3.0)
+    change_level(mut g.helm, 0.0, 3.0, 0.0)
+    rest(mut g, 5.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "wyoming-orbit")?
+    // in to the dock of one's own will, over to the station, and off again
+    halt(mut g.helm)
+    dock_here(mut g)
+    rest(mut g, 1.5)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-coming")?
+    rest(mut g, 5.0)
+    if !g.mission.moored { fail Lost { why: "the ship is not moored" } }
+    stroll(mut g, v(23.0, 0.0, 6.0), 0.5)?
+    rest(mut g, 0.5)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-crossing")?
+    stroll(mut g, v(0.0, 0.0, 0.0), 1.0)?
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-station")?
+    stroll(mut g, seat_of(g.world), 1.2)?
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-seat")?
+    act(mut g)
+    if g.flight.is_none() { fail Lost { why: "no way off the dock" } }
+    rest(mut g, 7.4)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-off")?
+    // the Milky Way from outside, the Solar System from above, the figures of the sky, the finder
+    let .Some(m) = body_named(g.sky, "Sagittarius A* (Milky Way black hole)") else { return 1 }
+    aim_at(mut g.helm, m)
+    g.helm.base = v(0.0, 0.0, 0.0)
+    g.helm.anchor = g.sky.sun
+    g.helm.off = add(g.sky.at[m], v(20000.0, 90000.0, -60000.0))
+    rest(mut g, 4.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "milky-way")?
+    aim_at(mut g.helm, g.sky.sun)
+    g.helm.base = v(0.0, 0.0, 0.0)
+    g.helm.anchor = g.sky.sun
+    g.helm.off = v(4e-5, 5e-5, 6e-5)
+    rest(mut g, 4.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "solar-system")?
+    g.figures = true
+    let_go(mut g.helm)
+    turn_ship(mut g.helm, 2.4, 0.3, 0.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "figures")?
+    g.finding = true
+    g.sought = "kepler"
+    picture(mut g, a, mut r, mut p, f, s, mut album, "find")?
+    g.finding = false
+    g.help = true
+    picture(mut g, a, mut r, mut p, f, s, mut album, "help")?
+    let e = Gl.error()
+    if e != 0 { fail Lost { why: "OpenGL error $e" } }
+    std.sys.Stdio.write_out("The sky is seen, no errors.\n")?
     0
 }

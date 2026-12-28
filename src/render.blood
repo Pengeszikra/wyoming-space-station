@@ -6,9 +6,9 @@ struct Target { frame: u32, color: u32, solid: u32, solid_color: u32, solid_dept
 struct Lamp { at: V, reach: f64, color: V }
 
 struct Renderer {
-    mesh: Shader, ink: Shader, dark: Shader, sky: Shader, shield: Shader, blur: Shader, final: Shader, flat: Shader, sign: Shader,
+    mesh: Shader, ink: Shader, dark: Shader, sky: Shader, shield: Shader, blur: Shader, final: Shader, flat: Shader, sign: Shader, flame: Shader, board: Shader,
     target: Target, shadow: u32, shadow_frame: u32, empty: u32, letters: u32,
-    flat_array: u32, flat_buffer: u32, sign_array: u32, sign_buffer: u32, signs: i32, ship_signs: i32, samples: i32, screen: u32
+    flat_array: u32, flat_buffer: u32, sign_array: u32, sign_buffer: u32, signs: i32, ship_signs: i32, samples: i32, screen: u32, deep: Deep
 }
 const SHADOW_SIZE: i32 = 2048
 const FLOAT: u32 = 0x1406
@@ -86,7 +86,7 @@ fn drop_target(t: Target) needs { Gl } {
     Gl.drop_renders(2, [t.solid_color, t.solid_depth])
 }
 
-fn new_renderer(wide: i32, tall: i32, font: Font, samples: i32) -> Renderer needs { Gl } fails { NoWindow, std.Malformed } {
+fn new_renderer(wide: i32, tall: i32, font: Font, sky: Sky, samples: i32) -> Renderer needs { Gl } fails { NoWindow, std.Malformed } {
     let shadow = new_texture()
     smooth_texture(shadow)
     Gl.image(0x0DE1, 0, 0x81A6, SHADOW_SIZE, SHADOW_SIZE, 0, 0x1902, FLOAT, 0)
@@ -128,23 +128,31 @@ fn new_renderer(wide: i32, tall: i32, font: Font, samples: i32) -> Renderer need
         final: shader(FULL_VS, FINAL_FS)?,
         flat: shader(FLAT_VS, FLAT_FS)?,
         sign: shader(SIGN_VS, "$GLSL_CUT$SIGN_FS")?,
+        flame: shader("$GLSL_BONES$MESH_VS", FLAME_FS)?,
+        board: shader(BOARD_VS, "$GLSL_CUT$BOARD_FS")?,
         target: new_target(wide, tall, samples)?, shadow, shadow_frame, empty: new_array(), letters,
-        flat_array, flat_buffer, sign_array, sign_buffer, signs: 0, ship_signs: 0, samples, screen: 0
+        flat_array, flat_buffer, sign_array, sign_buffer, signs: 0, ship_signs: 0, samples, screen: 0, deep: new_deep(sky, wide, tall)?
     }
 }
 fn resized(mut r: Renderer, wide: i32, tall: i32) needs { Gl } fails { NoWindow } {
     if r.target.wide == wide && r.target.tall == tall { return }
     drop_target(r.target)
     r.target = new_target(wide, tall, r.samples)?
+    deep_resized(mut r.deep, wide, tall)
 }
 
 /// One thing to draw: a body, the range of it, and where its joints are.
-struct Draw { body: u64, range: u64, bones: Vec<f32>, far: bool, ghost: f64, shadow: bool, whole: bool, ink: f64 }
+struct Draw { body: u64, range: u64, bones: Vec<f32>, ghost: f64, shadow: bool, whole: bool, ink: f64, unseen: bool }
 struct Light { sun: V, color: V, sky: V, ground: V }
+struct Shield { at: Vec<f32>, strength: f64, age: f64 }
+struct Flame { at: Vec<f32>, strength: f64, halo: bool, seed: f64 }
+/// A page on a plane: its corner, and what one point across and one down is there.
+struct Board { data: std.bytes.Bytes, corner: V, across: V, down: V }
 struct Picture {
     eye: Eye, light: Light, lamps: Vec<Lamp>, draws: Vec<Draw>, cut: bool, player: V, focus: V, reach: f64,
-    halo: V, halo_size: f64, halo_color: V, jump: f64, shield: f64, shield_at: Vec<f32>, shield_body: u64,
-    fade: f64, flash: f64, dim: f64, time: f64, ink: f64, station: Option<V>
+    flare: f64, sun_way: V, shields: Vec<Shield>, shield_body: u64, // (the star in the sky; the light on the ship may be another)
+    flames: Vec<Flame>, flame_body: u64, halo_body: u64, rich: bool, bounce_way: V, bounce: V, board: Option<Board>, // (rich: the strong light and the plating of the view from outside)
+    fade: f64, flash: f64, dim: f64, time: f64, ink: f64, station: Option<Place>, station_cut: bool
 }
 
 fn bones_of(p: Place) -> Vec<f32> { let out: Vec<f32> = []; push_place(mut out, p); out }
@@ -204,7 +212,7 @@ fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
     Gl.enable(0x8037)
     Gl.offset(1.5f32, 3.0f32)
     for d in p.draws {
-        if !d.shadow || d.far { continue }
+        if !d.shadow { continue }
         put_matrices(mut r.dark, "bones", d.bones)
         draw_range(bodies[d.body], d.range, false)
     }
@@ -220,12 +228,13 @@ fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
     put3(mut r.sky, "right", p.eye.right)
     put3(mut r.sky, "up", p.eye.up)
     put3(mut r.sky, "back", p.eye.back)
-    put3(mut r.sky, "sun_way", p.light.sun)
+    put3(mut r.sky, "sun_way", p.sun_way)
+    put3(mut r.sky, "sun_paint", scale(p.light.color, 0.5))
+    put1(mut r.sky, "flare", p.flare)
     put2(mut r.sky, "lens", p.eye.wide, p.eye.tall)
-    put4(mut r.sky, "halo", sub(p.halo, p.eye.at), p.halo_size)
-    put3(mut r.sky, "halo_color", p.halo_color)
-    put1(mut r.sky, "jump", p.jump)
-    put1(mut r.sky, "time", p.time)
+    Gl.active(0x84C0)
+    Gl.bind_texture(0x0DE1, r.deep.image)
+    puti(mut r.sky, "deep", 0)
     Gl.draw(4, 0, 3)
     Gl.enable(0x0B71)
 
@@ -238,28 +247,14 @@ fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
     put3(mut r.mesh, "tint", v(0.35, 0.8, 1.0))
     put1(mut r.mesh, "glow_more", 0.0)
     put1(mut r.mesh, "finish", 0.0)
-    // planets first, in a depth of their own
-    let wide_eye = p.eye
-    wide_eye.near = 40.0
-    wide_eye.far = 60000.0
-    put_matrices(mut r.mesh, "view", eye_matrix(wide_eye))
-    put_cut(mut r.mesh, p, false)
+    put1(mut r.mesh, "rich", if p.rich { 1.0 } else { 0.0 })
+    put3(mut r.mesh, "bounce_way", p.bounce_way)
+    put3(mut r.mesh, "bounce", p.bounce)
     put1(mut r.mesh, "ghost", 0.0)
-    put3(mut r.mesh, "sun_color", scale(p.light.color, 0.6))
-    for d in p.draws {
-        if !d.far { continue }
-        put_matrices(mut r.mesh, "bones", d.bones)
-        draw_range(bodies[d.body], d.range, false)
-        Gl.enable(0x0BE2)
-        Gl.blend(0x0302, 0x0303)
-        draw_range(bodies[d.body], d.range, true)
-        Gl.disable(0x0BE2)
-    }
-    Gl.clear(256)
     put3(mut r.mesh, "sun_color", p.light.color)
     put_matrices(mut r.mesh, "view", view)
     for d in p.draws {
-        if d.far { continue }
+        if d.unseen { continue }
         put_cut(mut r.mesh, p, !d.whole)
         put1(mut r.mesh, "ghost", d.ghost)
         put_matrices(mut r.mesh, "bones", d.bones)
@@ -277,12 +272,25 @@ fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
         put1(mut r.sign, "light", 1.0)
         put_cut(mut r.sign, p, true)
         Gl.bind_array(r.sign_array)
-        put3(mut r.sign, "shift", v(0.0, 0.0, 0.0))
+        put_matrices(mut r.sign, "stands", bones_of(home()))
         Gl.draw(4, r.ship_signs, r.signs - r.ship_signs)
         if p.station is .Some(o) {
-            put3(mut r.sign, "shift", o)
+            put_matrices(mut r.sign, "stands", bones_of(o))
+            put_cut(mut r.sign, p, p.station_cut)
             Gl.draw(4, 0, r.ship_signs)
         }
+    }
+    if p.board is .Some(b) {
+        Gl.use_program(r.board.id)
+        Gl.bind_texture(0x0DE1, r.letters)
+        put_matrices(mut r.board, "view", view)
+        put3(mut r.board, "corner", b.corner)
+        put3(mut r.board, "across", b.across)
+        put3(mut r.board, "down", b.down)
+        put_cut(mut r.board, p, true)
+        Gl.bind_array(r.flat_array)
+        upload(r.flat_buffer, b.data, true)
+        Gl.draw(4, 0, (b.data.len() / 24).to_i32())
     }
     if p.ink > 0.0 {
         Gl.use_program(r.ink.id)
@@ -290,7 +298,7 @@ fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
         put3(mut r.ink, "eye", p.eye.at)
         put2(mut r.ink, "screen", r.target.wide.to_f64(), r.target.tall.to_f64())
         for d in p.draws {
-            if d.far || d.ink <= 0.0 { continue }
+            if d.unseen || d.ink <= 0.0 { continue }
             put1(mut r.ink, "thick", p.ink * d.ink)
             put_cut(mut r.ink, p, !d.whole)
             put_matrices(mut r.ink, "bones", d.bones)
@@ -300,20 +308,37 @@ fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
     Gl.use_program(r.mesh.id)
     Gl.bind_texture(0x0DE1, r.shadow)
     for d in p.draws {
-        if d.far { continue }
+        if d.unseen { continue }
         put_cut(mut r.mesh, p, !d.whole)
         put1(mut r.mesh, "ghost", d.ghost)
         put_matrices(mut r.mesh, "bones", d.bones)
         draw_range(bodies[d.body], d.range, true)
     }
-    if p.shield > 0.0 {
+    if p.flames.len() > 0 {
+        Gl.blend(1, 1)
+        Gl.use_program(r.flame.id)
+        put_matrices(mut r.flame, "view", view)
+        put3(mut r.flame, "eye", p.eye.at)
+        put1(mut r.flame, "time", p.time)
+        for q in p.flames {
+            put_matrices(mut r.flame, "bones", q.at)
+            put1(mut r.flame, "strength", q.strength)
+            put1(mut r.flame, "seed", q.seed)
+            put1(mut r.flame, "halo", if q.halo { 1.0 } else { 0.0 })
+            draw_range(bodies[if q.halo { p.halo_body } else { p.flame_body }], 0, false)
+        }
+    }
+    if p.shields.len() > 0 {
         Gl.blend(1, 1)
         Gl.use_program(r.shield.id)
         put_matrices(mut r.shield, "view", view)
-        put_matrices(mut r.shield, "bones", p.shield_at)
         put1(mut r.shield, "time", p.time)
-        put1(mut r.shield, "strength", p.shield)
-        draw_range(bodies[p.shield_body], 0, false)
+        for q in p.shields {
+            put_matrices(mut r.shield, "bones", q.at)
+            put1(mut r.shield, "strength", q.strength)
+            put1(mut r.shield, "age", q.age)
+            draw_range(bodies[p.shield_body], 0, false)
+        }
     }
     Gl.disable(0x0BE2)
     Gl.disable(0x0B71)
@@ -343,6 +368,7 @@ fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
     puti(mut r.final, "image", 0)
     puti(mut r.final, "bloom", 1)
     put1(mut r.final, "fade", p.fade)
+    put1(mut r.final, "rich", if p.rich { 1.0 } else { 0.0 })
     put1(mut r.final, "flash", p.flash)
     put1(mut r.final, "dim", p.dim)
     Gl.active(0x84C1)
@@ -364,8 +390,8 @@ fn draw_portrait(mut r: Renderer, b: Body, bones: Vec<f32>, x: f64, y: f64, wide
     Gl.disable(0x0BE2)
     Gl.clear(256)
     let p = Picture {
-        eye: e, light: Light { ..light }, lamps: [], draws: [], cut: false, player: e.at, focus: e.at, reach: 1.0, halo: e.at, halo_size: 0.0,
-        halo_color: e.at, jump: 0.0, shield: 0.0, shield_at: [], shield_body: 0, fade: 0.0, flash: 0.0, dim: 0.0, time: 0.0, ink: 1.0, station: .None
+        eye: e, light: Light { ..light }, lamps: [], draws: [], cut: false, player: e.at, focus: e.at, reach: 1.0,
+        flare: 0.0, sun_way: e.at, shields: [], shield_body: 0, flames: [], flame_body: 0, halo_body: 0, rich: false, bounce_way: e.at, bounce: v(0.0, 0.0, 0.0), board: .None, fade: 0.0, flash: 0.0, dim: 0.0, time: 0.0, ink: 1.0, station: .None, station_cut: false
     }
     let view = eye_matrix(e)
     Gl.use_program(r.mesh.id)
@@ -374,6 +400,7 @@ fn draw_portrait(mut r: Renderer, b: Body, bones: Vec<f32>, x: f64, y: f64, wide
     put_cut(mut r.mesh, p, false)
     put1(mut r.mesh, "ghost", 0.0)
     put1(mut r.mesh, "finish", 1.0)
+    put1(mut r.mesh, "rich", 0.0)
     put_matrices(mut r.mesh, "view", view)
     put_matrices(mut r.mesh, "bones", bones)
     // everything lies outside the sun's map here, so nothing is in shadow

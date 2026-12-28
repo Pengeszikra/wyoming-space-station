@@ -37,6 +37,31 @@ fn dome() -> Shape {
     s.ranges.push(Range { name: "all", first: 0, count: s.verts.len() / VERTEX, glass: 0, glass_count: 0, line: 0, line_count: 0 })
     s
 }
+fn jet_point(i: u64, j: u64) -> (V, V, f64) {
+    let z = i.to_f64() / 14.0
+    let r = 0.94 * std.f64.pow(1.0 - z, 0.7) + 0.02
+    let (sn, cs) = std.f64.sin_cos(j.to_f64() / 24.0 * std.f64.TAU)
+    (v(cs * r, sn * r, z), v(cs, sn, 0.0), z)
+}
+/// The flame of an engine: from its nozzle along +z, 1 wide and 1 long. The red of its paint is the way along it.
+fn jet() -> Shape {
+    let s = Shape { verts: std.bytes.Bytes.new(), lines: std.bytes.Bytes.new(), ranges: [], joints: [], marks: [], lo: v(-1.0, -1.0, 0.0), hi: v(1.0, 1.0, 1.0) }
+    for i in 0..14u64 { for j in 0..24u64 { for q in [(i, j), (i + 1, j), (i + 1, j + 1), (i, j), (i + 1, j + 1), (i, j + 1)] {
+        let (p, n, z) = jet_point(q.0, q.1)
+        push_corner(mut s.verts, p, n, Paint { r: byte_of(z), g: 0, b: 0, a: 255, metal: 0, rough: 0, emit: 0 }, 255, Hold { joints: [0, 0, 0, 0], weights: [255, 0, 0, 0] })
+    } } }
+    s.ranges.push(Range { name: "all", first: 0, count: s.verts.len() / VERTEX, glass: 0, glass_count: 0, line: 0, line_count: 0 })
+    s
+}
+/// A square for the glare.
+fn halo() -> Shape {
+    let s = Shape { verts: std.bytes.Bytes.new(), lines: std.bytes.Bytes.new(), ranges: [], joints: [], marks: [], lo: v(-1.0, -1.0, 0.0), hi: v(1.0, 1.0, 0.0) }
+    for q in [(-1.0f64, -1.0f64), (1.0, -1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+        push_corner(mut s.verts, v(q.0, q.1, 0.0), v(0.0, 0.0, 1.0), Paint { r: byte_of(q.0 * 0.5 + 0.5), g: byte_of(q.1 * 0.5 + 0.5), b: 0, a: 255, metal: 0, rough: 0, emit: 0 }, 255, Hold { joints: [0, 0, 0, 0], weights: [255, 0, 0, 0] })
+    }
+    s.ranges.push(Range { name: "all", first: 0, count: 6, glass: 0, glass_count: 0, line: 0, line_count: 0 })
+    s
+}
 fn noise(p: V) -> f64 { // smooth, 0..1
     let i = v(std.f64.floor(p.x), std.f64.floor(p.y), std.f64.floor(p.z))
     let f = v(ease(p.x - i.x), ease(p.y - i.y), ease(p.z - i.z))
@@ -51,18 +76,8 @@ fn noise(p: V) -> f64 { // smooth, 0..1
     sum
 }
 fn layers(p: V) -> f64 { noise(p) * 0.55 + noise(scale(p, 2.1)) * 0.28 + noise(scale(p, 4.3)) * 0.17 }
-/// Seas, coasts, forests and deserts, ice, and clouds over them.
-fn earth_color(p: V, h: f64) -> V {
-    let wet = layers(add(scale(p, 5.0), v(7.0, 3.0, 1.0)))
-    let cloud = layers(add(scale(v(p.x, p.y * 2.2, p.z), 6.0), v(2.0, 9.0, 4.0)))
-    let ground = if std.f64.abs(p.y) + (h - 0.5) * 0.5 > 0.9 { v(0.93, 0.96, 0.97) }
-        else if h < 0.50 { mix(v(0.10, 0.27, 0.44), v(0.19, 0.49, 0.60), sat((h - 0.38) * 9.0)) }
-        else if h < 0.515 { v(0.72, 0.68, 0.48) }
-        else { mix(v(0.63, 0.55, 0.36), v(0.33, 0.49, 0.30), sat((wet - 0.40) * 7.0)) }
-    if cloud > 0.60 { mix(ground, v(0.93, 0.95, 0.96), sat((cloud - 0.58) * 11.0)) } else { ground }
-}
-/// A faceted planet or rock of radius 1: colours by height and latitude.
-fn globe(kind: u64, size: u64) -> Shape {
+/// A faceted rock of about radius 1.
+fn boulder(size: u64) -> Shape {
     let s = Shape { verts: std.bytes.Bytes.new(), lines: std.bytes.Bytes.new(), ranges: [], joints: [], marks: [], lo: v(-1.0, -1.0, -1.0), hi: v(1.0, 1.0, 1.0) }
     let n = size.to_f64()
     for f in 0..6u64 {
@@ -77,17 +92,14 @@ fn globe(kind: u64, size: u64) -> Shape {
                     let pts: Vec<V> = []
                     let mid = v(0.0, 0.0, 0.0)
                     for k in t {
-                        let tall = if kind == 2 { 0.65 + layers(scale(q[k], 1.7)) * 0.8 } else { 1.0 + std.f64.max(0.0, layers(scale(q[k], 3.0)) - 0.5) * 0.05 }
+                        let tall = 0.65 + layers(scale(q[k], 1.7)) * 0.8
                         pts.push(scale(q[k], tall))
                         mid = add(mid, q[k])
                     }
                     mid = unit(mid)
                     let h = layers(scale(mid, 3.0))
                     let grain = noise(scale(mid, 40.0)) * 0.10 + 0.95
-                    let color = if kind == 1 { // Ross 128 b, as it is imagined: rust, ice at the poles, a dark sea
-                        let ice = std.f64.abs(mid.y) + (h - 0.5) * 0.7
-                        if ice > 0.86 { v(0.93, 0.90, 0.86) } else if h < 0.42 { v(0.16, 0.25, 0.30) } else if h < 0.47 { v(0.42, 0.33, 0.28) } else { mix(v(0.70, 0.36, 0.20), v(0.88, 0.66, 0.42), sat((h - 0.47) * 4.5)) }
-                    } else if kind == 0 { earth_color(mid, h) } else { mix(v(0.30, 0.27, 0.25), v(0.52, 0.46, 0.40), h) }
+                    let color = mix(v(0.30, 0.27, 0.25), v(0.52, 0.46, 0.40), h)
                     let w = unit(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])))
                     let out = dot(w, mid) > 0.0
                     let paint = Paint { r: byte_of(color.x * grain), g: byte_of(color.y * grain), b: byte_of(color.z * grain), a: 255, metal: 0, rough: 200, emit: 0 }
@@ -114,12 +126,12 @@ fn load_assets(folder: str, cast: Vec<str>) -> Assets needs { std.sys.Fs, Gl, st
     }
     a.index.insert("dome", a.bodies.len())
     a.bodies.push(new_body(dome()))
-    a.index.insert("earth", a.bodies.len())
-    a.bodies.push(new_body(globe(0, 72)))
-    a.index.insert("ross", a.bodies.len())
-    a.bodies.push(new_body(globe(1, 40)))
+    a.index.insert("jet", a.bodies.len())
+    a.bodies.push(new_body(jet()))
+    a.index.insert("halo", a.bodies.len())
+    a.bodies.push(new_body(halo()))
     a.index.insert("rock", a.bodies.len())
-    a.bodies.push(new_body(globe(2, 7)))
+    a.bodies.push(new_body(boulder(7)))
     a
 }
 fn body_of(a: Assets, name: str) -> u64 { a.index.lookup(name) ?? 0 }

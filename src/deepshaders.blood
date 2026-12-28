@@ -1,0 +1,267 @@
+namespace wyoming
+
+// The shaders of the deep sky. The surfaces of planets, the points of the star clouds and the light round a black hole are those of
+// Spider Paint, carried over; they paint what the screen shows, so the sky has a picture of its own, and SKY_FS sets it behind the ship.
+/// A place in the direction p (from the eye) in the picture.
+const GLSL_VIEW: str = """
+uniform vec3 right, up, back; uniform vec2 lens;
+vec4 seen_at(vec3 p){return vec4(dot(p,right)/lens.x,dot(p,up)/lens.y,0.,-dot(p,back));}
+"""
+/// Star clouds: a point stays one clean point at any distance; one too small for that grows dimmer instead.
+const CLOUD_VS: str = """
+layout(location=0) in vec3 pos; layout(location=1) in float size; layout(location=2) in vec3 paint; layout(location=3) in float shine;
+uniform vec3 from, ax, ay, az; uniform float focal, grain, dots, lift;
+out vec3 color; out float alpha;
+void main(){
+  vec3 d=from+ax*pos.x+ay*pos.y+az*pos.z;
+  float depth=-dot(d,back);
+  if(depth<1e-6){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;alpha=0.;color=vec3(0.);return;}
+  gl_Position=seen_at(d);
+  float nat=size*grain*focal/depth, px=clamp(nat,1.3,2.4);
+  gl_PointSize=px*2.*dots;
+  float a=shine*lift*(nat<1.3?(nat/1.3)*(nat/1.3):1.)*(1.+.6*smoothstep(1.3,12.,nat));
+  alpha=a*(1.-smoothstep(400.,1600.,nat)); color=paint;
+}
+"""
+const CLOUD_FS: str = """
+in vec3 color; in float alpha; layout(location=0) out vec4 pixel;
+void main(){float r=length(gl_PointCoord*2.-1.);if(r>1.)discard;pixel=vec4(color*alpha*exp(-r*r*6.)*.5,1.);}
+"""
+/// The glow of a star, a planet or a galaxy that is too small to be seen as what it is.
+const GLOW_VS: str = """
+layout(location=0) in vec2 pos; layout(location=1) in float size; layout(location=2) in vec4 paint; out vec4 color;
+void main(){gl_Position=vec4(pos,0.,1.);gl_PointSize=size;color=paint;}
+"""
+const GLOW_FS: str = """
+in vec4 color; layout(location=0) out vec4 pixel;
+void main(){
+  float r=length(gl_PointCoord*2.-1.); if(r>1.)discard;
+  float a=r<.15?mix(1.,.95,r/.15):r<.5?mix(.95,.3,(r-.15)/.35):mix(.3,0.,(r-.5)/.5);
+  pixel=vec4(mix(mix(color.rgb,vec3(1.),.35),color.rgb,smoothstep(0.,.15,r))*a*color.a,1.);
+}
+"""
+const LINE_VS: str = """
+layout(location=0) in vec3 pos; layout(location=1) in vec4 paint; out vec4 color;
+void main(){gl_Position=seen_at(pos);color=paint;}
+"""
+const LINE_FS: str = "in vec4 color; layout(location=0) out vec4 pixel; void main(){pixel=vec4(color.rgb*color.a,1.);}"
+/// A rectangle of the picture (x0 y0 x1 y1), and the way of the ray through each of its pixels.
+const PATCH_VS: str = """
+uniform vec4 patch_; out vec2 spot;
+void main(){spot=mix(patch_.xy,patch_.zw,vec2(gl_VertexID&1,(gl_VertexID>>1)&1));gl_Position=vec4(spot,0.,1.);}
+"""
+/// A planet or a star: the ray meets a ball of radius 1 at `c`, so it is exact however small it is among the light years.
+const PLANET_FS: str = """
+in vec2 spot; layout(location=0) out vec4 frag;
+uniform vec3 right, up, back; uniform vec2 lens; uniform vec3 c;
+uniform vec4 pole_, east, light, c0, c1, c2, c3; // pole+kind, first meridian+seed, light+inner ring, colours+(outer ring, air, detail, spot and time)
+float ph(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float pn(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); vec3 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(ph(i), ph(i + vec3(1, 0, 0)), u.x), mix(ph(i + vec3(0, 1, 0)), ph(i + vec3(1, 1, 0)), u.x), u.y),
+             mix(mix(ph(i + vec3(0, 0, 1)), ph(i + vec3(1, 0, 1)), u.x), mix(ph(i + vec3(0, 1, 1)), ph(i + vec3(1, 1, 1)), u.x), u.y), u.z);
+}
+float fbm(vec3 x) { float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++) { s += a * pn(x); x = x * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
+float ringOp(float r, float inner, float outer, float seed) {
+  if (r < inner || r > outer) return 0.0;
+  float t = (r - inner) / (outer - inner);
+  float a = 0.35 + 0.45 * smoothstep(0.15, 0.45, t) - 0.25 * smoothstep(0.85, 1.0, t);
+  a *= 0.75 + 0.25 * sin(r * 211.0 + seed) * sin(r * 57.0);
+  a *= 1.0 - 0.92 * (1.0 - smoothstep(0.0, 0.02, abs(t - 0.62)));
+  return clamp(a, 0.0, 0.95);
+}
+vec3 surf(vec3 n, vec3 lp, vec3 view) {
+  float kind = pole_.w, seed = east.w, detail = c2.w;
+  bool spot = fract(c3.w * 0.5) > 0.25; float time = floor(c3.w * 0.5);
+  vec3 L = light.xyz; float ndl = dot(n, L);
+  vec3 s = vec3(seed * 0.37, seed * 0.11, seed * 0.73);
+  if (kind > 5.5) { // a star: grains of hot gas, darker spots, a dimmer limb
+    float g = fbm(lp * 14.0 + s + vec3(time * 0.03)), big = fbm(lp * 3.0 + s + vec3(0.0, time * 0.01, 0.0));
+    vec3 hot = mix(c0.rgb, vec3(1.0, 0.98, 0.94), 0.45);
+    vec3 q = mix(c0.rgb * 0.72, hot, smoothstep(0.25, 0.7, g * 0.7 + big * 0.4));
+    q *= 1.0 - 0.55 * smoothstep(0.66, 0.74, big);
+    return q * (0.45 + 0.75 * pow(max(dot(n, view), 0.0), 0.55));
+  }
+  float lit = smoothstep(-0.08, 0.25, ndl) * (0.25 + 0.75 * max(ndl, 0.0)) + 0.025;
+  vec3 col = c0.rgb; vec3 extra = vec3(0.0);
+  if (kind > 4.5) {
+    float v = fbm(lp * 4.0 + s);
+    col = mix(c0.rgb, c1.rgb, smoothstep(0.3, 0.7, v));
+    float cr = abs(fbm(lp * 7.0 + s * 1.3) - 0.5) + abs(fbm(lp * 19.0 + s) - 0.5) * 0.4;
+    extra = c2.rgb * (1.0 - smoothstep(0.0, 0.07, cr)) * 1.3 + c2.rgb * smoothstep(0.62, 0.8, fbm(lp * 2.0 + s)) * 0.35;
+  } else if (kind < 0.5) {
+    float v = fbm(lp * 3.0 + s), w = fbm(lp * 11.0 + s * 1.7);
+    col = mix(c0.rgb, c1.rgb, smoothstep(0.35, 0.7, v)) * (0.8 + 0.4 * w);
+    col = mix(col, c2.rgb, smoothstep(0.58, 0.66, fbm(lp * 1.6 + s * 0.3)) * 0.85);
+    if (detail > 0.0) col = mix(col, vec3(0.95, 0.94, 0.92), smoothstep(1.0 - detail, 1.0 - detail * 0.6, abs(lp.y)));
+  } else if (kind < 1.5 || (kind > 2.5 && kind < 3.5)) {
+    bool ice = kind > 2.5;
+    float nb = detail > 0.0 ? detail : (ice ? 5.0 : 14.0);
+    float warp = fbm(lp * vec3(2.0, 7.0, 2.0) + s + vec3(time * 0.01, 0.0, 0.0));
+    float b = 0.5 + 0.5 * sin((lp.y + (warp - 0.5) * 0.12) * nb * 3.14159);
+    col = mix(c0.rgb, c1.rgb, ice ? 0.5 + (b - 0.5) * 0.35 : b);
+    col = mix(col, c2.rgb, smoothstep(0.62, 0.9, fbm(lp * vec3(5.0, 16.0, 5.0) + s)) * (ice ? 0.15 : 0.45));
+    if (spot) {
+      vec2 q = vec2((atan(lp.z, lp.x) - 0.8) * 1.6, (lp.y + 0.36) * 4.2);
+      col = mix(col, c2.rgb * 1.05, (1.0 - smoothstep(0.55, 0.9, length(q))) * 0.9);
+    }
+  } else if (kind < 2.5) {
+    float sea = detail > 0.0 ? detail : 0.5;
+    float h = fbm(lp * 2.2 + s) * 0.75 + fbm(lp * 6.0 + s) * 0.25;
+    float land = smoothstep(sea, sea + 0.012, h);
+    vec3 ocean = mix(c0.rgb * 0.55, c0.rgb, smoothstep(sea - 0.12, sea, h));
+    float dry = smoothstep(0.35, 0.65, fbm(lp * 3.5 + s * 2.0)) * (1.0 - smoothstep(0.35, 0.7, abs(lp.y)));
+    vec3 ground = mix(c1.rgb, c2.rgb, dry) * (0.85 + 0.3 * fbm(lp * 14.0));
+    col = mix(ocean, ground, land);
+    col = mix(col, vec3(0.93, 0.95, 0.97), smoothstep(0.76, 0.84, abs(lp.y) + (h - 0.5) * 0.25));
+    float cl = smoothstep(0.52, 0.72, fbm(lp * vec3(3.0, 5.0, 3.0) + s * 3.0 + vec3(time * 0.004, 0.0, 0.0)));
+    float spec = pow(max(dot(reflect(-L, n), view), 0.0), 60.0) * 0.6 * (1.0 - land) * (1.0 - cl) * max(ndl, 0.0);
+    if (spot) extra = vec3(1.0, 0.75, 0.4) * step(0.62, fbm(lp * 38.0 + s)) * land * (1.0 - cl) * smoothstep(0.02, -0.2, ndl) * 0.9;
+    col = mix(col, vec3(0.97), cl * 0.92);
+    extra += vec3(spec);
+  } else {
+    float w = fbm(lp * vec3(3.0, 8.0, 3.0) + fbm(lp * 2.0 + s) * 1.5 + s);
+    col = mix(c0.rgb, c1.rgb, w);
+    col = mix(col, c2.rgb, smoothstep(0.6, 0.85, fbm(lp * 6.0 + s)) * 0.3);
+  }
+  vec3 rim = c1.w > 0.0 ? c3.rgb * pow(1.0 - max(dot(n, view), 0.0), 3.0) * smoothstep(-0.2, 0.3, ndl) * 0.9 : vec3(0.0);
+  return col * lit + rim + extra;
+}
+void main() {
+  vec3 dir = normalize(right * spot.x * lens.x + up * spot.y * lens.y - back);
+  vec3 pole = pole_.xyz, e1 = east.xyz, e2 = cross(pole, e1);
+  float b = dot(c, dir); vec3 hv = c - dir * b; float dd = dot(hv, hv);
+  float tS = dd <= 1.0 ? b - sqrt(1.0 - dd) : -1.0;
+  float tR = -1.0, rr = 0.0, inner = light.w, outer = c0.w;
+  if (outer > 0.0) { float den = dot(dir, pole); if (abs(den) > 1e-6) { tR = dot(c, pole) / den; rr = length(dir * tR - c); } }
+  vec3 col = vec3(0.0); float a = 0.0;
+  if (tS > 0.0) {
+    vec3 n = dir * tS - c;
+    col = surf(n, vec3(dot(n, e1), dot(n, pole), dot(n, e2)), -dir);
+    if (outer > 0.0) { float den = dot(light.xyz, pole); if (abs(den) > 1e-4) { float sR = -dot(n, pole) / den; if (sR > 0.0) col *= 1.0 - 0.75 * ringOp(length(n + light.xyz * sR), inner, outer, east.w); } }
+    a = 1.0;
+  }
+  if (tR > 0.0 && (tS < 0.0 || tR < tS)) {
+    float op = ringOp(rr, inner, outer, east.w);
+    if (op > 0.0) {
+      vec3 q = dir * tR - c; float lb = dot(q, light.xyz); vec3 lh = q - light.xyz * lb;
+      float shade = (lb < 0.0 && dot(lh, lh) < 1.0) ? 0.08 : 1.0;
+      col = mix(col, c3.rgb * (0.75 + 0.25 * sin(rr * 90.0)) * (0.35 + 0.65 * abs(dot(pole, light.xyz))) * shade, op); a = max(a, op);
+    }
+  }
+  float r = sqrt(dd);
+  if (pole_.w > 5.5) { // the corona
+    if (r > 1.0 && b > 0.0) { float k = exp((1.0 - r) * 5.5) * 0.75 * smoothstep(2.6, 1.6, r); col = mix(c0.rgb, vec3(1.0), 0.3 * k); a = k; }
+  } else if (a < 1.0 && c1.w > 0.0) {
+    float atm = c1.w;
+    if (r > 1.0 && r < 1.0 + atm * 1.5 && b > 0.0) {
+      float k = 1.0 - (r - 1.0) / (atm * 1.5);
+      float ha = k * k * smoothstep(-0.3, 0.4, dot(normalize(-hv), light.xyz)) * 0.85;
+      col = (col * a + c3.rgb * ha * (1.0 - a)); a = max(a, ha); col /= max(a, 1e-4);
+    }
+  }
+  if (a <= 0.001) discard;
+  frag = vec4(col * a, a);
+}
+"""
+/// A black hole: the rays bend round it, so its disc shows over and under the shadow too, the side that comes at us the brighter one.
+const HOLE_FS: str = """
+in vec2 spot; layout(location=0) out vec4 o;
+uniform vec3 right, up, back; uniform vec2 lens; uniform vec3 c_, axis, east;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// the same noise, periodic in x with period per (an integer): round the disc the gas closes up without a seam
+float hashP(vec2 i, float per) { i.x = mod(i.x, per); return hash(i); }
+float pnoise(vec2 p, float per) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hashP(i, per), hashP(i + vec2(1.0, 0.0), per), f.x), mix(hashP(i + vec2(0.0, 1.0), per), hashP(i + vec2(1.0, 1.0), per), f.x), f.y);
+}
+float pfbm(vec2 p, float per) {
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { s += a * pnoise(p, per); p = p * 2.0 + vec2(1.7, 9.2); per *= 2.0; a *= 0.5; }
+  return s;
+}
+void main() {
+  vec3 dir = normalize(right * spot.x * lens.x + up * spot.y * lens.y - back);
+  vec3 p = -c_; // the hole's own units: horizon radius 1
+  vec3 v = dir;
+  float B = 15.0; // nothing bends noticeably beyond this
+  float b = dot(p, v);
+  float c = dot(p, p) - B * B;
+  float disc = b * b - c;
+  if (disc < 0.0) discard;
+  float t0 = -b - sqrt(disc);
+  if (t0 > 0.0) p += v * t0;
+  float h2 = dot(cross(p, v), cross(p, v));
+  vec3 E2 = cross(axis, east);
+  vec3 col = vec3(0.0);
+  float a = 0.0;
+  float minR = 1e9;
+  for (int i = 0; i < 150; i++) {
+    float r = length(p);
+    minR = min(minR, r);
+    if (r < 2.75) { a = 1.0; break; } // into the black ball: the shadow
+    float dt = clamp(0.07 * r, 0.015, 0.5);
+    vec3 pn = p + v * dt;
+    v = normalize(v - 1.5 * h2 * p / pow(r, 5.0) * dt); // the bending
+    float s0 = dot(p, axis);
+    float s1 = dot(pn, axis);
+    if (s0 * s1 < 0.0) {
+      vec3 x = mix(p, pn, s0 / (s0 - s1));
+      float rr = length(x);
+      if (rr > 2.85 && rr < 13.0) {
+        vec3 tang = normalize(cross(axis, x)); // the disc turns this way
+        float dop = 1.0 + 0.45 * dot(tang, -v); // the side coming at us is brighter
+        float t = (rr - 2.85) / (13.0 - 2.85); // 0 at the inner edge, 1 at the outer
+        float heat = pow(2.85 / rr, 1.25);
+        float ang = atan(dot(x, E2), dot(x, east));
+ // gas in rings, sheared round (the inner part has gone round further): clumps along the orbit
+        float u = ang / 6.2831853; // 0..1 round the disc (with a jump of 1)
+        float gas = pfbm(vec2(u * 19.0 + 7.0 / sqrt(rr), rr * 2.6), 19.0) * 1.35;
+        gas *= 0.55 + 0.45 * pfbm(vec2(u * 6.0, rr * 9.0), 6.0);
+ // the colour of very hot gas: white with a touch of blue inside, warmer white further out; the Doppler shift turns
+ // the side coming at us bluer (and brighter), the side going away redder (and dimmer)
+        vec3 base = mix(vec3(0.82, 0.88, 1.0), vec3(1.0, 0.9, 0.78), smoothstep(0.0, 0.8, t));
+        float shift = clamp((dop - 1.0) * 2.4, -1.0, 1.0);
+        vec3 tint = shift > 0.0 ? mix(base, vec3(0.62, 0.74, 1.0), shift) : mix(base, vec3(1.0, 0.42, 0.14), -shift);
+        vec3 dc = tint * (0.45 + 2.2 * heat) * dop * dop * dop * gas;
+        float da = smoothstep(1.0, 0.55, t) * smoothstep(0.0, 0.06, t) * clamp(gas * 0.95, 0.0, 0.9);
+        col += (1.0 - a) * dc * da;
+        a += (1.0 - a) * da;
+        if (a > 0.985) break;
+      }
+    }
+    p = pn;
+    if (r > B + 0.5 && dot(p, v) > 0.0) break; // got away
+  }
+  float ring = exp(-pow((minR - 1.52) * 7.0, 2.0)) * (1.0 - a); // the photon ring: rays that nearly circled
+  col += vec3(0.95, 0.92, 1.0) * ring * 0.9;
+  a = max(a, ring * 0.6);
+  o = vec4(col, a);
+}
+"""
+const COPY_FS: str = "in vec2 uv; uniform sampler2D image; layout(location=0) out vec4 pixel; void main(){pixel=texture(image,uv);}"
+/// The sky behind the ship: the picture of the deep (from what a screen shows back to light), and the flare of the near star.
+const SKY_FS: str = """
+in vec2 uv;
+uniform vec3 right, up, back, sun_way, sun_paint; uniform vec2 lens; uniform float flare; uniform sampler2D deep;
+layout(location=0) out vec4 pixel;
+void main(){
+  vec2 q=uv*2.-1.;
+  vec3 d=normalize(right*q.x*lens.x+up*q.y*lens.y-back);
+  vec3 y=pow(clamp(texture(deep,uv).rgb,0.,1.),vec3(2.2)), h=1.-.55*y;
+  vec3 c=(sqrt(h*h+.48*y)-h)/.24; // (the other way through FINAL_FS)
+  c+=c*smoothstep(.96,1.,min(y.r,min(y.g,y.b)))*1.2;
+  c+=vec3(.0012,.0018,.0035);
+  float s=max(0.,dot(d,sun_way)); c+=sun_paint*(pow(s,1800.)*2.5+pow(s,90.)*.07)*flare;
+  pixel=vec4(c,1.);
+}
+"""

@@ -3,34 +3,43 @@ namespace wyoming
 struct Walker { actor: u64, at: V, yaw: f64, step: f64, speed: f64 }
 struct Told { who: str, text: str, me: bool }
 struct Radio { title: str, text: str, at: f64 }
-struct Flight { t: f64, time: f64, jump: bool, leaves: bool, docks: bool, from: str, to: str }
+/// A flight: the ship leaves the dock, is flown from the command station, or comes in to the dock. `t`: seconds in that part.
+struct Flight { part: Part, t: f64, mission: bool, leaves: bool, goal: Option<u64>, there: f64, from: str, to: str }
+enum Part { Leave, Fly, Dock }
+const LEAVE_TIME: f64 = 7.0
+const DOCK_TIME: f64 = 5.4
 struct Portrait { actor: u64, x: f64, y: f64, w: f64, h: f64, talk: bool }
 
 struct Game {
     book: Book, world: World, people: Vec<Npc>, politics: Politics, mission: Mission,
-    en: bool, picking: bool, started: bool, filter: u64, chosen: Vec<u64>, captain: u64,
-    party: Vec<Walker>, active: u64, trail: Vec<V>,
+    en: bool, on_ship: bool, picking: bool, started: bool, over: bool, filter: u64, pick: u64, hero: u64, me: Walker,
+    inside: bool, nod: f64, brow: f64, // the first person view: on, up or down, how high the eyes are
     yaw: f64, pitch: f64, far: f64, focus: V, eye: V, drag: V,
     contact: Option<u64>, told: Vec<Told>, typed: str, swallow: bool, talk: f64,
     radio: Vec<Radio>, radio_open: bool, unread: u64, ground_in: f64, ground: u64,
-    toast: str, toast_left: f64, flight: Option<Flight>, scenery: u64,
+    toast: str, toast_left: f64, flight: Option<Flight>,
+    run: Option<Flight>, burn: f64, // a flight that goes on while the captain walks about on board; how hard the engines burn
+    sky: Sky, helm: Helm, gaze: Gaze, chase: f64, figures: bool, paths: bool, finding: bool, sought: str, choice: u64,
     keys: Vec<bool>, gate: f64, time: f64, help: bool, politics_open: bool, map: bool, quit: bool, sounds: Vec<Sound>, portraits: Vec<Portrait>, steps: f64
 }
 struct Sound { kind: u64, left: f64, long: f64 }
 
-fn new_game(move book: Book, move world: World, seed: u64) -> Game {
+fn new_game(move book: Book, move world: World, move sky: Sky, seed: u64) -> Game {
     let people = people_of(book, world)
     let politics = new_politics(book.actors)
     let mission = new_mission(book, seed)
     let captain = actor_index(book, "crew.captain")
+    let helm = docked_helm(sky)
     Game {
-        book: move book, world: move world, people: move people, politics: move politics, mission: move mission, en: false, picking: true, started: false, filter: 0, chosen: [], captain,
-        party: [], active: 0, trail: [], yaw: 0.35, pitch: 0.82, far: 12.5, focus: START, eye: v(8.0, 22.0, 74.0), drag: v(0.0, 0.0, 0.0),
+        book: move book, world: move world, people: move people, politics: move politics, mission: move mission, en: false, on_ship: false, picking: true, started: false, over: false, filter: 0, pick: captain, hero: captain,
+        me: Walker { actor: captain, at: START, yaw: 0.0, step: 0.0, speed: 0.0 }, inside: false, nod: 0.0, brow: 1.6, yaw: 0.35, pitch: 0.82, far: 12.5, focus: START, eye: v(8.0, 22.0, 74.0), drag: v(0.0, 0.0, 0.0),
         contact: .None, told: [], typed: "", swallow: false, talk: 0.0, radio: [], radio_open: false, unread: 0, ground_in: 65.0, ground: 0,
-        toast: "", toast_left: 0.0, flight: .None, scenery: 0, keys: Vec.filled<bool>(512, false), gate: 0.0, time: 0.0, help: false, politics_open: false, map: true, quit: false, sounds: [], portraits: [], steps: 0.0
+        toast: "", toast_left: 0.0, flight: .None, run: .None, burn: 0.0,
+        sky: move sky, helm, gaze: Gaze { from: v(0.0, 0.0, 0.0), right: v(1.0, 0.0, 0.0), up: v(0.0, 1.0, 0.0), back: v(0.0, 0.0, 1.0), wide: 1.0, tall: 1.0 }, chase: 78.0, figures: false, paths: true, finding: false, sought: "", choice: 0,
+        keys: Vec.filled<bool>(512, false), gate: 0.0, time: 0.0, help: false, politics_open: false, map: true, quit: false, sounds: [], portraits: [], steps: 0.0
     }
 }
-fn here(g: Game) -> V { if g.party.is_empty() { START } else { g.party[g.active].at } }
+fn here(g: Game) -> V { g.me.at }
 fn name_of(g: Game, actor: u64) -> str { g.book.actors[actor].name.of(g.en) }
 fn tell(mut g: Game, s: Said) { g.toast = s.of(g.en); g.toast_left = 5.0 }
 fn ring(mut g: Game, kind: u64, long: f64) { g.sounds.push(Sound { kind, left: long, long }) }
@@ -40,16 +49,22 @@ fn send_radio(mut g: Game, title: str, text: str) {
     if !g.radio_open { g.unread += 1 }
     ring(mut g, 2, 0.35)
 }
-/// Who waits for the player now: the first of the step's people who is not in the party.
+/// Who waits for the player now: the first of the step's people who is not the player.
 fn giver(g: Game) -> Option<u64> {
     for id in g.mission.step.givers {
         for i in 0..g.people.len() {
-            if g.book.actors[g.people[i].actor].id == id && g.people[i].ship == (g.mission.step.map == "ship") && !g.chosen.contains(g.people[i].actor) { return .Some(i) }
+            if g.book.actors[g.people[i].actor].id == id && g.people[i].ship == (g.mission.step.map == "ship") && g.people[i].actor != g.hero { return .Some(i) }
         }
     }
     .None
 }
 fn goal_spot(g: Game) -> Option<V> {
+    let out = goal_place(g)
+    // moored of one's own will: what waits on the other side is reached through the airlock
+    if g.mission.moored { if out is .Some(o) { if aboard(o) != aboard(here(g)) { return .Some(if aboard(o) { v(28.0, 0.0, 6.0) } else { v(29.9, 0.0, 6.0) }) } } }
+    out
+}
+fn goal_place(g: Game) -> Option<V> {
     match g.mission.step.kind {
         "flight" => .Some(seat_of(g.world))
         "gate" => .Some(if g.mission.step.map == "ship" { v(16.7, 0.0, 6.0) } else { v(29.9, 0.0, 6.0) })
@@ -58,40 +73,44 @@ fn goal_spot(g: Game) -> Option<V> {
     }
 }
 
+/// Who is picked is played, and is the captain: from the start, and again after every change.
 fn begin(mut g: Game) {
-    if g.chosen.is_empty() && g.started { return }
-    if !g.started {
-        // the captain is always one of those who are played
-        if !g.chosen.contains(g.captain) {
-            if g.chosen.len() >= 3 { let _ = try g.chosen.remove(2) }
-            let _ = try g.chosen.insert(0, g.captain)
-        }
-        let cap = g.captain
-        appoint(mut g.politics, g.book.actors, cap)
-        first_issues(mut g.politics, g.chosen)
-        g.started = true
+    let fresh = !g.started
+    if fresh || g.pick != g.hero {
+        g.hero = g.pick
+        appoint(mut g.politics, g.book.actors, g.hero)
+        first_issues(mut g.politics, [g.hero])
+        g.me = Walker { actor: g.hero, yaw: g.me.yaw, at: g.me.at, step: 0.0, speed: 0.0 }
     }
-    // nobody can bring a grievance before themselves
-    let taken = g.chosen.clone()
-    if g.politics.issues.any({ e => e.kind == "mutiny" && taken.contains(e.actor) }) { g.politics.challenged = false }
-    g.politics.issues.retain { e => !taken.contains(e.actor) }
-    let where_ = if g.party.is_empty() { START } else { here(g) }
-    let was = if g.party.is_empty() { g.captain } else { g.party[g.active].actor }
-    g.party = []
-    g.active = 0
-    for i in 0..g.chosen.len() {
-        if g.chosen[i] == was { g.active = i }
-        g.party.push(Walker { actor: g.chosen[i], at: add(where_, v(0.0 - i.to_f64() * 0.95, 0.0, 0.0)), yaw: 0.0, step: 0.0, speed: 0.0 })
-    }
-    g.trail = []
+    if fresh && g.on_ship { start_on_ship(mut g) }
+    g.started = true
     g.picking = false
-    g.focus = where_
-    tell(mut g, say("WASD: járás · egér húzása: körbenézés · E: beszélgetés · H: súgó", "WASD: walk · drag the mouse: look round · E: talk · H: help"))
+    g.focus = here(g)
+    if fresh && g.on_ship { tell(mut g, say("E: a kormányhoz és leválás · WASD: járás · V: belső nézet · H: súgó", "E: take the wheel and cast off · WASD: walk · V: first person · H: help")) }
+    else { tell(mut g, say("WASD: járás · egér: körbenézés · V: belső nézet · E: beszélgetés · H: súgó", "WASD: walk · mouse: look round · V: first person · E: talk · H: help")) }
 }
-fn switch_to(mut g: Game, i: u64) {
-    if i >= g.party.len() || i == g.active || g.contact.is_some() || g.flight.is_some() { return }
-    g.active = i
-    g.trail = []
+/// A start aboard: the briefing, the boarding and the drive test are done, the captain stands by the command station of the moored ship.
+fn start_on_ship(mut g: Game) {
+    for i in 0..g.book.steps.len() { if g.book.steps[i].id == "launch" { g.mission.index = i; g.mission.step = g.book.steps[i].clone() } }
+    g.mission.boarded = true
+    g.me.at = add(seat_of(g.world), v(1.2, 0.0, 0.0))
+    g.me.yaw = 0.0
+}
+/// The captain fell and the game with them: everything from the start, and somebody else to pick.
+fn restart(mut g: Game) {
+    let next = new_game(g.book.clone(), g.world.clone(), g.sky.clone(), g.mission.seed)
+    next.en = g.en
+    next.on_ship = g.on_ship
+    next.map = g.map
+    g = move next
+}
+/// Out of the head or into it; the look stays on what is ahead.
+fn change_view(mut g: Game) {
+    if g.picking || g.contact.is_some() || (g.flight.is_some() && !at_helm(g)) { return }
+    g.inside = !g.inside
+    g.drag = v(0.0, 0.0, 0.0)
+    if g.flight.is_some() { ring(mut g, 1, 0.12); return }
+    if g.inside { g.yaw = g.me.yaw + std.f64.PI; g.nod = -0.06 } else { g.focus = here(g) }
     ring(mut g, 1, 0.12)
 }
 
@@ -110,12 +129,12 @@ fn ask(mut g: Game) {
     let q = g.typed.trim()
     if q.is_empty() { return }
     let a = g.people[i].actor
-    let me = g.party[g.active].actor
+    let me = g.hero
     g.told.push(Told { who: name_of(g, me), text: q.clone(), me: true })
     g.told.push(Told { who: name_of(g, a), text: reply(g.book, a, q, g.people[i].ship, g.en), me: false })
     g.typed = ""
     g.talk = 1.0
-    activity(mut g.politics, false, a, g.chosen)
+    activity(mut g.politics, false, a, [g.hero])
     ring(mut g, 3, 0.25)
 }
 struct Offer { label: str, id: str, issue: u64 }
@@ -137,19 +156,20 @@ fn accept(mut g: Game, k: u64) {
     if k >= list.len() { return }
     let who = g.people[i].actor
     let o = list[k]
-    g.told.push(Told { who: name_of(g, g.party[g.active].actor), text: o.label.clone(), me: true })
+    g.told.push(Told { who: name_of(g, g.hero), text: o.label.clone(), me: true })
     ring(mut g, 4, 0.5)
     g.talk = 1.0
     if o.issue > 0 {
         if settle(mut g.politics, g.book.actors, o.issue, o.id) {
             let last = g.politics.history[g.politics.history.len() - 1].of(g.en)
             g.told.push(Told { who: name_of(g, who), text: last, me: false })
+            if g.politics.replaced { close_talk(mut g); g.over = true }
         }
         return
     }
     let step = g.mission.step.clone()
     if !advance(mut g.mission, g.book, step.kind, o.id) { return }
-    if step.kind == "choice" { activity(mut g.politics, true, who, g.chosen) }
+    if step.kind == "choice" { activity(mut g.politics, true, who, [g.hero]) }
     let effect = say("Rendben. Rögzítettem a küldetésnaplóban.", "Understood. Recorded in the mission log.").of(g.en)
     for c in step.choices { if c.id == o.id && !c.effect.hu.is_empty() { effect = c.effect.of(g.en) } }
     g.told.push(Told { who: name_of(g, who), text: effect, me: false })
@@ -180,53 +200,306 @@ fn briefing(g: Game) -> str {
 }
 
 // ---- flights
+/// Where the rounds of the survey lead, one after the other.
+const SURVEY: [str; 6] = ["Saturn", "TRAPPIST-1 e", "Gaia BH1", "Kepler-186 f", "Proxima Centauri b", "LHS 1140 b"]
+fn goal_body(g: Game) -> Option<u64> {
+    match g.mission.step.id {
+        "launch" => body_named(g.sky, "Moon")
+        "transit" => body_named(g.sky, "Ross 128 b")
+        "return-flight" => .Some(g.sky.port)
+        "relaunch" => body_named(g.sky, SURVEY[g.mission.voyage % 6])
+        _ => .None
+    }
+}
+/// The ship answers to the hand.
+fn at_helm(g: Game) -> bool { if g.flight is .Some(f) { match f.part { .Fly => true, _ => false } } else { false } }
+/// To the command station: the mission's flight, or, once the ship is out, a free one.
 fn take_off(mut g: Game) {
-    let id = g.mission.step.id.clone()
-    if g.mission.step.kind != "flight" || g.mission.flying { return }
-    g.mission.flying = true
-    g.flight = .Some(Flight { t: 0.0, time: if id == "launch" { 15.0 } else { 19.0 }, jump: id != "launch", leaves: id == "launch" || id == "relaunch", docks: id == "return-flight", from: g.mission.step.from.clone(), to: g.mission.step.to.clone() })
+    let mission = g.mission.step.kind == "flight"
+    if g.flight.is_some() { return }
+    if g.run is .Some(f) { // back to the wheel of a ship that is on its way
+        let same = f.mission == mission
+        let back = f.clone()
+        g.run = .None
+        g.drag = v(0.0, 0.0, 0.0)
+        if same { g.flight = .Some(move back); close_talk(mut g); ring(mut g, 1, 0.15); return }
+        g.mission.flying = false
+    }
+    if g.mission.moored && mission && g.mission.step.id == "return-flight" { // home already: the way back is done
+        g.mission.moored = false
+        g.mission.flying = true
+        let _ = advance(mut g.mission, g.book, "flight", "")
+        tell(mut g, say("Már a dokkban vagyunk: a visszaút kész.", "We are at the dock already: the way back is done."))
+        after_step(mut g)
+        return
+    }
+    if g.mission.flying || (!mission && docked(g.mission) && !g.mission.moored) { return }
+    let leaves = docked(g.mission)
+    let goal = goal_body(g)
+    g.mission.moored = false
+    g.mission.flying = mission
+    g.drag = v(0.0, 0.0, 0.0)
+    g.helm.orbit = 0
+    if leaves { g.helm = docked_helm(g.sky) }
+    if goal is .Some(i) { aim_at(mut g.helm, i) }
+    g.flight = .Some(Flight { part: if leaves { .Leave } else { .Fly }, t: 0.0, mission, leaves, goal, there: 0.0, from: if mission { g.mission.step.from.clone() } else { "" }, to: if mission { g.mission.step.to.clone() } else { "" } })
     close_talk(mut g)
     ring(mut g, 5, 3.0)
 }
+/// Back from the command station to the bridge. Who has just cast off has to arrive first.
+fn leave_helm(mut g: Game) {
+    let .Some(f) = g.flight else { return }
+    if f.mission && f.leaves { tell(mut g, say("Úton vagy: X a célhoz visz, E-vel közben is felállhatsz.", "You are on the way: X flies to the target, E lets you get up meanwhile.")); return }
+    halt(mut g.helm)
+    if g.helm.target.is_some() && g.helm.landed { g.helm.orbit = 3 }
+    g.flight = .None
+    g.mission.flying = false
+    g.focus = here(g)
+}
+/// X: the SNP drive takes the ship to the target, all the way through ordinary space.
+fn go_there(mut g: Game) {
+    if !at_helm(g) { return }
+    if g.helm.target.is_none() { tell(mut g, say("Előbb jelölj ki célt: T, Tab vagy Enter.", "Choose a target first: T, Tab or Enter.")); return }
+    if auto_go(mut g.helm) { ring(mut g, 5, 2.0) }
+}
+/// E at the wheel: up and about the ship, which keeps on towards its target.
+fn stand_up(mut g: Game) {
+    let .Some(f) = g.flight.clone() else { return }
+    if !at_helm(g) { tell(mut g, say("Várd meg a manőver végét, vagy ugord át szóközzel.", "Wait for the manoeuvre to end, or skip it with Space.")); return }
+    if g.helm.target.is_none() { tell(mut g, say("Felálláshoz előbb jelölj ki célt: T, Tab vagy Enter.", "Choose a target before you get up: T, Tab or Enter.")); return }
+    let still = g.helm.ahead == 0.0 && g.helm.right == 0.0 && g.helm.up == 0.0 && g.helm.orbit == 0
+    if still { let _ = auto_go(mut g.helm) }
+    g.run = .Some(move f)
+    g.flight = .None
+    g.drag = v(0.0, 0.0, 0.0)
+    g.yaw = if g.inside { std.f64.PI } else { 0.35 }
+    g.nod = -0.04
+    g.me.yaw = 0.0
+    g.focus = here(g)
+    ring(mut g, 1, 0.15)
+    tell(mut g, say("A hajó tartja az irányt. E a parancsnoki állásnál: vissza a kormányhoz.", "The ship keeps its course. E at the command station: back to the wheel."))
+}
+/// The ship on its way with nobody at the wheel. What waits at the target waits for the end of a talk, too.
+fn coast(mut g: Game, dt: f64) {
+    let .Some(f) = g.run.clone() else { return }
+    f.t += dt
+    if step_helm(g.sky, mut g.helm, dt) { ring(mut g, 5, 1.5) }
+    keep_clear(mut g)
+    if !g.helm.landed { g.run = .Some(move f); return }
+    if !f.mission && g.helm.target == .Some(g.sky.port) { // with nobody at the wheel it goes in by itself
+        f.there += dt
+        if f.there < 1.8 || g.contact.is_some() { g.run = .Some(move f); return }
+        g.run = .None
+        f.goal = .Some(g.sky.port)
+        come_in(mut g, move f)
+        return
+    }
+    if !f.mission {
+        g.helm.orbit = 3
+        g.run = .None
+        if g.helm.target is .Some(i) { let n = body_name(g, i); tell(mut g, say("Megérkeztünk: $n", "We have arrived: $n")) }
+        return
+    }
+    f.there += dt
+    if g.helm.target != f.goal || f.there < 1.8 || g.contact.is_some() { g.run = .Some(move f); return }
+    g.run = .None
+    if f.goal == .Some(g.sky.port) {
+        come_in(mut g, move f)
+    } else { g.flight = .Some(move f); arrived(mut g) }
+}
+/// How far the ship may be from the station to be taken in.
+const DOCK_REACH: f64 = 700.0
+fn can_dock(g: Game) -> bool { at_helm(g) && long(towards(g.sky, g.helm, g.sky.port)) * LY_M < DOCK_REACH }
+/// G beside Wyoming: in to the dock, whatever the mission is at; it waits.
+fn dock_here(mut g: Game) {
+    if !at_helm(g) { return }
+    if !can_dock(g) { tell(mut g, say("Dokkolni a Wyomingnál lehet, 700 méteren belül.", "The ship can dock at Wyoming, from within 700 metres.")); return }
+    let .Some(f) = g.flight.clone() else { return }
+    if f.goal != .Some(g.sky.port) { f.mission = false; f.goal = .Some(g.sky.port); g.mission.flying = false }
+    come_in(mut g, move f)
+}
+fn come_in(mut g: Game, move f: Flight) {
+    f.part = .Dock
+    f.t = 0.0
+    g.drag = v(0.0, 0.0, 0.0)
+    g.helm = docked_helm(g.sky)
+    g.flight = .Some(move f)
+}
+/// Space: the ship stops where it is; the pictures of casting off and docking end.
+fn stop_ship(mut g: Game) {
+    let .Some(f) = g.flight.clone() else { return }
+    match f.part {
+        .Fly => { halt(mut g.helm); g.helm.orbit = 0; ring(mut g, 1, 0.12) }
+        .Leave => { f.t = LEAVE_TIME; g.flight = .Some(move f) }
+        .Dock => { f.t = DOCK_TIME; g.flight = .Some(move f) }
+    }
+}
+/// The body nearest to the middle of the picture, of those one can make out.
+fn under_cross(g: Game) -> Option<u64> {
+    let best: f64 = 0.35
+    let out: Option<u64> = .None
+    for i in 0..g.sky.at.len() {
+        let p = sub(towards(g.sky, g.helm, i), g.gaze.from)
+        let l = long(p)
+        let depth = 0.0 - dot(p, g.gaze.back)
+        if depth < l * 0.8 || (!is_far(g.sky.kind[i]) && l > 7000.0) { continue }
+        let glow = g.sky.bodies[i].glow
+        let a = std.f64.acos(std.f64.min(1.0, depth / l)) + 0.02 * std.f64.clamp(0.0 - std.f64.log10(std.f64.max(glow, g.sky.r[i]) / l) - 2.0, 0.0, 8.0)
+        if a < best { best = a; out = .Some(i) }
+    }
+    out
+}
+/// Tab: the next body, by its distance.
+fn next_body(g: Game) -> Option<u64> {
+    let from = if g.helm.target is .Some(i) { long(towards(g.sky, g.helm, i)) } else { -1.0 }
+    let best = 1e30
+    let out: Option<u64> = .None
+    let first = 1e30
+    let start: Option<u64> = .None
+    for i in 0..g.sky.at.len() {
+        let l = long(towards(g.sky, g.helm, i))
+        if l > from && l < best && g.helm.target != .Some(i) { best = l; out = .Some(i) }
+        if l < first { first = l; start = .Some(i) }
+    }
+    if out.is_some() { out } else { start }
+}
+fn choose(mut g: Game, to: Option<u64>) { if to is .Some(i) { aim_at(mut g.helm, i); ring(mut g, 1, 0.15) } }
+const FAMOUS: [str; 12] = ["Moon", "Mars", "Saturn", "Proxima Centauri b", "Ross 128 b", "TRAPPIST-1 e", "Betelgeuse", "Gaia BH1", "Sagittarius A* (Milky Way black hole)", "Andromeda (M31)", "M87* (Pōwehi)", "MoM-z14 (z 14.44, 280 Myr after the Big Bang)"]
+/// What the finder offers: by name, or with nothing typed the target of the mission and some places worth seeing.
+fn finds(g: Game) -> Vec<u64> {
+    if !g.sought.trim().is_empty() { return find_bodies(g.sky, g.helm, g.sought, 12) }
+    let out: Vec<u64> = []
+    if g.flight is .Some(f) { if f.goal is .Some(i) { out.push(i) } }
+    for n in FAMOUS { if body_named(g.sky, n) is .Some(i) { if out.len() < 12 && !out.contains(i) { out.push(i) } } }
+    out
+}
 fn fly(mut g: Game, dt: f64) {
     let .Some(f) = g.flight.clone() else { return }
-    let before = f.t
-    f.t += dt / f.time
-    if f.jump && before < 0.36 && f.t >= 0.36 { ring(mut g, 6, 3.0) }
-    if f.jump && before < 0.72 && f.t >= 0.72 { ring(mut g, 5, 2.0) }
-    if before < 0.55 && f.t >= 0.55 { g.scenery = if f.docks { 0 } else if !f.jump { 1 } else if g.mission.step.id == "transit" { 2 } else { 3 + g.mission.voyage % 3 } }
-    if f.t < 1.0 { g.flight = .Some(move f); return }
+    f.t += dt
+    match f.part {
+        .Leave => if f.t >= LEAVE_TIME {
+            f.part = .Fly
+            f.t = 0.0
+            cast_off(mut g)
+            tell(mut g, say("X: SNP-hajtás a célhoz · W: kézi gyorsítás · E: felállás menet közben · H: súgó", "X: SNP drive to the target · W: speed up by hand · E: get up on the way · H: help"))
+        }
+        .Fly => {
+            if g.finding || g.help { return }
+            if g.inside && !g.helm.auto { g.drag = scale(g.drag, std.f64.exp(-6.0 * dt)) } // (by hand one looks where the bow points)
+            let side = key(g, 79, 79) - key(g, 80, 80)
+            let up = key(g, 82, 82) - key(g, 81, 81)
+            let lean = key(g, 48, 48) - key(g, 47, 47)
+            if side != 0.0 || up != 0.0 || lean != 0.0 { turn_ship(mut g.helm, side * 0.8 * dt, up * 0.8 * dt, lean * std.f64.PI / 3.0 * dt) }
+            let was = g.helm.target
+            if step_helm(g.sky, mut g.helm, dt) { ring(mut g, 5, 1.5) }
+            keep_clear(mut g)
+            if was == .Some(g.sky.port) && g.helm.landed && !f.mission { if f.there == 0.0 { tell(mut g, say("A Wyomingnál vagyunk · G: dokkolás", "We are at Wyoming · G: dock")) }; f.there += dt }
+            if was is .Some(i) { if g.helm.target.is_none() && f.goal != .Some(i) { tell(mut g, say("Elrepültél mellette: a cél elengedve.", "Flown past: the target is let go.")) } }
+        }
+        .Dock => if f.t >= DOCK_TIME { g.flight = .Some(move f); arrived(mut g); return }
+    }
+    // at the target of the mission: a moment to look, then the step is done
+    let fly_ = match f.part { .Fly => true, _ => false }
+    if fly_ && f.mission && g.helm.landed && g.helm.target == f.goal {
+        f.there += dt
+        if f.goal == .Some(g.sky.port) {
+            f.part = .Dock
+            f.t = 0.0
+            g.helm = docked_helm(g.sky)
+            g.drag = v(0.0, 0.0, 0.0)
+        } else if f.there > 1.8 { g.flight = .Some(move f); arrived(mut g); return }
+    } else if fly_ && !(!f.mission && g.helm.landed) { f.there = 0.0 }
+    g.flight = .Some(move f)
+}
+fn arrived(mut g: Game) {
+    let .Some(f) = g.flight.clone() else { return }
     g.flight = .None
+    if !f.mission { // moored by the captain's own will
+        g.mission.moored = true
+        g.focus = here(g)
+        tell(mut g, say("Dokkoltunk a Wyomingnál. A zsilip nyitva, a hajó megvár.", "Docked at Wyoming. The airlock is open, the ship waits."))
+        return
+    }
     let _ = advance(mut g.mission, g.book, "flight", "")
+    if !docked(g.mission) { g.helm.orbit = 3 } // the ship goes on round the place
     g.ground_in = 4.0
     g.focus = here(g)
-    tell(mut g, say("Megérkeztél · ${f.to}", "Arrived · ${place_name(f.to)}"))
+    let name = if f.goal is .Some(i) { body_name(g, i) } else { "" }
+    tell(mut g, say("Megérkeztél · ${f.to} · $name", "Arrived · ${place_name(f.to)} · $name"))
     after_step(mut g)
+}
+/// The bodies near home by their Hungarian names; the rest of the sky goes by its catalogue.
+fn body_name(g: Game, i: u64) -> str {
+    let n = g.sky.bodies[i].n
+    if !g.en {
+        for q in [("Sun", "Nap"), ("Mercury", "Merkúr"), ("Venus", "Vénusz"), ("Earth", "Föld"), ("Moon", "Hold"), ("Jupiter", "Jupiter"), ("Saturn", "Szaturnusz"), ("Uranus", "Uránusz"), ("Neptune", "Neptunusz"), ("Pluto", "Plútó"), ("Andromeda (M31)", "Androméda (M31)")] { if n == q.0 { return q.1.clone() } }
+    }
+    n.clone()
 }
 fn place_name(hu: str) -> str {
     for q in [("Biztonságos próbakör", "Safe test circuit"), ("Ross 128 b · megközelítés", "Ross 128 b · approach"), ("Felderítési körzet", "Survey area"), ("Wyoming · dokk", "Wyoming · dock")] { if hu == q.0 { return q.1.clone() } }
     hu.clone()
 }
-/// Where the station is, seen from the ship, which never moves in this world: everything else does.
+/// Where the station is while the ship is moored, casts off or comes in, seen from the ship, which never moves among these metres: everything else does.
+fn leave_shift(t: f64) -> V {
+    let run = std.f64.max(0.0, t - 2.6)
+    v(0.0 - 16.0 * ease((t - 0.6) / 3.0), -1.5 * ease(t / 4.0), 0.0 - run * run * 7.0)
+}
 fn station_shift(g: Game) -> Option<V> {
     let .Some(f) = g.flight else { return if docked(g.mission) { .Some(v(0.0, 0.0, 0.0)) } else { .None } }
-    let s = f.t * f.time
-    if f.leaves && s < 7.0 {
-        let run = std.f64.max(0.0, s - 2.6)
-        return .Some(v(0.0 - 16.0 * ease((s - 0.6) / 3.0), -1.5 * ease(s / 4.0), 0.0 - run * run * 7.0))
+    match f.part {
+        .Leave => .Some(leave_shift(f.t))
+        .Dock => {
+            let left = DOCK_TIME - f.t
+            let run = std.f64.max(0.0, left - 1.8)
+            .Some(v(0.0 - 16.0 * ease((left - 0.3) / 2.6), 0.0, run * run * 7.0))
+        }
+        _ => .None
     }
-    let left = f.time - s
-    if f.docks && left < 5.4 {
-        let run = std.f64.max(0.0, left - 1.8)
-        return .Some(v(0.0 - 16.0 * ease((left - 0.3) / 2.6), 0.0, run * run * 7.0))
-    }
-    .None
 }
-/// How deep in the jump: 0 in ordinary space, 1 in the inversion.
-fn jump_of(g: Game) -> f64 {
-    let .Some(f) = g.flight else { return 0.0 }
-    if !f.jump { return 0.0 }
-    ease((f.t - 0.33) / 0.05) * (1.0 - ease((f.t - 0.70) / 0.04))
+/// The station as it stands by the ship: moored, or in open space where it truly is, turned as it is, up to 12 km off.
+fn station_place(g: Game) -> Option<Place> {
+    if station_shift(g) is .Some(o) { return .Some(moved(o)) }
+    let to = scale(towards(g.sky, g.helm, g.sky.port), LY_M)
+    if long(to) > 12000.0 { return .None }
+    let f = g.helm.face
+    let d = g.sky.dock
+    let x = v(dot(d.x, f.x), dot(d.x, f.y), dot(d.x, f.z))
+    let y = v(dot(d.y, f.x), dot(d.y, f.y), dot(d.y, f.z))
+    let z = v(dot(d.z, f.x), dot(d.z, f.y), dot(d.z, f.z))
+    let turn = Place { x, y, z, o: v(0.0, 0.0, 0.0) }
+    let o = v(dot(to, f.x), dot(to, f.y), dot(to, f.z))
+    .Some(Place { x, y, z, o: sub(add(SHIP_MIDDLE, o), way(turn, SHIP_MIDDLE)) })
+}
+/// Casting off ends where its picture ended: the station stays behind the ship.
+fn cast_off(mut g: Game) { g.helm.off = add(g.helm.off, scale(way(g.sky.dock, scale(leave_shift(LEAVE_TIME), -1.0)), 1.0 / LY_M)) }
+/// Nobody flies through the station: the ship is held off, and stopped if it was heading in.
+fn keep_clear(mut g: Game) {
+    let mid = scale(way(g.sky.dock, v(-44.0, 1.0, -5.0)), 1.0 / LY_M)
+    let out = sub(scale(towards(g.sky, g.helm, g.sky.port), -1.0), mid) // from the middle of the station to the ship
+    let l = long(out) * LY_M
+    if l >= CLEAR || l < 1e-6 { return }
+    let heading = dot(velocity(g.helm), out) < 0.0
+    g.helm.off = add(g.helm.off, scale(out, CLEAR / l - 1.0))
+    if heading { halt(mut g.helm); tell(mut g, say("Túl közel a Wyominghoz: a hajó megállt.", "Too close to Wyoming: the ship has stopped.")) }
+}
+const CLEAR: f64 = 92.0
+/// How hard the engines burn: a glow while the ship lies still, more with every level.
+fn burn_goal(g: Game) -> f64 {
+    let part = if g.flight is .Some(f) { match f.part { .Leave => 1, .Dock => 2, _ => 0u64 } } else { 0 }
+    if part == 1 { return if g.flight is .Some(f) { if f.t > 2.6 { 0.9 } else { 0.15 } } else { 0.0 } }
+    if part == 2 { return 0.2 }
+    if g.flight.is_none() && g.run.is_none() { return if docked(g.mission) { 0.0 } else { 0.12 } }
+    if g.helm.ahead > 0.0 { (0.45 + 0.55 * sat(g.helm.ahead / 8.0)) * (0.75 + 0.25 * g.helm.throttle) } else { 0.12 }
+}
+/// The shields, at the bow and at the stern: seconds since each came on. They stand while the ship goes that way, but shine only at first.
+fn shields_of(g: Game) -> (f64, f64) {
+    let .Some(f) = g.flight else { return if g.run.is_some() { (g.helm.since, g.helm.since_aft) } else { (99.0, 99.0) } }
+    match f.part {
+        .Leave => (if f.t < 2.8 { 99.0 } else { f.t - 2.8 }, 99.0)
+        .Dock => (99.0, 99.0)
+        .Fly => (g.helm.since, g.helm.since_aft)
+    }
 }
 
 /// The ground calls about once a minute while the ship is out.
@@ -235,8 +508,8 @@ fn call_ground(mut g: Game) {
     g.ground += 1
     let d = g.book.directives[n % g.book.directives.len()].clone()
     let to: Option<u64> = .None
-    for id in d.recipients { if to.is_none() { let a = actor_index(g.book, id); if !g.chosen.contains(a) { to = .Some(a) } } }
-    let title = "${say("Földi irányítás", "Ground control").of(g.en)} → ${name_of(g, to ?? g.captain)}"
+    for id in d.recipients { if to.is_none() { let a = actor_index(g.book, id); if a != g.hero { to = .Some(a) } } }
+    let title = "${say("Földi irányítás", "Ground control").of(g.en)} → ${name_of(g, to ?? g.hero)}"
     let text = if g.mission.campaign { say("Földi irányítás. Az aktuális ügy kockázatáról kérünk rövid helyzetjelentést.", "Ground control. We request a short report on the risks of the current case.") } else { d.text.clone() }
     send_radio(mut g, title, text.of(g.en))
 }
@@ -248,8 +521,10 @@ fn nearest(g: Game) -> Option<u64> {
     let near = REACH
     let p = here(g)
     for i in 0..g.people.len() {
-        if g.chosen.contains(g.people[i].actor) || g.people[i].ship != aboard(p) { continue }
+        if g.people[i].actor == g.hero || g.people[i].ship != aboard(p) { continue }
         let d = flat_distance(p, g.people[i].at)
+        // with one's own eyes: only who is in front
+        if g.inside && g.contact.is_none() && dot(sub(g.people[i].at, p), v(0.0 - std.f64.sin(g.yaw), 0.0, 0.0 - std.f64.cos(g.yaw))) < d * 0.6 { continue }
         if d < near { near = d; best = .Some(i) }
     }
     best
@@ -269,14 +544,16 @@ fn update(mut g: Game, dt: f64) {
     for s in mut g.sounds { s.left -= dt }
     g.sounds.retain { s => s.left > 0.0 }
     if g.flight.is_some() { fly(mut g, dt); return }
-    if g.picking { return }
+    if g.picking || g.over { return }
+    if g.run.is_some() { coast(mut g, dt); if g.flight.is_some() { return } }
+    else if !docked(g.mission) { halt(mut g.helm); let _ = step_helm(g.sky, mut g.helm, dt); keep_clear(mut g) }
     let open = can_cross(g.mission)
     g.gate = follow(g.gate, if open && flat_distance(here(g), v(23.0, 0.0, 6.0)) < 11.0 { 1.0 } else { 0.0 }, 5.0, dt)
     let side = key(g, 7, 79) - key(g, 4, 80)
     let ahead = key(g, 26, 82) - key(g, 22, 81)
     let free = g.contact.is_none() && !g.help
     let go = if free { v(side * std.f64.cos(g.yaw) - ahead * std.f64.sin(g.yaw), 0.0, 0.0 - side * std.f64.sin(g.yaw) - ahead * std.f64.cos(g.yaw)) } else { v(0.0, 0.0, 0.0) }
-    let me = g.party[g.active].clone()
+    let me = g.me.clone()
     let fast = if g.keys[225] || g.keys[229] { 5.6 } else { 3.3 }
     let want = if long(go) > 0.01 { fast } else { 0.0 }
     me.speed = follow(me.speed, want, 12.0, dt)
@@ -285,30 +562,11 @@ fn update(mut g: Game, dt: f64) {
         me.yaw = turn_towards(me.yaw, std.f64.atan2(go.x, go.z), 12.0, dt)
         me.at = next
     }
+    if g.inside && free { me.yaw = g.yaw + std.f64.PI }
     let was = me.step
     me.step += me.speed * dt / 1.45
     if me.speed > 0.5 && std.f64.floor(was * 2.0) != std.f64.floor(me.step * 2.0) { ring(mut g, 0, 0.09) }
-    g.party[g.active] = me.clone()
-    // the others come after, in the leader's own steps
-    if g.trail.is_empty() || long(sub(g.trail[g.trail.len() - 1], me.at)) > 0.25 { g.trail.push(me.at); if g.trail.len() > 60 { let _ = try g.trail.remove(0) } }
-    let place: u64 = 0
-    for i in 0..g.party.len() {
-        if i == g.active { continue }
-        place += 1
-        let w = g.party[i].clone()
-        let back = place * 5
-        let goal = if g.trail.len() > back { g.trail[g.trail.len() - 1 - back] } else { g.trail[0] }
-        let d = sub(goal, w.at)
-        let l = std.f64.hypot(d.x, d.z)
-        if l > 9.0 { w.at = goal }
-        w.speed = follow(w.speed, if l > 0.35 { std.f64.min(6.0, l * 3.2) } else { 0.0 }, 9.0, dt)
-        if l > 0.2 && w.speed > 0.2 {
-            w.at = add(w.at, scale(v(d.x / l, 0.0, d.z / l), std.f64.min(l, w.speed * dt)))
-            w.yaw = turn_towards(w.yaw, std.f64.atan2(d.x, d.z), 9.0, dt)
-        }
-        w.step += w.speed * dt / 1.45
-        g.party[i] = move w
-    }
+    g.me = me.clone()
     // people turn to who comes near
     let p = me.at
     for n in mut g.people {
@@ -318,13 +576,12 @@ fn update(mut g: Game, dt: f64) {
     }
     if g.contact is .Some(i) {
         let d = sub(g.people[i].at, p)
-        g.party[g.active].yaw = turn_towards(me.yaw, std.f64.atan2(d.x, d.z), 8.0, dt)
+        g.me.yaw = turn_towards(me.yaw, std.f64.atan2(d.x, d.z), 8.0, dt)
+        if g.inside { g.yaw = g.me.yaw + std.f64.PI; g.nod = -0.06 }
     }
     // through the airlock
     if g.mission.step.kind == "gate" && ((g.mission.step.map == "wyoming" && p.x > 29.3) || (g.mission.step.map == "ship" && p.x < 17.2)) {
         if advance(mut g.mission, g.book, "gate", "") {
-            for i in 0..g.party.len() { if i != g.active { g.party[i].at = p } }
-            g.trail = []
             ring(mut g, 4, 0.6)
             tell(mut g, if aboard(p) { say("A 7-es Kvadráns fedélzetén.", "Aboard the 7th Quadrant.") } else { say("Megérkeztél a Wyomingra.", "You are on Wyoming.") })
             after_step(mut g)
@@ -334,22 +591,55 @@ fn update(mut g: Game, dt: f64) {
 }
 
 // ---- the camera
+const HELM_EYE: f64 = 1.62
+const SHIP_MIDDLE: V = V { x: 37.0, y: 1.0, z: 1.0 }
 fn camera_goal(g: Game) -> (V, V) { // where from, where to
     if g.flight is .Some(f) {
-        let keys: [[f64; 4]; 6] = [[0.0, 0.45, 0.30, 92.0], [0.24, 0.95, 0.22, 84.0], [0.37, 2.95, 0.16, 80.0], [0.68, 3.45, 0.13, 74.0], [0.86, 4.9, 0.2, 84.0], [1.0, 5.75, 0.3, 74.0]]
-        let k: u64 = 0
-        while k < 4 && f.t > keys[k + 1][0] { k += 1 }
-        let u = ease((f.t - keys[k][0]) / (keys[k + 1][0] - keys[k][0]))
-        let yaw = keys[k][1] + (keys[k + 1][1] - keys[k][1]) * u + g.drag.x
-        let pitch = std.f64.clamp(keys[k][2] + (keys[k + 1][2] - keys[k][2]) * u + g.drag.y, -0.5, 1.3)
-        let far = keys[k][3] + (keys[k + 1][3] - keys[k][3]) * u
-        let to = v(37.0 - 12.0 * (1.0 - ease(f.t / 0.2)) * (if f.leaves { 1.0 } else { 0.0 }), 1.0, 1.0)
-        return (add(to, scale(v(std.f64.sin(yaw) * std.f64.cos(pitch), std.f64.sin(pitch), std.f64.cos(yaw) * std.f64.cos(pitch)), far)), to)
+        let to = SHIP_MIDDLE
+        let yaw = 0.45
+        let pitch = 0.3
+        let far = 92.0
+        match f.part {
+            .Leave | .Dock => {
+                let u = match f.part { .Leave => f.t / LEAVE_TIME, _ => 1.0 - f.t / DOCK_TIME }
+                yaw += 0.5 * ease(u)
+                pitch -= 0.08 * ease(u)
+                far -= 6.0 * ease(u)
+                to = v(37.0 - 12.0 * (1.0 - ease(u * 1.2)), 1.0, 1.0)
+            }
+            _ => {
+                if g.inside { // from the seat, through the open nose; the seat brings every eye to the same height
+                    let from = add(seat_of(g.world), v(0.0, HELM_EYE, 0.25))
+                    return (from, add(from, v(std.f64.sin(g.drag.x) * std.f64.cos(g.drag.y), std.f64.sin(g.drag.y - 0.03), std.f64.cos(g.drag.x) * std.f64.cos(g.drag.y))))
+                }
+                // behind the stern; after casting off the eye swings round there
+                yaw = if f.leaves { 0.95 + (std.f64.PI - 0.95) * ease(f.t / 3.0) } else { std.f64.PI }
+                pitch = 0.17
+                far = g.chase
+                to = add(SHIP_MIDDLE, v(0.0, 15.0 * (if f.leaves { ease(f.t / 3.0) } else { 1.0 }) * g.chase / 78.0, 0.0))
+            }
+        }
+        yaw += g.drag.x
+        pitch = std.f64.clamp(pitch + g.drag.y, -1.3, 1.3)
+        return (add(SHIP_MIDDLE, add(v(to.x - SHIP_MIDDLE.x, 0.0, 0.0), scale(v(std.f64.sin(yaw) * std.f64.cos(pitch), std.f64.sin(pitch), std.f64.cos(yaw) * std.f64.cos(pitch)), far))), to)
     }
     if g.picking {
         let a = 0.25 + 0.35 * std.f64.sin(g.time * 0.06)
         let to = v(-14.0, 0.0, 0.0)
         return (add(to, scale(v(std.f64.sin(a), 0.30, std.f64.cos(a)), 82.0)), to)
+    }
+    if g.inside {
+        let sway = 0.016 * sat(g.me.speed / 3.0) * std.f64.sin(g.me.step * 2.0 * std.f64.TAU)
+        let from = add(here(g), v(0.0, g.brow + sway, 0.0))
+        if g.contact is .Some(i) {
+            // face to face; a step back from who stands too near, and the sheet has its place on the right
+            let n = g.people[i].at
+            let d = v(from.x - n.x, 0.0, from.z - n.z)
+            let far = std.f64.max(1.25, long(d))
+            let eye = add(v(n.x, from.y, n.z), scale(unit(d), far))
+            return (eye, add(v(n.x, 1.36, n.z), scale(unit(v(d.z, 0.0, 0.0 - d.x)), far * 0.30)))
+        }
+        return (from, add(from, v(0.0 - std.f64.sin(g.yaw) * std.f64.cos(g.nod), std.f64.sin(g.nod), 0.0 - std.f64.cos(g.yaw) * std.f64.cos(g.nod))))
     }
     if g.contact is .Some(i) {
         let n = g.people[i]
@@ -369,16 +659,21 @@ fn eye_of(mut g: Game, aspect: f64, dt: f64) -> Eye {
     if !g.picking && g.flight.is_none() { let p = here(g); let k = 1.0 - std.f64.exp(-9.0 * dt); g.focus = mix(g.focus, p, k) }
     let (from, to) = camera_goal(g)
     let cut = long(sub(from, g.eye)) > 40.0
-    let k = if cut { 1.0 } else { 1.0 - std.f64.exp((if g.flight.is_some() || g.picking { -20.0 } else { -7.0 }) * dt) }
+    let own = g.inside && !g.picking && (g.flight.is_none() || at_helm(g))
+    let k = if cut || own { 1.0 } else { 1.0 - std.f64.exp((if (g.flight.is_some() && !own) || g.picking { -20.0 } else { -7.0 }) * dt) }
     g.eye = mix(g.eye, from, k)
     // the look follows with the eye, so nothing swims
     let aim = add(to, scale(sub(g.eye, from), 0.25))
-    let out = g.flight.is_some() || g.picking
-    look(g.eye, aim, if g.contact.is_some() { 38.0 } else if out { 44.0 } else { 40.0 }, aspect, if out { 1.0 } else { 0.15 }, if out { 900.0 } else { 260.0 })
+    let out = (g.flight.is_some() && !own) || g.picking
+    look(g.eye, aim, if own { if g.contact.is_some() { 48.0 } else { 62.0 } } else if g.contact.is_some() { 38.0 } else if out { 44.0 } else { 40.0 }, aspect, if out { 1.0 } else if own { 0.1 } else { 0.15 }, if station_shift(g).is_none() { 16000.0 } else if out { 900.0 } else { 260.0 })
 }
 
 // ---- the picture
-fn whole(a: Assets, name: str, range: u64, p: Place) -> Draw { Draw { body: body_of(a, name), range, bones: bones_of(p), far: false, ghost: 0.0, shadow: true, whole: false, ink: 1.0 } }
+/// The nozzles of the ship: where, and how wide.
+const ENGINES: [[f64; 4]; 7] = [[-11.7, 0.0, -36.7, 1.25], [11.7, 0.0, -36.7, 1.25], [-3.6, -0.6, -34.5, 1.5], [3.6, -0.6, -34.5, 1.5], [0.0, 1.6, -34.3, 1.3], [-5.8, 5.9, -22.1, 0.85], [5.8, 5.9, -22.1, 0.85]]
+fn whole(a: Assets, name: str, range: u64, p: Place) -> Draw { Draw { body: body_of(a, name), range, bones: bones_of(p), ghost: 0.0, shadow: true, whole: false, ink: 1.0, unseen: false } }
+/// A roof from below. The sun shines through it, as in the view from above.
+fn ceiling(a: Assets, name: str, p: Place) -> Draw { Draw { shadow: false, ..whole(a, name, 1, p) } }
 fn person(g: Game, a: Assets, actor: u64, p: Place, pose: Vec<V>, mut out: Vec<Draw>) {
     let id = g.book.actors[actor].id
     let b = body_of(a, id)
@@ -386,9 +681,9 @@ fn person(g: Game, a: Assets, actor: u64, p: Place, pose: Vec<V>, mut out: Vec<D
     if id.starts_with("android.") { // the light at the temple rides on the head
         let head = a.bodies[b].joints[2].at
         let at_ = Place { x: v(bones[32].to_f64(), bones[33].to_f64(), bones[34].to_f64()), y: v(bones[36].to_f64(), bones[37].to_f64(), bones[38].to_f64()), z: v(bones[40].to_f64(), bones[41].to_f64(), bones[42].to_f64()), o: v(bones[44].to_f64(), bones[45].to_f64(), bones[46].to_f64()) }
-        out.push(Draw { body: body_of(a, "chip"), range: 0, bones: bones_of(join(at_, moved(add(head, v(0.098, 0.115, 0.03))))), far: false, ghost: 0.0, shadow: false, whole: true, ink: 0.0 })
+        out.push(Draw { body: body_of(a, "chip"), range: 0, bones: bones_of(join(at_, moved(add(head, v(0.098, 0.115, 0.03))))), ghost: 0.0, shadow: false, whole: true, ink: 0.0, unseen: false })
     }
-    out.push(Draw { body: b, range: 0, bones, far: false, ghost: 0.0, shadow: true, whole: true, ink: 0.5 })
+    out.push(Draw { body: b, range: 0, bones, ghost: 0.0, shadow: true, whole: true, ink: 0.5, unseen: false })
 }
 fn actor_pose(g: Game, a: Assets, actor: u64, talk: f64) -> Vec<V> {
     let id = g.book.actors[actor].id
@@ -399,27 +694,40 @@ fn hover(g: Game, actor: u64) -> f64 {
     let id = g.book.actors[actor].id
     if id.ends_with("drone") { 0.12 * std.f64.sin(g.time * 1.6 + actor.to_f64()) } else { 0.0 }
 }
+/// How high the eyes of a body are.
+fn brow_of(a: Assets, id: str) -> f64 {
+    let b = a.bodies[body_of(a, id)]
+    if b.joints.len() == 15 { b.joints[2].at.y + 0.10 } else { std.f64.clamp(b.hi.y * 0.85, 0.6, 1.9) }
+}
 fn spin(c: V, r: f64, yaw: f64, tilt: f64) -> Place { join(moved(c), join(turned(v(tilt, yaw, 0.0)), sized(r))) }
 
 fn picture_of(mut g: Game, a: Assets, aspect: f64, dt: f64) -> Picture {
+    g.brow = brow_of(a, g.book.actors[g.hero].id)
     let eye = eye_of(mut g, aspect, dt)
-    let outside = g.flight.is_some() || g.picking
+    let face = g.helm.face
+    g.gaze = Gaze { from: scale(way(face, sub(eye.at, SHIP_MIDDLE)), 1.0 / LY_M), right: way(face, eye.right), up: way(face, eye.up), back: way(face, eye.back), wide: eye.wide, tall: eye.tall }
+    let outside = (g.flight.is_some() && !(g.inside && at_helm(g))) || g.picking
+    let own = g.inside && !outside // through the eyes of the captain: whole walls, and a ceiling
     let p = here(g)
     let draws: Vec<Draw> = []
     let shift = station_shift(g)
-    let jump = jump_of(g)
+    let stands = station_place(g)
+    g.burn = follow(g.burn, burn_goal(g), 2.5, dt)
     // the ship and the station, their backs only from outside
     draws.push(whole(a, "ship", 0, home()))
-    if outside || (!aboard(p) && p.x < 11.0) { draws.push(whole(a, "ship", 1, home())) }
+    if own { draws.push(ceiling(a, "ship", home())) } else if outside || (!aboard(p) && p.x < 11.0) { draws.push(whole(a, "ship", 1, home())) }
     if outside { for s in [-1.0f64, 1.0] { draws.push(whole(a, "lander", 0, moved(v(37.0 + s * 5.9, 5.7, -4.5)))) } }
-    if shift is .Some(o) {
-        draws.push(whole(a, "station", 0, moved(o)))
-        if outside || aboard(p) { draws.push(whole(a, "station", 1, moved(o))) }
+    if stands is .Some(o) {
+        let first = draws.len()
+        draws.push(whole(a, "station", 0, o))
+        if own && shift.is_some() { draws.push(ceiling(a, "station", o)) } else if outside || own || aboard(p) { draws.push(whole(a, "station", 1, o)) }
+        if shift.is_none() || g.flight.is_some() { draws.push(whole(a, "door", 0, join(o, moved(v(18.0, 0.0, 6.0))))) }
         for i in 0..4u64 { // drones at work round the dock
             let t = g.time * (0.05 + 0.012 * i.to_f64()) + i.to_f64() * 1.9
             let c = v(12.0 + std.f64.sin(t) * (30.0 + 6.0 * i.to_f64()), 7.0 * std.f64.sin(t * 1.7) + 4.0 - 7.0 * (i % 2).to_f64(), 22.0 + 12.0 * std.f64.cos(t * 1.3))
-            draws.push(whole(a, "drone", 0, join(moved(o), stand(c, std.f64.atan2(std.f64.cos(t), 0.0 - std.f64.sin(t * 1.3))))))
+            draws.push(whole(a, "drone", 0, join(o, stand(c, std.f64.atan2(std.f64.cos(t), 0.0 - std.f64.sin(t * 1.3))))))
         }
+        if shift.is_none() { for i in first..draws.len() { draws[i].whole = true; if !outside { draws[i].shadow = false } } } // (out there nothing of it is cut open)
     }
     if g.flight.is_none() || g.gate > 0.01 {
         for x in [18.0f64, 28.42] { if x < 20.0 && shift.is_none() { continue }; draws.push(whole(a, "door", 0, moved(v(x, g.gate * 2.3, 6.0)))) }
@@ -427,54 +735,38 @@ fn picture_of(mut g: Game, a: Assets, aspect: f64, dt: f64) -> Picture {
     if !outside {
         for i in 0..g.people.len() {
             let n = g.people[i]
-            if n.ship != aboard(p) && flat_distance(n.at, p) > 24.0 { continue }
-            if g.chosen.contains(n.actor) || flat_distance(n.at, p) > 34.0 { continue }
+            if n.ship != aboard(p) && (shift.is_none() || flat_distance(n.at, p) > 24.0) { continue }
+            if n.actor == g.hero || flat_distance(n.at, p) > 34.0 { continue }
+            if own && g.contact != .Some(i) && flat_distance(n.at, p) < 0.45 { continue } // (one does not look out of another's head)
             let talk = if g.contact == .Some(i) { std.f64.max(0.25, g.talk) } else { 0.0 }
             person(g, a, n.actor, stand(add(n.at, v(0.0, hover(g, n.actor), 0.0)), n.yaw), actor_pose(g, a, n.actor, talk), mut draws)
         }
-        for i in 0..g.party.len() {
-            let w = g.party[i]
-            let id = g.book.actors[w.actor].id
-            let k = sat(w.speed / 1.6)
-            let pose = actor_pose(g, a, w.actor, 0.0)
-            if !id.starts_with("robot.") { let step = walk_pose(w.step, std.f64.min(0.75, 0.2 + w.speed * 0.1)); for j in 0..pose.len() { pose[j] = mix(pose[j], step[j], k) } }
-            let place = stand(add(w.at, v(0.0, hover(g, w.actor), 0.0)), w.yaw)
-            if id.starts_with("robot.") { place = join(place, turned(v(0.05 * k, 0.0, 0.02 * k * std.f64.sin(w.step * 12.0)))) }
-            person(g, a, w.actor, place, pose, mut draws)
-        }
+        let w = g.me
+        let id = g.book.actors[g.hero].id
+        let k = sat(w.speed / 1.6)
+        let pose = actor_pose(g, a, g.hero, 0.0)
+        if !id.starts_with("robot.") { let step = walk_pose(w.step, std.f64.min(0.75, 0.2 + w.speed * 0.1)); for j in 0..pose.len() { pose[j] = mix(pose[j], step[j], k) } }
+        let place = stand(add(w.at, v(0.0, hover(g, g.hero), 0.0)), w.yaw)
+        if id.starts_with("robot.") { place = join(place, turned(v(0.05 * k, 0.0, 0.02 * k * std.f64.sin(w.step * 12.0)))) }
+        let first = draws.len()
+        person(g, a, g.hero, place, pose, mut draws)
+        if own { for i in first..draws.len() { draws[i].unseen = true } } // only the shadow
     }
-    // what is far away
-    let halo = v(0.0, 0.0, 0.0)
-    let size: f64 = 0.0
-    let air = v(0.25, 0.55, 1.0)
-    let light = Light { sun: unit(v(-0.45, 0.8, 0.5)), color: v(2.1, 1.95, 1.7), sky: v(0.36, 0.42, 0.52), ground: v(0.16, 0.15, 0.16) }
-    if jump < 0.999 {
-        let drift = g.time * 0.004
-        match g.scenery {
-            0 => { halo = v(-300.0, -3130.0, -900.0); size = 3000.0; draws.push(far_body(a, "earth", spin(halo, size, drift + 0.4, 0.9))) }
-            1 => {
-                halo = v(-3600.0, -1900.0, -6400.0); size = 2700.0
-                draws.push(far_body(a, "earth", spin(halo, size, drift + 2.0, 0.5)))
-                draws.push(far_body(a, "rock", spin(v(5200.0, 1300.0, -4200.0), 420.0, 0.4, 0.2)))
-            }
-            2 => {
-                halo = v(1700.0, -2900.0, -2700.0); size = 2700.0; air = v(1.0, 0.48, 0.22)
-                light.color = v(2.3, 1.7, 1.25); light.sky = v(0.42, 0.36, 0.40)
-                draws.push(far_body(a, "ross", spin(halo, size, drift, 0.35)))
-            }
-            _ => {
-                let k = g.scenery.to_f64()
-                halo = v(6000.0 - 2600.0 * k, -2600.0, -5200.0 + 700.0 * k); size = 1500.0; air = if g.scenery == 4 { v(0.5, 0.9, 0.7) } else { v(0.8, 0.6, 1.0) }
-                draws.push(far_body(a, "ross", spin(halo, size, drift + k * 2.0, k)))
-                for i in 0..26u64 {
-                    let q = v(noise(v(i.to_f64() * 3.7, k, 0.5)) - 0.5, noise(v(i.to_f64() * 2.3, 9.0, k)) - 0.62, noise(v(4.0, i.to_f64() * 5.1, k)) - 0.5)
-                    let c = add(v(37.0, 0.0, 0.0), scale(q, 420.0))
-                    if long(sub(c, v(37.0, 0.0, 0.0))) < 62.0 { continue }
-                    draws.push(Draw { body: body_of(a, "rock"), range: 0, bones: bones_of(spin(c, 3.0 + 14.0 * noise(v(i.to_f64() * 9.1, 1.0, 2.0)), g.time * 0.02 + i.to_f64(), i.to_f64())), far: false, ghost: 0.0, shadow: false, whole: true, ink: 0.0 })
-                }
-                draws.push(whole(a, "miner", 0, stand(v(62.0 + 4.0 * std.f64.sin(g.time * 0.2), 6.0, 22.0), 0.6 + 0.2 * std.f64.sin(g.time * 0.3))))
-            }
+    // the light: of the star that is near; over the open decks a lamp of ours, so one sees where one walks
+    let shine = shine_on(g.sky, g.helm)
+    let paint = mix(v(1.0, 0.94, 0.84), shine.color, 0.45)
+    let light = Light { sun: unit(v(-0.45, 0.8, 0.5)), color: scale(paint, 2.1), sky: v(0.36, 0.42, 0.52), ground: v(0.16, 0.15, 0.16) }
+    if outside { light.sun = shine.way; light.color = scale(paint, 2.2 * shine.power) }
+    // where the survey works: rocks round the ship, and a miner among them
+    if stands.is_none() && g.mission.campaign && g.helm.landed {
+        let k = (g.mission.voyage % 6).to_f64()
+        for i in 0..26u64 {
+            let q = v(noise(v(i.to_f64() * 3.7, k, 0.5)) - 0.5, noise(v(i.to_f64() * 2.3, 9.0, k)) - 0.62, noise(v(4.0, i.to_f64() * 5.1, k)) - 0.5)
+            let c = add(v(37.0, 0.0, 0.0), scale(q, 420.0))
+            if long(sub(c, v(37.0, 0.0, 0.0))) < 62.0 || (std.f64.abs(c.x - 37.0) < 40.0 && std.f64.abs(c.y) < 50.0) { continue }
+            draws.push(Draw { body: body_of(a, "rock"), range: 0, bones: bones_of(spin(c, 3.0 + 14.0 * noise(v(i.to_f64() * 9.1, 1.0, 2.0)), g.time * 0.02 + i.to_f64(), i.to_f64())), ghost: 0.0, shadow: false, whole: true, ink: 0.0, unseen: false })
         }
+        draws.push(whole(a, "miner", 0, stand(v(62.0 + 4.0 * std.f64.sin(g.time * 0.2), 6.0, 22.0), 0.6 + 0.2 * std.f64.sin(g.time * 0.3))))
     }
     let lamps: Vec<Lamp> = []
     if !outside {
@@ -485,19 +777,308 @@ fn picture_of(mut g: Game, a: Assets, aspect: f64, dt: f64) -> Picture {
     }
     let flash = 0.0
     let fade = 0.0
-    let shield = 0.0
     if g.flight is .Some(f) {
-        if f.jump {
-            flash = 0.85 * (1.0 - sat(std.f64.abs(f.t - 0.362) / 0.022)) + 0.85 * (1.0 - sat(std.f64.abs(f.t - 0.722) / 0.022))
-            shield = ease((f.t - 0.20) / 0.08) * (1.0 - ease((f.t - 0.76) / 0.08))
-        } else { fade = 1.0 - sat(std.f64.abs(f.t - 0.55) / 0.045) }
-        fade = std.f64.max(fade, std.f64.max(1.0 - sat(f.t / 0.025), 1.0 - sat((1.0 - f.t) / 0.025)))
-        light.color = mix(light.color, v(0.7, 1.5, 2.1), jump * 0.8)
+        match f.part {
+            .Leave => fade = 1.0 - sat(f.t / 0.3)
+            .Dock => fade = 1.0 - sat(f.t / 0.6)
+            .Fly => fade = if f.leaves { 0.0 } else { 1.0 - sat(f.t / 0.3) }
+        }
+    }
+    let shields: Vec<Shield> = []
+    let (bow, stern) = shields_of(g)
+    let thin = if own { 0.4 } else { 1.0 }
+    if outside || own {
+        for q in [(bow, moved(v(37.0, 1.0, 45.0))), (stern, stand(v(37.0, 1.0, -46.0), std.f64.PI))] {
+            let s = shield_light(q.0) * thin
+            if s > 0.004 { shields.push(Shield { at: bones_of(join(q.1, Place { x: v(24.0, 0.0, 0.0), y: v(0.0, 17.0, 0.0), z: v(0.0, 0.0, -20.0), o: v(0.0, 0.0, 0.0) })), strength: s, age: q.0 }) }
+        }
+    }
+    // the fire of the engines, seen from outside, and its light on the hull
+    let flames: Vec<Flame> = []
+    if outside && !g.picking && g.burn > 0.01 {
+        for q in ENGINES {
+            let o = v(37.0 + q[0], q[1], q[2])
+            let wide = q[3]
+            let len = wide * (1.5 + 12.0 * g.burn * g.burn)
+            flames.push(Flame { at: bones_of(Place { x: v(wide, 0.0, 0.0), y: v(0.0, wide, 0.0), z: v(0.0, 0.0, 0.0 - len), o }), strength: 0.25 + 1.5 * g.burn, halo: false, seed: q[0] })
+            // the glare round the nozzle, for who looks into it
+            let to = unit(sub(eye.at, o))
+            let open_ = sat(0.25 - to.z * 1.2)
+            let big = wide * (2.2 + 3.0 * g.burn)
+            if open_ > 0.01 { flames.push(Flame { at: bones_of(Place { x: scale(eye.right, big), y: scale(eye.up, big), z: eye.back, o: add(o, add(scale(to, wide * 0.8), v(0.0, 0.0, -0.4))) }), strength: open_ * (0.12 + 0.85 * g.burn), halo: true, seed: q[0] }) }
+            if wide > 1.0 { lamps.push(Lamp { at: add(o, v(0.0, 0.0, -2.0)), reach: 9.0 + 13.0 * g.burn, color: scale(v(0.35, 0.85, 1.25), 2.6 * g.burn) }) }
+        }
+        if at_helm(g) && g.helm.ahead < 0.0 { // backwards: the small ones in the prongs of the bow
+            for s in [-1.0f64, 1.0] { flames.push(Flame { at: bones_of(Place { x: v(0.5, 0.0, 0.0), y: v(0.0, 0.5, 0.0), z: v(0.0, 0.0, 6.5), o: v(37.0 + s * 6.5, -0.2, 35.1) }), strength: 1.1 * g.helm.guard_aft, halo: false, seed: s }) }
+        }
+    }
+    // what the planet below throws back on the hull
+    let bounce_way = v(0.0, -1.0, 0.0)
+    let bounce = v(0.0, 0.0, 0.0)
+    if outside && g.sky.kind[g.helm.near_body] == PLANET {
+        let i = g.helm.near_body
+        let to = towards(g.sky, g.helm, i)
+        let u = unit(to)
+        bounce_way = v(dot(u, face.x), dot(u, face.y), dot(u, face.z))
+        let size = g.sky.r[i] / std.f64.max(long(to), 1e-30)
+        bounce = scale(g.sky.color[i], 1.1 * std.f64.min(1.0, size * size * 2.0) * sat(0.45 - 0.75 * dot(bounce_way, shine.way)))
     }
     Picture {
-        eye, light, lamps, draws, cut: !outside, player: p, focus: if outside { v(20.0, 0.0, 0.0) } else { p }, reach: if outside { 66.0 } else { 19.0 },
-        halo, halo_size: size, halo_color: air, jump, shield, shield_at: bones_of(join(stand(v(37.0, 1.0, -46.0), std.f64.PI), Place { x: v(24.0, 0.0, 0.0), y: v(0.0, 17.0, 0.0), z: v(0.0, 0.0, -20.0), o: v(0.0, 0.0, 0.0) })),
-        shield_body: body_of(a, "dome"), fade, flash, dim: if g.picking { 0.25 } else { 0.0 }, time: g.time, ink: 1.0, station: shift
+        eye, light, lamps, draws, cut: !outside && !own, player: p, focus: if outside { v(20.0, 0.0, 0.0) } else { p }, reach: if outside { 66.0 } else { 19.0 },
+        flare: shine.flare, sun_way: shine.way, shields, shield_body: body_of(a, "dome"), flames, flame_body: body_of(a, "jet"), halo_body: body_of(a, "halo"), rich: outside, bounce_way, bounce, board: .None, fade, flash, dim: if g.over { 0.45 } else if g.picking { 0.25 } else { 0.0 }, time: g.time, ink: 1.0, station: stands, station_cut: shift.is_some()
     }
 }
-fn far_body(a: Assets, name: str, q: Place) -> Draw { Draw { body: body_of(a, name), range: 0, bones: bones_of(q), far: true, ghost: 0.0, shadow: false, whole: true, ink: 0.0 } }
+
+test "one is played, and that one is the captain; the first person view looks ahead from the head" {
+    provide { std.sys.Host } {
+        let b = read_book()?
+        let station = read_shape(std.sys.Fs.read_text("models/station.3draft")?, false, true)?
+        let g = new_game(b, new_world(station.marks, station.marks.len()), read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?, 7)
+        g.pick = actor_index(g.book, "wyoming.bar-owner")
+        begin(mut g)
+        assert g.politics.captain == g.pick && g.hero == g.pick && !g.politics.issues.any({ e => e.actor == g.hero })
+        // another one takes over where the first stood
+        g.me.at = v(5.0, 0.0, 0.5)
+        g.pick = actor_index(g.book, "crew.pilot")
+        begin(mut g)
+        assert g.politics.captain == g.pick && g.hero == g.pick && here(g).x == 5.0
+        // the same one again changes nothing
+        g.politics.authority = 71
+        begin(mut g)
+        assert g.politics.authority == 71
+        g.me.yaw = std.f64.HALF_PI
+        change_view(mut g)
+        let (from, to) = camera_goal(g)
+        assert g.inside && from.y > 1.5 && std.f64.abs(from.x - 5.0) < 1e-9 && to.x - from.x > 0.99
+        g.keys[26] = true
+        for _ in 0..50u64 { update(mut g, 0.02) }
+        assert here(g).x > 6.0 && std.f64.abs(here(g).z - 0.5) < 0.05
+    }
+}
+
+test "a captain who is voted out ends the game, and the next one starts afresh" {
+    provide { std.sys.Host } {
+        let b = read_book()?
+        let station = read_shape(std.sys.Fs.read_text("models/station.3draft")?, false, true)?
+        let ship = read_shape(std.sys.Fs.read_text("models/ship.3draft")?, false, true)?
+        let marks = station.marks.clone()
+        for m in ship.marks { marks.push(m.clone()) }
+        let g = new_game(b, new_world(marks, station.marks.len()), read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?, 7)
+        g.en = true
+        begin(mut g)
+        g.politics.authority = 0
+        g.politics.crisis = 100
+        watch_pressure(mut g.politics)
+        let m = g.politics.issues.find_index({ e => e.kind == "mutiny" }) ?? 99
+        let who = g.politics.issues[m].actor
+        let i = g.people.find_index({ n => n.actor == who }) ?? 99
+        assert i < g.people.len()
+        open_talk(mut g, i)
+        accept(mut g, offers(g).find_index({ o => o.id == "resign" }) ?? 99)
+        assert g.over && g.contact.is_none() && g.politics.captain != g.hero
+        let at_ = here(g).x
+        g.keys[26] = true
+        for _ in 0..20u64 { update(mut g, 0.02) }
+        assert here(g).x == at_
+        restart(mut g)
+        assert !g.over && g.picking && !g.started && g.en && g.mission.index == 0 && !g.politics.replaced && !g.keys[26]
+        g.pick = who
+        begin(mut g)
+        assert g.politics.captain == who && g.hero == who && !g.over
+    }
+}
+
+test "Wyoming stands where it is in space: behind the ship after casting off, and there again for who comes back" {
+    provide { std.sys.Host } {
+        let b = read_book()?
+        let station = read_shape(std.sys.Fs.read_text("models/station.3draft")?, false, true)?
+        let ship = read_shape(std.sys.Fs.read_text("models/ship.3draft")?, false, true)?
+        let marks = station.marks.clone()
+        for m in ship.marks { marks.push(m.clone()) }
+        let g = new_game(b, new_world(marks, station.marks.len()), read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?, 7)
+        begin(mut g)
+        for i in 0..g.book.steps.len() { if g.book.steps[i].id == "launch" { g.mission.index = i; g.mission.step = g.book.steps[i].clone() } }
+        take_off(mut g)
+        let last = home()
+        while !at_helm(g) { if station_place(g) is .Some(o) { last = o }; update(mut g, 0.01) }
+        // no leap between the picture of casting off and the open space
+        let now = station_place(g) ?? home()
+        assert long(sub(now.o, last.o)) < 1.5 && long(sub(now.x, last.x)) < 1e-6 && now.o.z < -100.0
+        // out of sight at the Moon
+        put_over(g.sky, mut g.helm, body_named(g.sky, "Moon") ?? 0)
+        assert station_place(g).is_none()
+        // and back: the ship stops by it, with the station ahead
+        g.mission.launched = true
+        g.flight = .None
+        g.mission.flying = false
+        for q in g.book.steps { if q.kind == "talk" { g.mission.step = q.clone() } } // (nothing that would dock the ship)
+        take_off(mut g)
+        aim_at(mut g.helm, g.sky.port)
+        go_there(mut g)
+        let steps: u64 = 0
+        while !g.helm.landed && steps < 6000 { update(mut g, 0.02); steps += 1 }
+        let there = station_place(g) ?? home()
+        let ahead = sub(at(there, v(-7.0, 2.0, -4.0)), SHIP_MIDDLE)
+        assert g.helm.landed
+        assert ahead.z > 120.0
+        assert long(ahead) < 290.0
+        assert std.f64.abs(long(there.x) - 1.0) < 1e-9
+        // straight at it by hand: held off
+        let_go(mut g.helm)
+        aim_at(mut g.helm, g.sky.port)
+        g.helm.braking = false
+        change_level(mut g.helm, 4.0, 0.0, 0.0)
+        let least = 1e9
+        for _ in 0..2000u64 { update(mut g, 0.02); let q = station_place(g) ?? home(); least = std.f64.min(least, long(sub(at(q, v(-7.0, 2.0, -4.0)), SHIP_MIDDLE))) }
+        assert least > CLEAR - 1.0
+    }
+}
+
+test "a game may start aboard: by the wheel of the moored ship, ready to cast off, and the station can still be reached" {
+    provide { std.sys.Host } {
+        let b = read_book()?
+        let station = read_shape(std.sys.Fs.read_text("models/station.3draft")?, false, true)?
+        let ship = read_shape(std.sys.Fs.read_text("models/ship.3draft")?, false, true)?
+        let marks = station.marks.clone()
+        for m in ship.marks { marks.push(m.clone()) }
+        let g = new_game(b, new_world(marks, station.marks.len()), read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?, 7)
+        g.on_ship = true
+        begin(mut g)
+        let p = here(g)
+        assert aboard(p) && at_seat(g) && g.mission.step.id == "launch"
+        assert docked(g.mission) && can_cross(g.mission)
+        assert legal(g.world, p.x, p.z, true) && legal(g.world, p.x + 0.5, p.z, true)
+        // another captain on the way: nobody is put back to the start
+        g.me.at = v(22.0, 0.0, 6.0)
+        g.pick = if g.hero == 0 { 1 } else { 0 }
+        begin(mut g)
+        assert here(g).x == 22.0
+        g.me.at = p
+        take_off(mut g)
+        assert g.flight.is_some() && g.mission.flying
+        // a new game keeps the choice, and the other one starts on Wyoming
+        restart(mut g)
+        assert g.on_ship && g.mission.index == 0
+        g.on_ship = false
+        begin(mut g)
+        assert !aboard(here(g)) && g.mission.index == 0
+    }
+}
+
+test "a free flight ends at the dock too: over to the station, back, and off again, and the mission waits" {
+    provide { std.sys.Host } {
+        let b = read_book()?
+        let station = read_shape(std.sys.Fs.read_text("models/station.3draft")?, false, true)?
+        let ship = read_shape(std.sys.Fs.read_text("models/ship.3draft")?, false, true)?
+        let marks = station.marks.clone()
+        for m in ship.marks { marks.push(m.clone()) }
+        let g = new_game(b, new_world(marks, station.marks.len()), read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?, 7)
+        begin(mut g)
+        for i in 0..g.book.steps.len() { if g.book.steps[i].id == "survey" { g.mission.index = i; g.mission.step = g.book.steps[i].clone() } }
+        g.mission.launched = true
+        g.mission.boarded = true
+        g.me.at = seat_of(g.world)
+        assert !docked(g.mission) && g.mission.step.id == "survey"
+        for by_hand in [true, false] {
+            put_over(g.sky, mut g.helm, body_named(g.sky, "Moon") ?? 0)
+            take_off(mut g)
+            dock_here(mut g)
+            assert at_helm(g) // (too far)
+            aim_at(mut g.helm, g.sky.port)
+            go_there(mut g)
+            if !by_hand { stand_up(mut g) }
+            let steps: u64 = 0
+            while !docked(g.mission) && steps < 6000 {
+                update(mut g, 0.02)
+                steps += 1
+                if by_hand && at_helm(g) && g.helm.landed { assert can_dock(g); dock_here(mut g) }
+            }
+            assert g.flight.is_none() && g.run.is_none() && docked(g.mission) && can_cross(g.mission) && g.mission.step.id == "survey"
+            assert station_shift(g).is_some() && long(towards(g.sky, g.helm, g.sky.port)) == 0.0
+            // over to the station: the mark shows the way back through the airlock
+            g.me.at = v(22.0, 0.0, 6.0)
+            for _ in 0..50u64 { update(mut g, 0.02) }
+            assert (goal_spot(g) ?? home().o).x == 28.0 && g.gate > 0.5
+            // and off again
+            g.me.at = seat_of(g.world)
+            take_off(mut g)
+            assert !g.mission.moored && !docked(g.mission) && !can_cross(g.mission)
+            stop_ship(mut g)
+            update(mut g, 0.02)
+            assert at_helm(g) && station_shift(g).is_none() && station_place(g).is_some()
+            leave_helm(mut g)
+            assert g.flight.is_none()
+        }
+        // moored while the mission calls for home: that way is done at the wheel
+        g.mission.campaign = true
+        g.mission.moored = true
+        g.mission.step = stage(g.book, "return-flight")
+        take_off(mut g)
+        assert g.flight.is_none() && !g.mission.moored && g.mission.step.id == "return-dock" && docked(g.mission) && can_cross(g.mission)
+    }
+}
+
+test "the captain flies to the target of the mission, the way back leads to the dock, and the helm can be left" {
+    provide { std.sys.Host } {
+        let b = read_book()?
+        let station = read_shape(std.sys.Fs.read_text("models/station.3draft")?, false, true)?
+        let ship = read_shape(std.sys.Fs.read_text("models/ship.3draft")?, false, true)?
+        let marks = station.marks.clone()
+        for m in ship.marks { marks.push(m.clone()) }
+        let g = new_game(b, new_world(marks, station.marks.len()), read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?, 7)
+        begin(mut g)
+        take_off(mut g)
+        assert g.flight.is_none() // (docked, and no flight in the mission yet)
+        for i in 0..g.book.steps.len() { if g.book.steps[i].id == "launch" { g.mission.index = i; g.mission.step = g.book.steps[i].clone() } }
+        take_off(mut g)
+        assert g.mission.flying && station_shift(g).is_some()
+        leave_helm(mut g)
+        assert g.flight.is_some()
+        for _ in 0..400u64 { update(mut g, 0.02) }
+        assert at_helm(g) && station_shift(g).is_none() && g.helm.speed == 0.0
+        assert g.helm.target.is_some()
+        // up from the wheel on the way: the ship goes on, and one walks about in it
+        g.me.at = seat_of(g.world)
+        stand_up(mut g)
+        assert g.flight.is_none() && g.run.is_some() && g.helm.auto && g.mission.flying && station_shift(g).is_none()
+        for _ in 0..100u64 { update(mut g, 0.02) }
+        assert g.helm.speed > 0.0 && g.run.is_some()
+        g.inside = true
+        g.yaw = 0.0
+        g.keys[26] = true
+        g.me.at.x += 1.2 // (past the chair)
+        let z = here(g).z
+        for _ in 0..60u64 { update(mut g, 0.02) }
+        assert here(g).z < z - 1.5 && g.helm.speed > 0.0
+        g.keys[26] = false
+        g.inside = false
+        // and back again
+        take_off(mut g)
+        assert at_helm(g) && g.run.is_none() && g.helm.auto && g.mission.flying
+        change_level(mut g.helm, 9.0, 0.0, 0.0)
+        assert !g.helm.auto
+        for _ in 0..20u64 { update(mut g, 0.02) }
+        assert g.helm.guard > 0.8 && g.helm.guard_aft < 0.1
+        stand_up(mut g)
+        let steps: u64 = 0
+        while g.run.is_some() && steps < 6000 { update(mut g, 0.02); steps += 1 }
+        assert g.flight.is_none() && g.run.is_none() && g.mission.launched && !docked(g.mission) && g.sky.bodies[g.helm.near_body].n == "Moon"
+        // a free flight, and out of it again
+        take_off(mut g)
+        assert at_helm(g) && !g.mission.flying
+        change_level(mut g.helm, -5.0, 0.0, 0.0)
+        for _ in 0..60u64 { update(mut g, 0.02) }
+        assert g.helm.guard_aft > 0.8 && g.helm.guard < 0.2 && shields_of(g).1 < 2.0
+        leave_helm(mut g)
+        assert g.flight.is_none()
+        // home with the drive, on foot: the docking comes by itself
+        g.mission.campaign = true
+        g.mission.step = stage(g.book, "return-flight")
+        g.me.at = seat_of(g.world) // (who stands on the station has already left the ship)
+        take_off(mut g)
+        go_there(mut g)
+        stand_up(mut g)
+        for _ in 0..4500u64 { update(mut g, 0.02) }
+        assert g.flight.is_none() && docked(g.mission) && g.mission.step.id == "return-dock" && long(towards(g.sky, g.helm, g.sky.port)) < 1e-14
+    }
+}

@@ -44,11 +44,11 @@ end
 // lining: a skirting and a cap line on the inner side (s = 1: towards +)
 def linx $A x0 x1 z s
   box dark (x0+x1)/2 0 z+s*0.15 x1-x0 0.22 0.06
-  box $A (x0+x1)/2 2.2 z+s*0.15 x1-x0 0.12 0.06
+  box $A (x0+x1)/2 2.21 z+s*0.15 x1-x0 0.12 0.06
 end
 def linz $A z0 z1 x s
   box dark x+s*0.15 0 (z0+z1)/2 0.06 0.22 z1-z0
-  box $A x+s*0.15 2.2 (z0+z1)/2 0.06 0.12 z1-z0
+  box $A x+s*0.15 2.21 (z0+z1)/2 0.06 0.12 z1-z0
 end
 // a wall with a band of windows
 def winx $A x0 x1 z n
@@ -57,7 +57,7 @@ def winx $A x0 x1 z n
   for i 0 n+1
     box $A x0+0.09+(x1-x0-0.18)*i/n 1 z 0.18 1.2 0.24
   end
-  box glass (x0+x1)/2 1 z x1-x0-0.1 1.2 0.05
+  box glass (x0+x1)/2 1.01 z x1-x0-0.1 1.18 0.05
 end
 def winz $A z0 z1 x n
   turn y 90
@@ -68,7 +68,7 @@ end
 def doorway $A x z d
   box $A x-1.06 0 z 0.32 2.6 d
   box $A x+1.06 0 z 0.32 2.6 d
-  box $A x 2.35 z 2.44 0.65 d
+  box $A x 2.35 z 2.44 0.66 d
   box amber x-0.86 0.3 z 0.05 1.7 d*0.5
   box amber x+0.86 0.3 z 0.05 1.7 d*0.5
   box yellow x 0.005 z 1.8 0.02 d
@@ -78,10 +78,10 @@ def doorwayz $A x z d
     doorway $A 0 0 d
   end
 end
-// ---- floors: tiles in three shades on a slab
+// ---- floors: tiles in three shades on a slab; 4 mm under y = 0, so what stands on them shares no plane with them
 def deck $A x0 z0 x1 z1 nx nz
   box dark (x0+x1)/2 0-0.35 (z0+z1)/2 x1-x0 0.33 z1-z0
-  plates $A x0 0-0.02 z1 x1-x0 0 0 0 0 z0-z1 nx nz 0.02 0.02
+  plates $A x0 0-0.024 z1 x1-x0 0 0 0 0 z0-z1 nx nz 0.02 0.02
 end
 def hazard x0 x1 z d
   let n floor((x1-x0)/0.5)
@@ -99,8 +99,8 @@ def crate $A x z s r
   at x 0 z r
     box $A 0 0 0 s s*0.8 s 0.04
     box iron 0 s*0.3 0 s+0.05 0.09 s+0.05
-    box dark s*0.3 0 0 0.09 s*0.82 s+0.04
-    box dark 0-s*0.3 0 0 0.09 s*0.82 s+0.04
+    box dark s*0.3 0.01 0 0.09 s*0.82-0.01 s+0.04
+    box dark 0-s*0.3 0.01 0 0.09 s*0.82-0.01 s+0.04
   end
 end
 def drum $A x z
@@ -196,7 +196,7 @@ def shelf $A x z w r
       box $A 0 0.15+i*0.6 0 w 0.05 0.45
     end
     mirror x
-      box iron w/2 0 0 0.06 2.1 0.45
+      box iron w/2 0 0 0.06 2.1 0.47
     end
   end
 end
@@ -246,7 +246,7 @@ def mast x y z h
   cyl steel y x y z 0.09 h*0.6 6 0.06
   cyl steel y x y+h*0.6 z 0.04 h*0.4 5 0.015
   box cream x y+h*0.35 z+0.1 0.3 0.5 0.2 0.03
-  box dark x y+h*0.55 z-0.08 0.16 0.3 0.14
+  box dark x y+h*0.55 z-0.08 0.16 0.31 0.14
 end
 def tank $A x y z r h
   cyl $A y x y z r*0.8 h*0.14 12 r

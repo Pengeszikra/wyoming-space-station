@@ -3,7 +3,7 @@
 5% adventures started on. Wyoming space station and fare beyond. Powered by Blood 🩸 programming language
 
 A [Five Percent Quest](https://github.com/Pengeszikra/five-p-quest) térbeli változata: a Wyoming WU–3463 űrállomás legénysége és a 7-es Kvadráns útja.
-A program Blood nyelven íródott. Az ablakot (SDL2) és a videokártyát (OpenGL 3.3) közvetlenül Bloodból hívja, nincs benne JavaScript és C sem. A kártyán futó árnyalók GLSL-ben vannak (`src/shaders.blood`).
+A program Blood nyelven íródott. Az ablakot (SDL2) és a videokártyát (OpenGL 3.3) közvetlenül Bloodból hívja, nincs benne JavaScript és C sem. A kártyán futó árnyalók GLSL-ben vannak (`src/shaders.blood`, `src/deepshaders.blood`).
 
 ![A 7Q leválik a Wyomingról](docs/launch.jpg)
 
@@ -25,12 +25,41 @@ A programot a saját mappájából indítsd, mert onnan olvassa a `models` és a
 | --- | --- |
 | WASD, nyilak, Shift | Járás, futás |
 | Egér húzása, Q, görgő | Kamera, közelítés |
+| V | Belső nézet és vissza, a parancsnoki állásban is; ott az egér a tekintet, a kattintás beszélgetést kezd |
 | E | Beszélgetés, parancsnoki állás |
-| 1 2 3 | Váltás a szereplők között, beszélgetés közben válasz |
+| 1 2 3 | Beszélgetés közben válasz |
 | R, M, P | Rádió, térkép, fedélzeti politika |
-| C, L | Új szereplők, magyar / English |
+| C, L | Új kapitány, magyar / English |
 | F11, F12 | Teljes képernyő, képernyőkép |
-| Szóköz | Repülés átugrása |
+
+A parancsnoki állásnál (E) te vezeted a hajót:
+
+| Billentyű | Mit csinál |
+| --- | --- |
+| W, S | Sebességfokozat előre, hátra (a pajzs az orron vagy a taton áll, bekapcsoláskor felvillan) |
+| A, D, R, F | Oldalra, fel, le |
+| Egér húzása, nyilak, [ ] | A hajó fordítása, bedöntése |
+| Jobb gomb húzása, görgő | Körülnézés, távolság |
+| T, Tab, Enter | Cél: ami középen van, a következő, vagy keresés név szerint |
+| X | SNP-hajtás: a hajó magától a célhoz repül |
+| E | Felállás menet közben, ha van cél; a hajó tart tovább, te közben járkálhatsz |
+| G | Dokkolás a Wyoming mellett (700 m-en belül), szabad repülésből is |
+| 0 (nulla) | Keringés a cél körül |
+| K, O | Csillagképek, bolygópályák |
+| Szóköz | Állj; leválás és dokkolás átugrása |
+| Esc | A cél elengedése, aztán vissza a hídra |
+
+## Az égbolt
+
+5149 égitest a Spider Paint `deepsky` modelljéből, a valódi helyén: 3239 csillag, 510 bolygó, hold és exobolygó, 1000 galaxis és 400 fekete lyuk, a Holdtól 33,8 milliárd fényévig.
+A repülés a Spider Paint `vehicle: starship` módja: egy fokozat annál nagyobb sebesség, minél messzebb van a legközelebbi égitest, a cél előtt pedig a hajó magától fékez.
+A Wyoming is ott van a helyén, valódi méretben, 2867 km-rel a Föld felett: bármikor visszarepülhetsz hozzá.
+A távolságok pontosak. A fekete lyukak mérete jelképes, felnagyított.
+
+Egyetlen szereplővel játszol: akit a 64 közül választasz, az a kinevezett kapitány.
+A kezdőképernyőn a Kezdés sorban választhatsz: a Wyomingon indulsz, vagy egyből az űrhajóban, a parancsnoki állás mellett, leválásra készen.
+Az utóbbit a `./wyoming --ship` előre be is jelöli.
+Ha a legénység leváltja, vége a játéknak, és új kapitánnyal kezdheted elölről.
 
 ## Ami a kétdimenziós játékból megmaradt
 
@@ -48,7 +77,7 @@ A Groq-párbeszéd kimaradt, a beszélgetés a helyi válaszokkal megy. Az áll�
 | `models/*.3draft` | A modellek, 3Draft 3-as formátum |
 | `models/recipes/*.kit` | Amiből az állomás, a hajó és a robotok készülnek |
 | `models/cast.json`, `models/cast/` | A 48 ember és a 8 android, a Spider Paint karaktergenerátorának szavaival, csontvázzal |
-| `data/` | A történet (`story.json`) és a betűk |
+| `data/` | A történet (`story.json`), az égbolt (`deepsky.json`, a `make-deepsky.py` készíti) és a betűk |
 
 A modelleket a [bloo3D-ray](https://github.com/Pengeszikra/bloo3D-ray) `figures-and-kit` ága készíti. Újraépítésük:
 
@@ -68,7 +97,7 @@ blood test                    # küldetéslánc, politika, minden hely gyalog el
 
 ## English
 
-A walkable 3D version of Five Percent Quest, written in Blood with SDL2 and OpenGL called directly, without JavaScript or C. Build with `blood build --release -o wyoming` and run `./wyoming` in this folder. Press L for English, H for help.
+A walkable 3D version of Five Percent Quest, written in Blood with SDL2 and OpenGL called directly, without JavaScript or C. Build with `blood build --release -o wyoming` and run `./wyoming` in this folder. You play one of the 64 characters, who is appointed captain; if the crew replaces them, the game is over and you pick a new one. Press L for English, V for the first person view, H for help.
 
 ## Licenc
 

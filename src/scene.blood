@@ -48,6 +48,35 @@ fn face_way(pts: Vec<V>, f: Vec<u64>) -> V {
     for k in 2..f.len() { n = add(n, cross(sub(pts[f[k - 1]], pts[f[0]]), sub(pts[f[k]], pts[f[0]]))) }
     unit(n)
 }
+/// A face as triangles. A fan is right only while no corner points inwards; otherwise the ears are cut off one by one.
+fn triangles(pts: Vec<V>, f: Vec<u64>, n: V) -> Vec<[u64; 3]> {
+    let out: Vec<[u64; 3]> = []
+    let left = f.clone()
+    while left.len() > 3 {
+        let m = left.len()
+        let bent = false
+        let ear: Option<u64> = .None
+        for i in 0..m {
+            let a = pts[left[i]]
+            let b = pts[left[(i + 1) % m]]
+            let c = pts[left[(i + 2) % m]]
+            if dot(cross(sub(b, a), sub(c, b)), n) < -1e-9 { bent = true; continue }
+            if ear.is_some() { continue }
+            let clear = true
+            for k in 3..m {
+                let p = pts[left[(i + k) % m]]
+                if dot(cross(sub(b, a), sub(p, a)), n) > -1e-9 && dot(cross(sub(c, b), sub(p, b)), n) > -1e-9 && dot(cross(sub(a, c), sub(p, c)), n) > -1e-9 { clear = false }
+            }
+            if clear { ear = .Some((i + 1) % m) }
+        }
+        let .Some(e) = ear else { break }
+        if !bent { break }
+        out.push([left[(e + m - 1) % m], left[e], left[(e + 1) % m]])
+        let _ = try left.remove(e)
+    }
+    for k in 2..left.len() { out.push([left[0], left[k - 1], left[k]]) }
+    out
+}
 fn mill(x: f64) -> u64 { (std.f64.round(x * 1000.0) + 1048576.0).to_u64() & 2097151 }
 fn weld_key(p: V) -> u64 {
     (mill(p.x) << 42) | (mill(p.y) << 21) | mill(p.z)
@@ -59,6 +88,13 @@ fn push_corner(mut out: std.bytes.Bytes, p: V, n: V, c: Paint, kind: u8, h: Hold
     out.push_bytes(tail)
 }
 
+/// The layers of a figure's clothes share a few planes (hems, collars, the strap of a watch): 2 or 3 mm part them.
+fn layer_shift(name: str) -> V {
+    if name.starts_with("outer") { return v(0.0, -0.002, -0.003) }
+    if name == "watch" { return v(0.0, -0.003, 0.0) }
+    if name.starts_with("sleeve") { return v(if name.ends_with(".L") { -0.002 } else { 0.002 }, 0.0, 0.0) }
+    v(0.0, 0.0, 0.0)
+}
 /// `group` says which range an object belongs to; `ink`: with the lines of its folds.
 fn read_shape(text: str, ink: bool, roofs: bool) -> Shape fails { BadScene } {
     let file = std.json.decode<FileScene>(text) catch { _ => fail BadScene { why: "not a scene" } }
@@ -80,7 +116,8 @@ fn read_shape(text: str, ink: bool, roofs: bool) -> Shape fails { BadScene } {
     for o in file.objects {
         let set: u64 = if roofs && o.name == "roof" { 1 } else { 0 }
         let pts: Vec<V> = []
-        for i in 0..(o.mesh.pos.len() / 3) { pts.push(v(o.mesh.pos[3 * i], o.mesh.pos[3 * i + 1], o.mesh.pos[3 * i + 2])) }
+        let shift = if rigged { layer_shift(o.name) } else { v(0.0, 0.0, 0.0) }
+        for i in 0..(o.mesh.pos.len() / 3) { pts.push(add(v(o.mesh.pos[3 * i], o.mesh.pos[3 * i + 1], o.mesh.pos[3 * i + 2]), shift)) }
         let low = v(1e9, 1e9, 1e9)
         let high = v(-1e9, -1e9, -1e9)
         for p in pts {
@@ -169,8 +206,8 @@ fn read_shape(text: str, ink: bool, roofs: bool) -> Shape fails { BadScene } {
                 let key = if a < b { (a << 32) | b } else { (b << 32) | a }
                 if known.lookup(key) is .Some(j) { if folds[j].times == 1 { kind = 255 } }
             }
-            for k in 2..f.len() {
-                for q in [f[0], f[k - 1], f[k]] {
+            for t in triangles(pts, f, n) {
+                for q in t {
                     if c.a < 255 { push_corner(mut glass[set], pts[q], n, c, kind, holds[q]) }
                     else { push_corner(mut solid[set], pts[q], n, c, kind, holds[q]) }
                 }
@@ -199,4 +236,18 @@ test "a box has twelve ink lines and twelve triangles" {
     let s = read_shape(text, true, false)?
     assert s.ranges[0].line_count == 12 && s.ranges[0].count == 36 && s.ranges[0].glass_count == 0
     assert s.hi.x == 1.0 && s.lo.y == 0.0
+}
+
+test "a hollow face is cut into triangles that lie inside it" {
+    // an L: the fan from its first corner would run across the notch
+    let pts: Vec<V> = [v(2.0, 1.0, 0.0), v(1.0, 1.0, 0.0), v(1.0, 2.0, 0.0), v(0.0, 2.0, 0.0), v(0.0, 0.0, 0.0), v(2.0, 0.0, 0.0)]
+    let f: Vec<u64> = [0, 1, 2, 3, 4, 5]
+    let sum = 0.0
+    let t = triangles(pts, f, v(0.0, 0.0, 1.0))
+    for q in t {
+        let a = cross(sub(pts[q[1]], pts[q[0]]), sub(pts[q[2]], pts[q[0]])).z / 2.0
+        assert a > -1e-9
+        sum += a
+    }
+    assert t.len() == 4 && std.f64.abs(sum - 3.0) < 1e-9
 }
