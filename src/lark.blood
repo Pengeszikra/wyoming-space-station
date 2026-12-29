@@ -1,0 +1,231 @@
+namespace wyoming
+
+// The LARK-4C, the lander of Wyoming, and hangar W-03, where it stands. Its own metres: the bow is +z, the deck is y = 0 (models/recipes/lark.kit).
+const LARK_AT: V = V { x: -12.0, y: 0.0, z: 24.8 }
+const LARK_MIDDLE: V = V { x: -12.0, y: 1.3, z: 24.8 }
+/// Its berth, from where the 7Q lies when it is docked: the port of the sky.
+const BERTH: V = V { x: -49.0, y: 0.3, z: 23.8 }
+/// Where the captain sits, and the eyes there.
+const LARK_CHAIR: V = V { x: -12.0, y: 0.04, z: 32.56 }
+const LARK_EYE: V = V { x: -12.0, y: 1.36, z: 32.8 }
+/// The seat of the crew's pilot.
+const LARK_MATE: V = V { x: -10.85, y: 0.04, z: 31.06 }
+/// The Lark beside the 7Q: what goes with the size of the ship, the way of the cameras and the shields, shrinks by this.
+const LARK_SIZE: f64 = 0.36
+const LARK_ENGINES: [[f64; 4]; 2] = [[-4.15, 1.35, -10.3, 0.8], [4.15, 1.35, -10.3, 0.8]]
+const LARK_LIFT: [[f64; 2]; 4] = [[-1.7, 1.6], [1.7, 1.6], [-1.7, -5.0], [1.7, -5.0]]
+const LARK_BOARD_WIDE: f64 = 2.3
+/// The two ways out of her; shut while she is away.
+const LARK_SIDE: Rect = Rect { x0: -10.35, z0: 29.2, x1: -9.3, z1: 30.8 }
+const LARK_REAR: Rect = Rect { x0: -14.2, z0: 16.4, x1: -9.8, z1: 17.3 }
+
+/// Where somebody is: 0 on Wyoming, 1 on the 7Q, 2 in the Lark.
+fn place_at(p: V) -> u64 {
+    if aboard(p) { return 1 }
+    let x = std.f64.abs(p.x - LARK_AT.x)
+    let z = p.z - LARK_AT.z
+    if z > -7.5 && z < 10.4 && x < (if z > 3.9 { 1.95 } else { 3.1 }) { 2 } else { 0 }
+}
+/// The captain is at the helm of the Lark, or on the way with her.
+fn in_lark(g: Game) -> bool { g.lark || place_at(here(g)) == 2 }
+fn middle(g: Game) -> V { if g.lark { LARK_MIDDLE } else { SHIP_MIDDLE } }
+fn size_of(g: Game) -> f64 { if g.lark { LARK_SIZE } else { 1.0 } }
+/// Whether the ship one flies, or would fly, lies at the station.
+fn berthed(g: Game) -> bool { !g.lark && docked(g.mission) }
+fn seat_here(g: Game) -> V {
+    if in_lark(g) { for s in g.world.spots { if s.id == "larkseat" { return s.at } } }
+    seat_of(g.world)
+}
+
+/// Up a little, and out through the gate; seconds since the start.
+fn lark_way(t: f64) -> V {
+    let run = std.f64.max(0.0, t - 2.9)
+    v(0.0, 0.5 * ease((t - 1.6) / 1.2), run * run * 6.6)
+}
+/// Where the station goes while a ship leaves it.
+fn shift_of(g: Game, t: f64) -> V { if g.lark { scale(lark_way(t), -1.0) } else { leave_shift(t) } }
+
+/// Off with the Lark, whatever the mission is at; the 7Q stays where it is.
+fn lark_off(mut g: Game) {
+    let leaves = !g.lark
+    g.drag = v(0.0, 0.0, 0.0)
+    g.helm.orbit = 0
+    if leaves {
+        g.lark = true
+        g.world.sealed = true
+        g.helm = docked_helm(g.sky)
+        g.helm.off = scale(way(g.sky.dock, BERTH), 1.0 / LY_M)
+        if body_named(g.sky, "Moon") is .Some(i) { aim_at(mut g.helm, i) }
+    }
+    g.flight = .Some(Flight { part: if leaves { .Leave } else { .Fly }, t: 0.0, mission: false, leaves, goal: .None, there: 0.0, from: "", to: "" })
+    close_talk(mut g)
+    if leaves { ring(mut g, 5, 3.0) } else { ring(mut g, 1, 0.15) }
+}
+/// She stands in her hangar again.
+fn lark_home(mut g: Game) {
+    g.lark = false
+    g.world.sealed = false
+    g.helm = docked_helm(g.sky)
+    g.drone = false
+    g.focus = here(g)
+    g.yaw = if g.inside { std.f64.PI } else { 0.35 }
+    g.me.yaw = 0.0
+    tell(mut g, say("A Lark a hangárban áll. Az oldalajtó és a rámpa nyitható.", "The Lark is in her hangar. The side door and the ramp work again."))
+}
+
+// ---- doors: how far each is open, 0..1
+const SIDE_DOOR: u64 = 0
+const RAMP: u64 = 1
+const INNER: u64 = 2 // and the next three
+const BAY: u64 = 6
+const BRIDGE: u64 = 7 // (1: sunk)
+const LEGS: u64 = 8 // (1: folded)
+/// The sliding doors inside: the middle, which way they slide, how wide they are beside the model, and whether they stand along z.
+struct Slide { at: V, by: V, wide: f64, along: bool }
+fn slides() -> [Slide; 4] {
+    [Slide { at: v(0.0, 0.0, 4.0), by: v(1.24, 0.0, 0.0), wide: 1.0, along: false }, Slide { at: v(0.0, 0.0, -0.86), by: v(1.3, 0.0, 0.0), wide: 1.04, along: false },
+     Slide { at: v(-0.72, 0.0, 3.0), by: v(0.0, 0.0, -1.02), wide: 0.82, along: true }, Slide { at: v(0.72, 0.0, 1.65), by: v(0.0, 0.0, -1.16), wide: 0.91, along: true }]
+}
+/// They open for the captain and shut behind; the way out only while she stands in the hangar.
+fn move_doors(mut g: Game, dt: f64) {
+    let p = here(g)
+    let on_foot = !g.picking && g.flight.is_none()
+    let goals: [f64; 9] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    if !g.lark && on_foot && flat_distance(p, v(-10.0, 0.0, 30.0)) < 4.2 { goals[SIDE_DOOR] = 1.0 }
+    if !g.lark && on_foot && flat_distance(p, v(-12.0, 0.0, 16.4)) < 7.0 { goals[RAMP] = 1.0 }
+    let k = INNER
+    for s in slides() { if on_foot && flat_distance(p, add(LARK_AT, s.at)) < 1.45 { goals[k] = 1.0 }; k += 1 }
+    if g.lark { goals[BRIDGE] = 1.0; goals[LEGS] = 1.0 }
+    if g.flight is .Some(f) { if g.lark { match f.part {
+        .Leave => { if f.t > 0.3 { goals[BAY] = 1.0 }; if f.t < 2.4 { goals[LEGS] = 0.0 } }
+        .Dock => { if f.t > g.approach.first - 4.0 { goals[BAY] = 1.0 }; if f.t > g.approach.first + HOLD_TIME + SLIDE_TIME * 0.7 { goals[LEGS] = 0.0 } }
+        _ => {}
+    } } }
+    for i in 0..9u64 { g.leaf[i] = follow(g.leaf[i], goals[i], if i == BAY { 2.2 } else if i < BAY { 5.0 } else { 3.5 }, dt) }
+}
+
+// ---- the picture
+/// The Lark with all that moves on her. `o`: where the station's metres are, for she is modelled in her hangar.
+fn draw_lark(g: Game, a: Assets, o: Place, roof: u64, mut out: Vec<Draw>) { // roof: 0 none, 1 as a ceiling, 2 from outside
+    out.push(whole(a, "lark", 0, o))
+    if roof == 1 { out.push(ceiling(a, "lark", o)) } else if roof == 2 { out.push(whole(a, "lark", 1, o)) }
+    let l = join(o, moved(LARK_AT))
+    out.push(whole(a, "lark.door", 0, join(l, join(moved(v(1.88, 2.0, 5.2)), join(turned(v(0.0, 0.0, 1.75 * g.leaf[SIDE_DOOR])), moved(v(0.0, -2.0, 0.0)))))))
+    out.push(whole(a, "lark.ramp", 0, join(l, join(moved(v(0.0, 0.0, -7.5)), turned(v((1.0 - g.leaf[RAMP]) * std.f64.HALF_PI, 0.0, 0.0))))))
+    let k = INNER
+    for s in slides() {
+        let turn = if s.along { turned(v(0.0, std.f64.HALF_PI, 0.0)) } else { home() }
+        turn.x = scale(turn.x, s.wide)
+        out.push(whole(a, "lark.slide", 0, join(l, join(moved(add(s.at, scale(s.by, g.leaf[k]))), turn))))
+        k += 1
+    }
+    let up = g.leaf[LEGS]
+    if up < 0.97 { for x in [-1.35f64, 1.35] { for z in [6.9f64, -5.5] { out.push(whole(a, "lark.leg", 0, join(l, join(moved(v(x, -1.0 + 0.5 * up, z)), turned(v(1.5 * up, 0.0, 0.0)))))) } } }
+}
+fn gate_rail(s: f64) -> V { if s < 8.9 { v(-12.0, s - 1.6, 36.8) } else { v(-12.0, 7.3, 36.8 - (s - 8.9)) } }
+/// The gate of the hangar, four slats that run up and in under the roof, and the gangway.
+fn draw_bay(g: Game, a: Assets, o: Place, mut out: Vec<Draw>) {
+    for i in 0..4u64 {
+        let s = i.to_f64() * 2.2 + 8.9 * g.leaf[BAY]
+        let foot = gate_rail(s)
+        let y = unit(sub(gate_rail(s + 2.19), foot))
+        out.push(whole(a, "hangar.gate", 0, join(o, Place { x: v(1.0, 0.0, 0.0), y, z: cross(v(1.0, 0.0, 0.0), y), o: foot })))
+    }
+    out.push(whole(a, "hangar.bridge", 0, join(o, moved(v(-9.9, 0.0 - 1.36 * g.leaf[BRIDGE], 30.0)))))
+}
+/// Who is in the Lark, for a look through her windows from outside.
+fn crew_in_lark(g: Game, a: Assets, mut draws: Vec<Draw>) {
+    for n in g.people { if place_at(n.at) == 2 && n.actor != g.hero { figure(g, a, n, 0.0, mut draws) } }
+    let walks = match g.flight { .Some(f) => match f.part { .Dock => g.approach.alone, _ => false }, _ => true }
+    if walks { person(g, a, g.hero, stand(here(g), g.me.yaw), actor_pose(g, a, g.hero, 0.0), mut draws); return }
+    if g.book.actors[g.hero].id.starts_with("robot.") { person(g, a, g.hero, stand(add(LARK_CHAIR, v(0.0, hover(g, g.hero), 0.5)), 0.0), actor_pose(g, a, g.hero, 0.0), mut draws) }
+    else { person(g, a, g.hero, stand(LARK_CHAIR, 0.0), sit_pose(g.time), mut draws) }
+}
+/// Somebody of the 64 where they are: standing about, or in the seat beside the captain.
+fn figure(g: Game, a: Assets, n: Npc, talk: f64, mut draws: Vec<Draw>) {
+    if n.sits { person(g, a, n.actor, stand(LARK_MATE, 0.0), sit_pose(g.time + 2.0), mut draws) }
+    else { person(g, a, n.actor, stand(add(n.at, v(0.0, hover(g, n.actor), 0.0)), n.yaw), actor_pose(g, a, n.actor, talk), mut draws) }
+}
+
+test "the Lark: her crew of three can be walked to, she leaves her hangar, nobody gets out in space, and she comes home without a leap" {
+    provide { std.sys.Host } {
+        let b = read_book()?
+        let marks: Vec<Mark> = []
+        let from: u64 = 0
+        for n in ["station", "ship", "lark"] {
+            if n == "ship" { from = marks.len() }
+            for m in read_shape(std.sys.Fs.read_text("models/$n.3draft")?, false, true)?.marks { marks.push(m.clone()) }
+        }
+        let g = new_game(b, new_world(marks, from), read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?, 7)
+        begin(mut g)
+        assert long(sub(BERTH, sub(LARK_MIDDLE, SHIP_MIDDLE))) < 1e-9
+        // the crew, one of them in the seat; every berth, the galley, the washroom, both doors on foot, with the airlock to the 7Q shut
+        let floor = flood(g.world, START, false)
+        let crew: u64 = 0
+        let sits: u64 = 0
+        for n in g.people { if place_at(n.at) == 2 { crew += 1; if n.sits { sits += 1 }; assert !n.ship && n.room == "lark" && reaches(floor, n.at, REACH - 0.2) } }
+        assert crew == 3 && sits == 1
+        g.me.at = add(LARK_AT, v(0.0, 0.0, 8.5))
+        assert at_seat(g) && in_lark(g) && reaches(floor, seat_here(g), 0.25)
+        for q in [v(1.4, 0.0, 0.2), v(1.4, 0.0, 2.8), v(-1.4, 0.0, 2.8), v(-1.5, 0.0, 1.2), v(0.0, 0.0, -4.0), v(2.3, 0.0, 5.2), v(0.0, 0.0, -9.0)] { assert reaches(floor, add(LARK_AT, q), 0.3) }
+        // the doors by who comes near
+        for q in [(v(1.4, 0.0, 5.2), SIDE_DOOR), (v(0.0, 0.0, -6.0), RAMP), (v(0.0, 0.0, 3.4), INNER), (v(0.0, 0.0, -0.3), INNER + 1), (v(-0.3, 0.0, 3.0), INNER + 2), (v(0.3, 0.0, 1.6), INNER + 3)] {
+            g.me.at = add(LARK_AT, q.0)
+            for _ in 0..100u64 { update(mut g, 0.02) }
+            assert g.leaf[q.1] > 0.95
+        }
+        // off, whatever the mission is at
+        let step = g.mission.step.id.clone()
+        g.me.at = add(LARK_AT, v(0.0, 0.0, 8.5))
+        take_off(mut g)
+        assert g.lark && g.world.sealed && !g.mission.flying && docked(g.mission) && !berthed(g)
+        let last = station_place(g) ?? home()
+        assert long(last.o) < 1e-6
+        while !at_helm(g) {
+            update(mut g, 0.02)
+            let now = station_place(g) ?? home()
+            assert long(sub(now.o, last.o)) < 1.4 && long(sub(now.x, last.x)) < 1e-6
+            let z = 0.0 - now.o.z
+            if z > 1.0 { assert now.o.y < -0.45 } // (clear of the platforms)
+            if z > 1.6 { assert g.leaf[BAY] > 0.9 && g.leaf[BRIDGE] > 0.9 }
+            last = now
+        }
+        assert last.o.z < -90.0 && g.leaf[SIDE_DOOR] < 0.05 && g.leaf[RAMP] < 0.05
+        for _ in 0..200u64 { update(mut g, 0.02) }
+        assert g.leaf[LEGS] > 0.95 && g.leaf[BAY] < 0.05
+        // about in her while she flies on; the ways out are shut
+        go_there(mut g)
+        stand_up(mut g)
+        assert g.run.is_some()
+        let inside = flood(g.world, here(g), true)
+        assert !reaches(inside, START, 1.0)
+        for n in g.people { assert (place_at(n.at) == 2) == reaches(inside, n.at, REACH - 0.2) }
+        for _ in 0..200u64 { update(mut g, 0.02) }
+        assert g.helm.speed > 0.0 && station_place(g).is_none()
+        // home by hand, and home by herself
+        for by_hand in [true, false] {
+            if !g.lark { take_off(mut g); while !at_helm(g) { update(mut g, 0.02) } } else { take_off(mut g) }
+            assert at_helm(g)
+            aim_at(mut g.helm, g.sky.port)
+            go_there(mut g)
+            if !by_hand { stand_up(mut g) }
+            let steps: u64 = 0
+            let was: Option<Place> = .None
+            while g.lark && steps < 9000 {
+                update(mut g, 0.02)
+                steps += 1
+                if by_hand && at_helm(g) && g.helm.landed { dock_here(mut g) }
+                if g.flight is .Some(f) { if match f.part { .Dock => true, _ => false } {
+                    let now = station_place(g) ?? home()
+                    if was is .Some(q) { assert long(sub(at(now, LARK_MIDDLE), at(q, LARK_MIDDLE))) < 0.9 }
+                    was = .Some(now)
+                } }
+            }
+            let end = was ?? home()
+            assert !g.lark && !g.world.sealed && g.flight.is_none() && g.run.is_none() && berthed(g) && !g.mission.moored
+            assert long(sub(at(end, LARK_MIDDLE), LARK_MIDDLE)) < 0.05
+            assert g.mission.step.id == step
+            assert long(station_shift(g) ?? v(9.0, 0.0, 0.0)) == 0.0
+        }
+    }
+}

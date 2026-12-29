@@ -62,6 +62,80 @@ fn picture(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Scr
 }
 fn rest(mut g: Game, seconds: f64) { for _ in 0..(seconds * 50.0).to_u64() { update(mut g, 0.02) } }
 
+fn lark_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, mut album: Album) needs { Gl, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, NoWindow, Lost } {
+    begin(mut g)
+    rest(mut g, 6.0)
+    stroll(mut g, v(-12.0, 0.0, 8.2), 0.4)?
+    rest(mut g, 0.5)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "lark-dock")?
+    stroll(mut g, v(-8.0, 0.0, 12.6), 0.4)?
+    rest(mut g, 1.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "lark-hangar")?
+    change_view(mut g)
+    for q in [("a", 0.6f64, 0.05f64), ("b", 3.6, 0.0)] { g.yaw = q.1 + std.f64.PI; g.nod = q.2; rest(mut g, 0.1); picture(mut g, a, mut r, mut p, f, s, mut album, "lark-eyes-${q.0}")? }
+    change_view(mut g)
+    stroll(mut g, v(-2.7, 0.0, 28.6), 0.4)?
+    rest(mut g, 0.6)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "lark-side")?
+    change_view(mut g)
+    g.yaw = 1.2; g.nod = 0.05
+    rest(mut g, 0.1)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "lark-side-eyes")?
+    change_view(mut g)
+    stroll(mut g, v(-8.6, 0.0, 30.0), 0.4)?
+    rest(mut g, 1.6)
+    let looked = g.yaw
+    for q in [("a", 0.0f64), ("b", 3.14)] { g.yaw = q.1; rest(mut g, 0.6); picture(mut g, a, mut r, mut p, f, s, mut album, "lark-gangway-${q.0}")? }
+    g.extra = false
+    picture(mut g, a, mut r, mut p, f, s, mut album, "lark-lamps-only")?
+    g.extra = true
+    g.yaw = looked
+    for q in [("cabin", 0.0f64, 4.5f64), ("berths", 1.3, 1.65), ("galley", -1.4, 1.3), ("washroom", -1.4, 2.8), ("hold", 0.0, -4.2)] {
+        stroll(mut g, add(LARK_AT, v(q.1, 0.0, q.2)), 0.3)?
+        rest(mut g, 0.8)
+        picture(mut g, a, mut r, mut p, f, s, mut album, "lark-${q.0}")?
+        change_view(mut g)
+        g.yaw = (if q.0 == "berths" { 0.35 } else if q.0 == "galley" { 1.3 } else if q.0 == "washroom" { 0.5 } else if q.0 == "hold" { std.f64.PI } else { 0.0 }) + std.f64.PI
+        g.nod = -0.12
+        rest(mut g, 0.1)
+        picture(mut g, a, mut r, mut p, f, s, mut album, "lark-${q.0}-eyes")?
+        change_view(mut g)
+    }
+    stroll(mut g, seat_here(g), 0.4)?
+    rest(mut g, 0.4)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "lark-seat")?
+    act(mut g)
+    if !g.lark { fail Lost { why: "the Lark does not leave" } }
+    for q in [("1", 1.6f64), ("2", 2.0), ("3", 1.0), ("4", 1.2)] { rest(mut g, q.1); picture(mut g, a, mut r, mut p, f, s, mut album, "lark-off-${q.0}")? }
+    rest(mut g, 2.0)
+    change_view(mut g)
+    for q in [("side", 2.2f64), ("back", 3.6), ("front", 0.5)] { g.round = q.1; g.chase = 60.0; rest(mut g, 0.04); picture(mut g, a, mut r, mut p, f, s, mut album, "lark-drone-${q.0}")? }
+    change_view(mut g)
+    rest(mut g, 0.1)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "lark-wheel")?
+    go_there(mut g)
+    stand_up(mut g)
+    stroll(mut g, add(LARK_AT, v(0.0, 0.0, 0.0)), 0.3)?
+    g.inside = false
+    rest(mut g, 0.5)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "lark-under-way")?
+    stroll(mut g, seat_here(g), 0.4)?
+    act(mut g)
+    aim_at(mut g.helm, g.sky.port)
+    go_there(mut g)
+    let left: u64 = 6000
+    while !g.helm.landed && left > 0 { update(mut g, 0.02); left -= 1 }
+    dock_here(mut g)
+    g.inside = false
+    g.drone = false
+    rest(mut g, g.approach.first + 1.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "lark-gate")?
+    rest(mut g, 6.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "lark-backing")?
+    rest(mut g, 12.0)
+    if g.lark { fail Lost { why: "the Lark is not home" } }
+    picture(mut g, a, mut r, mut p, f, s, mut album, "lark-home")?
+}
 fn take_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, folder: str) -> u8 needs { Gl, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, NoWindow, Lost } {
     let album = Album { folder: folder.clone(), n: 0 }
     std.sys.Fs.make_dir_all(folder)?
@@ -289,6 +363,12 @@ fn take_sky(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Sc
     g.me.at = seat_of(g.world)
     rest(mut g, 0.3)
     picture(mut g, a, mut r, mut p, f, s, mut album, "walk-above")?
+    g.extra = false
+    picture(mut g, a, mut r, mut p, f, s, mut album, "walk-lamps-only")?
+    g.extra = true
+    let looked = g.yaw
+    for q in [("bow", 2.7f64), ("side", 1.6)] { g.yaw = q.1; rest(mut g, 0.05); picture(mut g, a, mut r, mut p, f, s, mut album, "walk-from-${q.0}")? }
+    g.yaw = looked
     take_off(mut g)
     halt(mut g.helm)
     let shown: u64 = 0
@@ -376,6 +456,15 @@ fn take_sky(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Sc
     if g.flight.is_none() { fail Lost { why: "no way off the dock" } }
     rest(mut g, 7.4)
     picture(mut g, a, mut r, mut p, f, s, mut album, "dock-off")?
+    // the Lark: through her hangar, about in her, out and back
+    let far_ = new_game(g.book.clone(), g.world.clone(), g.sky.clone(), g.mission.seed)
+    far_.pick = g.pick
+    far_.time = 3.0
+    far_.world.sealed = false
+    let kept = move g
+    g = move far_
+    lark_tour(mut g, a, mut r, mut p, f, s, mut album)?
+    g = move kept
     // the Milky Way from outside, the Solar System from above, the figures of the sky, the finder
     let .Some(m) = body_named(g.sky, "Sagittarius A* (Milky Way black hole)") else { return 1 }
     aim_at(mut g.helm, m)

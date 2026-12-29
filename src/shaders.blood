@@ -10,6 +10,28 @@ bool cut_off(vec3 p){
   return h>mix(3.6,.95,smoothstep(.2,1.3,f)) && f>.2;
 }
 """
+/// What of the Lark, the 7Q and Wyoming lies in a room, in the coordinates of their models: that is cardboard, the rest is hull.
+const GLSL_CORE: str = """
+uniform float core; // 1: the Lark, 2: the 7Q, 3: Wyoming
+bool room(vec3 p,float x0,float x1,float z0,float z1){return p.x>x0+.05&&p.x<x1-.05&&p.z>z0+.05&&p.z<z1-.05;}
+bool within(vec3 p){
+  if(core<.5)return false;
+  if(core>2.5){
+    if(room(p,-21.1,-1.3,9.7,36.8)&&p.y>-1.75&&p.y<7.5)return p.y>-.1||p.z>10.;
+    if(p.y<-.1||p.y>3.1)return false;
+    return room(p,-18.,18.,-2.4,2.4)||room(p,17.7,27.9,4.4,7.6)||(p.z<0.
+      ?room(p,-18.,-4.,-10.,-2.)||room(p,-2.,10.,-10.,-2.)||room(p,12.,18.,-10.,-2.)
+      :room(p,-18.,-6.,2.,10.)||room(p,-4.,10.,2.,10.)||room(p,12.,18.,2.,10.));
+  }
+  if(core>1.5)return p.y>-.1&&p.y<3.1&&(room(p,32.,42.,21.2,32.2)||room(p,28.,46.,2.5,21.5)||room(p,30.5,43.5,-7.8,2.8)||room(p,28.,46.,-19.9,-7.5)||room(p,30.,44.,-31.,-19.6));
+  p-=vec3(-12.,0.,24.8); float x=abs(p.x);
+  if(p.y<-.1||p.z<-7.45||p.z>10.3)return false;
+  vec4 a=vec4(3.1,3.1,2.4,3.8),b=vec4(3.1,2.6,2.4,3.4),c=vec4(2.85,2.2,2.2,2.8),d=vec4(1.95,2.,1.5,2.55),e=vec4(1.2,.6,1.,.75);
+  vec4 s=mix(a,b,clamp((p.z+2.)/.7,0.,1.)); s=mix(s,c,clamp((p.z+1.3)/.9,0.,1.)); s=mix(s,d,clamp((p.z-3.1)/.9,0.,1.)); s=mix(s,e,clamp((p.z-8.3)/2.1,0.,1.));
+  // the wall, the slope above it, and the top
+  return x<s.x-.05 && p.y<s.w+.2*(1.-x/s.z)-.04 && (p.y<s.y || dot(vec2(x-s.x,p.y-s.y),normalize(vec2(s.w-s.y,s.x-s.z)))<-.04);
+}
+"""
 const GLSL_BONES: str = """
 uniform mat4 bones[16];
 uniform mat4 view;
@@ -54,11 +76,11 @@ float lit(){
 }
 uniform sampler2D paint, form; uniform float plated, cel;
 flat in vec3 along; flat in vec3 over; flat in vec2 piece;
-uniform sampler2D sheet; uniform float craft; // 1: a figure of paper, 2: a room of cardboard (src/paper.blood makes the sheet)
+uniform sampler2D sheet; float card,hull; uniform float craft; // 1: a figure of paper, 2: a room of cardboard (src/paper.blood makes the sheet)
 const vec3 KRAFT=vec3(.36,.215,.115);
 // the colour stays what it is; the paper brings its fibres, spots and waves
 void paper(inout vec3 base,inout vec3 n){
-  bool room=craft>1.5; float wide=room?2.6:.6;
+  bool room=card>1.5; float wide=room?2.6:.6;
   vec2 p=vec2(dot(spot,along),dot(spot,over));
   vec4 a=texture(sheet,p/wide+piece),b=texture(sheet,p/(wide*4.7)+piece.yx);
   float grey=dot(base,vec3(.3,.6,.1));
@@ -88,18 +110,19 @@ void plating(inout vec3 base,inout vec3 n,inout float rough){
 }
 void main(){
   if(cut_off(at))discard;
+  card=craft; hull=plated; if(core>.5&&within(spot+normalize(face)*.08)){card=2.;hull=0.;}
   vec3 n=normalize(way), e=normalize(eye-at);
   vec3 base=pow(color.rgb,vec3(2.2));
   float glow=stuff.z*4.;
   bool inner=!gl_FrontFacing;
   if(inner){
     if(stuff.w>.5||color.a<.99)n=-n;
-    else {pixel=vec4(craft>1.5&&cut_at.w>.5?board(e):vec3(.012,.014,.02),1.);return;} // the cut face of a wall, as in a cross-section
+    else {pixel=vec4((craft>1.5||core>.5)&&cut_at.w>.5?board(e):vec3(.012,.014,.02),1.);return;} // the cut face of a wall, as in a cross-section
   }
   float rough=stuff.y, metal=stuff.x, dull=stuff.y;
-  vec3 smooth_n=n; bool made=craft>.5&&glow<.2&&color.a>.99;
+  vec3 smooth_n=n; bool made=card>.5&&glow<.2&&color.a>.99;
   if(made){paper(base,n);metal=0.;dull=1.;}
-  if(plated>.5&&cel<.5&&glow<.2&&color.a>.99&&!inner)plating(base,n,rough);
+  if(hull>.5&&cel<.5&&glow<.2&&color.a>.99&&!inner)plating(base,n,rough);
   float d=max(0.,dot(n,sun_way));
   float s=d>0.?lit():0.;
   float band=mix(d,smoothstep(.05,.45,d),.35);
@@ -300,7 +323,7 @@ const SIGN_FS: str = """
 in vec3 at; in vec2 uv; in vec4 color; uniform sampler2D letters; uniform float light;
 layout(location=0) out vec4 pixel;
 void main(){
-  if(cut_off(at))discard;
+  vec2 u=dFdx(uv),o=dFdy(uv); if(cut_off(at)||u.x*o.y-u.y*o.x>0.)discard; // (from behind there is nothing to read)
   float d=texture(letters,uv).r, w=max(fwidth(d)*.75,.004);
   float a=smoothstep(.47-w,.47+w,d); if(a<.02)discard;
   pixel=vec4(pow(color.rgb,vec3(2.2))*light,a);

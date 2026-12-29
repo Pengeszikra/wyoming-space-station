@@ -27,6 +27,7 @@ A programot a saját mappájából indítsd, mert onnan olvassa a `models` és a
 | Egér húzása, Q, görgő | Kamera, közelítés |
 | V | Belső nézet és vissza, a parancsnoki állásban is; ott az egér a tekintet, a kattintás beszélgetést kezd |
 | B | Papír és karton, vagy az eredeti felületek |
+| I | Pótfény a termekben: be vagy ki |
 | E | Beszélgetés, parancsnoki állás |
 | 1 2 3 | Beszélgetés közben válasz |
 | R, M, P | Rádió, térkép, fedélzeti politika |
@@ -69,10 +70,31 @@ A `dist/` telepíthető alkalmazás (PWA, `web/manifest.webmanifest`, `web/sw.js
 A `sh web/pages.sh` a kész `dist/` mappát a `gh-pages` ágra teszi, onnan megy ki ide: https://pengeszikra.github.io/wyoming-space-station/
 A `?ship` a cím végén az űrhajót jelöli be előre. Az F12 letölti a képet.
 
+## A Lark 4C
+
+A Wyoming leszállóegysége a W-03 hangárban áll, a dokk mögött. A dokk hátsó falán át mehetsz be, a Larkba pedig az oldalajtón vagy a hátsó rámpán.
+Az ajtók maguktól nyílnak, ha közel mész, és becsukódnak mögötted. Odakint az űrben az oldalajtó és a rámpa zárva marad.
+Hárman szolgálnak rajta: a pilóta a kapitány mellett ül, a mentős a hálófülkében, a hegesztő a raktérben van.
+A kormánynál az **E** gombbal szállsz fel: kinyílik a hangárkapu, a Lark megemelkedik, behúzza a lábait és kirepül. A repülés ugyanaz, mint a 7Q-val.
+Visszafelé a Wyomingtól 700 méteren belül a **G** hozza be: a kapu elé áll, betolat és leszáll. A küldetés közben vár, a 7Q pedig a dokkban marad.
+A kódja a `src/lark.blood`, a modelljei a `models/recipes/lark*.kit` és a `models/recipes/hangar.*.kit`.
+
 ## Papír és karton
 
+Melyik felület mikor milyen (a **B** gomb a papírt és a kartont kikapcsolja):
+
+| Mit nézel | Honnan | Milyen |
+| --- | --- | --- |
+| a Wyoming és a 7Q belső terei | mindenhonnan | karton |
+| a Lark belseje | mindenhonnan | karton |
+| a Lark burkolata | mindenhonnan | kopott hajótest-textúra |
+| a Wyoming és a 7Q burkolata | mindenhonnan | kopott hajótest-textúra |
+| szereplők | belső terekben | papír |
+| világűr, bolygók, sziklák | bárhonnan | se papír, se karton |
+
 A Wyoming és a 7Q belső terei kartonból, a szereplők papírból készültnek látszanak. A papír rostjait a program maga rajzolja induláskor (`src/paper.blood`), képfájl nincs hozzá.
-A színek maradnak, az elvágott falak tetején látszik a hullámkarton. Tusvonal bent nincs, a formákat a sarkok árnyékolása (ambient occlusion) emeli ki.
+A színek maradnak, az elvágott falak tetején látszik a hullámkarton. A termek éleit tusvonal, a sarkokat árnyékolás (ambient occlusion) emeli ki, a szereplőkön nincs vonal.
+A nyitott fedélzetek fölött pótfény világít. Az I gomb lekapcsolja, ekkor csak a lámpák égnek.
 A világűr, a hajó és az állomás kívülről nem változik. A B gomb visszahozza az eredeti felületeket.
 
 ## Az égbolt

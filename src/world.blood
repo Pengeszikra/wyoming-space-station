@@ -6,7 +6,7 @@ struct Rect { x0: f64, z0: f64, x1: f64, z1: f64 }
 fn Rect.holds(r: Rect, x: f64, z: f64, grow: f64) -> bool { x > r.x0 - grow && x < r.x1 + grow && z > r.z0 - grow && z < r.z1 + grow }
 struct Room { id: str, area: Rect, ship: bool }
 struct Spot { id: str, at: V, yaw: f64, ship: bool }
-struct World { rooms: Vec<Room>, doors: Vec<Rect>, solids: Vec<Rect>, spots: Vec<Spot>, lamps: Vec<Lamp> }
+struct World { rooms: Vec<Room>, doors: Vec<Rect>, solids: Vec<Rect>, spots: Vec<Spot>, lamps: Vec<Lamp>, sealed: bool } // sealed: the Lark is out, and nobody leaves her
 const BODY: f64 = 0.28
 /// How near one talks (a counter may be between).
 const REACH: f64 = 2.2
@@ -15,11 +15,11 @@ const GATE_STATION: Rect = Rect { x0: 17.75, z0: 5.0, x1: 18.25, z1: 7.0 }
 const GATE_SHIP: Rect = Rect { x0: 28.1, z0: 5.0, x1: 28.75, z1: 7.0 }
 
 fn new_world(marks: Vec<Mark>, ship_from: u64) -> World {
-    let w = World { rooms: [], doors: [], solids: [], spots: [], lamps: [] }
+    let w = World { rooms: [], doors: [], solids: [], spots: [], lamps: [], sealed: false }
     for i in 0..marks.len() {
         let m = marks[i]
         let a = m.at
-        let ship = i >= ship_from
+        let ship = i >= ship_from && a[0] > 20.0 // (the Lark comes after the ship, and stands on the station)
         match m.kind {
             "walk" => w.rooms.push(Room { id: m.id.clone(), area: Rect { x0: a[0], z0: a[1], x1: a[2], z1: a[3] }, ship })
             "door" => w.doors.push(Rect { x0: a[0], z0: a[1], x1: a[2], z1: a[3] })
@@ -34,6 +34,7 @@ fn new_world(marks: Vec<Mark>, ship_from: u64) -> World {
 /// Whether somebody can stand here. `open`: the airlock is; `there`: the station is docked at all.
 fn legal(w: World, x: f64, z: f64, open: bool) -> bool {
     if !open && (GATE_STATION.holds(x, z, BODY) || GATE_SHIP.holds(x, z, BODY)) { return false }
+    if w.sealed && (LARK_SIDE.holds(x, z, BODY) || LARK_REAR.holds(x, z, BODY)) { return false }
     for s in w.solids { if s.holds(x, z, BODY * 0.8) { return false } }
     for r in w.rooms { if r.area.holds(x, z, 0.0 - BODY * 0.4) { return true } }
     for d in w.doors { if d.holds(x, z, 0.05) { return true } }
@@ -46,15 +47,16 @@ fn room_at(w: World, p: V) -> str {
 fn aboard(p: V) -> bool { p.x > 28.5 }
 fn seat_of(w: World) -> V { for s in w.spots { if s.id == "seat" { return s.at } }; v(37.0, 0.0, 28.0) }
 
-struct Npc { actor: u64, room: str, at: V, yaw: f64, rest: f64, ship: bool, waves: f64 }
+struct Npc { actor: u64, room: str, at: V, yaw: f64, rest: f64, ship: bool, waves: f64, sits: bool = false }
 /// The rooms of the 64, as in the two-dimensional game.
 fn people_of(b: Book, w: World) -> Vec<Npc> {
     let visitors: Vec<str> = ["up.crew-liaison", "up.mission-director", "up.safety-officer", "up.flight-instructor", "up.instrument-maker", "up.snp-physicist", "up.exoplanet-scientist", "up.data-analyst"]
     let table: Vec<(str, bool, Vec<str>)> = [
         ("bar", false, ["wyoming.bar-owner", "wyoming.short-order-cook", "wyoming.station-hand", "wyoming.freight-broker", "up.crew-liaison", "up.mission-director", "robot.bartender"]),
-        ("garden", false, ["wyoming.greenhouse-tech", "wyoming.station-paramedic", "robot.cleaning"]),
-        ("dock", false, ["wyoming.dockmaster", "wyoming.tug-pilot", "wyoming.cargo-loader", "wyoming.shift-supervisor", "wyoming.station-master", "robot.cargo", "robot.tug", "up.flight-instructor"]),
-        ("shop", false, ["wyoming.salvager", "wyoming.hull-welder", "wyoming.quartermaster", "wyoming.scrap-dealer", "up.instrument-maker", "robot.hull-repair", "robot.inspection-drone"]),
+        ("garden", false, ["wyoming.greenhouse-tech", "robot.cleaning"]),
+        ("dock", false, ["wyoming.dockmaster", "wyoming.cargo-loader", "wyoming.shift-supervisor", "wyoming.station-master", "robot.cargo", "robot.tug", "up.flight-instructor"]),
+        ("shop", false, ["wyoming.salvager", "wyoming.quartermaster", "wyoming.scrap-dealer", "up.instrument-maker", "robot.hull-repair", "robot.inspection-drone"]),
+        ("lark", false, ["wyoming.station-paramedic", "wyoming.hull-welder", "wyoming.tug-pilot"]), // the crew of the Lark: by the berths, in the hold, in the seat beside the captain
         ("gate", false, ["wyoming.airlock-tech", "up.safety-officer", "android.reception", "android.guide"]),
         ("bridge", true, ["crew.captain", "crew.pilot", "crew.navigator", "crew.comms-officer", "crew.sensor-operator", "android.pilot", "android.translator"]),
         ("hab", true, ["crew.flight-medic", "crew.mission-cook", "android.medic", "android.archivist", "up.data-analyst"]),
@@ -70,7 +72,7 @@ fn people_of(b: Book, w: World) -> Vec<Npc> {
         let k: u64 = 0
         for s in w.spots {
             if s.id != row.0 || s.ship != row.1 || k >= row.2.len() { continue }
-            out.push(Npc { actor: actor_index(b, row.2[k]), room: row.0.clone(), at: s.at, yaw: s.yaw, rest: s.yaw, ship: s.ship, waves: 0.0 })
+            out.push(Npc { actor: actor_index(b, row.2[k]), room: row.0.clone(), at: s.at, yaw: s.yaw, rest: s.yaw, ship: s.ship, waves: 0.0, sits: row.0 == "lark" && flat_distance(s.at, LARK_MATE) < 0.5 })
             k += 1
         }
     }
@@ -204,6 +206,7 @@ test "everybody has a place, and every place can be walked to" {
         let marks = station.marks.clone()
         let from = marks.len()
         for m in ship.marks { marks.push(m.clone()) }
+        for m in read_shape(std.sys.Fs.read_text("models/lark.3draft")?, false, true)?.marks { marks.push(m.clone()) }
         let w = new_world(marks, from)
         let people = people_of(b, w)
         assert people.len() == 64

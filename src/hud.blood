@@ -12,7 +12,7 @@ fn role_line(g: Game, actor: u64) -> str {
 }
 fn room_name(id: str, ship: bool, en: bool) -> str {
     (match id {
-        "bar" => say("bár", "bar"), "lab" => say("UP Labor", "UP Lab"), "garden" => say("üvegház", "greenhouse"), "dock" => say("dokk", "dock"), "shop" => say("műhely", "workshop"),
+        "bay" => say("W-03 hangár", "hangar W-03"), "lark" => say("Lark 4C", "Lark 4C"), "bar" => say("bár", "bar"), "lab" => say("UP Labor", "UP Lab"), "garden" => say("üvegház", "greenhouse"), "dock" => say("dokk", "dock"), "shop" => say("műhely", "workshop"),
         "gate" => if ship { say("zsilip", "airlock") } else { say("beszálló", "boarding") }, "tube" => say("dokkolófolyosó", "docking corridor"), "bridge" => say("híd", "bridge"), "hab" => say("lakótér", "quarters"),
         "sample" => say("mintatár", "sample store"), "core" => say("gravitációs mag", "gravity core"), "hangar" => say("hangár", "hangar"), "engine" => say("géptér", "engine room"), "spine" => say("tengelyfolyosó", "main corridor"), _ => say("folyosó", "hall")
     }).of(en)
@@ -79,7 +79,7 @@ fn markers(mut g: Game, a: Assets, mut p: Page, f: Font, eye: Eye) {
     goal_mark(g, a, mut p, f, eye)
     for i in 0..g.people.len() { // (always in the same order, so a label does not jump about)
         let n = g.people[i]
-        if n.ship != aboard(me) || n.actor == g.hero { continue }
+        if place_at(n.at) != place_at(me) || n.actor == g.hero { continue }
         let d = flat_distance(n.at, me)
         let issue = who != .Some(i) && g.politics.issues.any({ e => e.actor == n.actor })
         // with one's own eyes no names show through a wall
@@ -222,34 +222,36 @@ fn radio_sheet(mut g: Game, mut p: Page, f: Font) {
 }
 fn map_sheet(mut g: Game, mut p: Page, f: Font) {
     let ship = aboard(here(g))
-    let w = if ship { 128.0 } else { 236.0 }
-    let h = if ship { 236.0 } else { 132.0 }
+    let w = if ship || g.lark { 128.0 } else { 236.0 }
+    let h = if g.lark { 200.0 } else if ship { 236.0 } else { 216.0 }
     let x = if g.touch { (p.wide - w) / 2.0 } else { p.wide - w - 18.0 }
     let y = if g.touch { 18.0 } else { p.tall - h - 18.0 }
     panel(mut p, x, y, w, h, ink(PAPER, 0.8), ink(LINE_C, 1.0))
-    let mid = if ship { v(37.0, 0.0, 0.8) } else { v(5.3, 0.0, 0.0) } // (the docking corridor is on the sheet too)
-    let k = if ship { 3.4 } else { 4.7 }
+    let mid = if g.lark { v(-12.0, 0.0, 25.8) } else if ship { v(37.0, 0.0, 0.8) } else { v(5.3, 0.0, 11.0) } // (the docking corridor is on the sheet too)
+    let k = if g.lark { 9.6 } else if ship { 3.4 } else { 4.7 }
     let me = here(g)
     let now = room_at(g.world, me)
     for r in g.world.rooms {
-        if r.ship != ship { continue }
         let a = r.area
+        if r.ship != ship || (g.lark && r.id != "lark") { continue }
         let on = r.id == now
         let rx = x + w / 2.0 + (a.x0 - mid.x) * k
         let ry = y + h / 2.0 + (a.z0 - mid.z) * k
         quad(mut p, rx, ry, (a.x1 - a.x0) * k, (a.z1 - a.z0) * k, ink(if on { 0x3f6786u32 } else { 0x24405a }, 0.95))
     }
     let spot = goal_spot(g)
-    for e in g.politics.issues { for n in g.people { if n.actor == e.actor && n.ship == ship { let q = (x + w / 2.0 + (n.at.x - mid.x) * k, y + h / 2.0 + (n.at.z - mid.z) * k); quad(mut p, q.0 - 2.5, q.1 - 2.5, 5.0, 5.0, ink(PINK, 1.0)) } } }
+    for e in g.politics.issues { for n in g.people { if n.actor == e.actor && n.ship == ship && (!g.lark || place_at(n.at) == 2) { let q = (x + w / 2.0 + (n.at.x - mid.x) * k, y + h / 2.0 + (n.at.z - mid.z) * k); quad(mut p, q.0 - 2.5, q.1 - 2.5, 5.0, 5.0, ink(PINK, 1.0)) } } }
     if spot is .Some(s) { if aboard(s) == ship || g.mission.step.kind == "gate" { let q = (std.f64.clamp(x + w / 2.0 + (s.x - mid.x) * k, x + 8.0, x + w - 8.0), y + h / 2.0 + (s.z - mid.z) * k); badge(mut p, f, q.0, q.1, "", GOLD, 6.5) } }
     let q = (x + w / 2.0 + (me.x - mid.x) * k, y + h / 2.0 + (me.z - mid.z) * k)
     let (sn, cs) = std.f64.sin_cos(g.me.yaw)
     tri(mut p, (q.0 + sn * 8.0, q.1 + cs * 8.0), (q.0 + cs * 4.0 - sn * 4.0, q.1 - sn * 4.0 - cs * 4.0), (q.0 - cs * 4.0 - sn * 4.0, q.1 + sn * 4.0 - cs * 4.0), ink(HOT, 1.0))
 }
 fn prompt(mut g: Game, mut p: Page, f: Font) {
-    let s = if g.run.is_some() && at_seat(g) { say("E · Vissza a kormányhoz", "E · Back to the wheel").of(g.en) }
-        else if g.mission.step.kind == "flight" && at_seat(g) { say("E · Parancsnoki állás: ${g.mission.step.title.hu}", "E · Command station: ${g.mission.step.title.en}").of(g.en) }
+    let s = if seat_first(g) { (if g.run.is_some() { say("E · Vissza a kormányhoz", "E · Back to the wheel") } else if g.lark { say("E · A Lark kormánya: szabad repülés", "E · The wheel of the Lark: free flight") } else { say("E · A Lark kormánya: felszállás a hangárból", "E · The wheel of the Lark: take off from the hangar") }).of(g.en) }
+        else if g.run.is_some() && at_seat(g) { say("E · Vissza a kormányhoz", "E · Back to the wheel").of(g.en) }
+        else if g.mission.step.kind == "flight" && at_seat(g) && !in_lark(g) { say("E · Parancsnoki állás: ${g.mission.step.title.hu}", "E · Command station: ${g.mission.step.title.en}").of(g.en) }
         else if nearest(g) is .Some(i) { "E · ${name_of(g, g.people[i].actor)}" }
+        else if in_lark(g) { return }
         else if at_seat(g) && g.mission.moored { say("E · Leválás a dokkról: szabad repülés", "E · Cast off: free flight").of(g.en) }
         else if at_seat(g) && !docked(g.mission) { say("E · Parancsnoki állás: szabad repülés", "E · Command station: free flight").of(g.en) } else { return }
     let w = measure(f, s, 19.0) + 40.0
@@ -258,12 +260,17 @@ fn prompt(mut g: Game, mut p: Page, f: Font) {
     centred(mut p, f, s, p.wide / 2.0, y + 5.0, 19.0, ink(WORDS, 1.0), 0.03)
     if hit(mut p, "prompt", (p.wide - w) / 2.0, y, w, 36.0) { act(mut g) }
 }
+/// At the wheel of the Lark, and nobody of her crew nearer than it.
+fn seat_first(g: Game) -> bool {
+    if !in_lark(g) || !at_seat(g) { return false }
+    if nearest(g) is .Some(i) { flat_distance(here(g), seat_here(g)) <= flat_distance(here(g), g.people[i].at) } else { true }
+}
 /// E: talk to who is near, or take the command station.
 fn act(mut g: Game) {
     if g.picking || g.flight.is_some() || g.contact.is_some() { return }
-    if (g.mission.step.kind == "flight" || g.run.is_some()) && at_seat(g) { take_off(mut g); return }
+    if seat_first(g) || ((g.mission.step.kind == "flight" || g.run.is_some()) && at_seat(g) && !in_lark(g)) { take_off(mut g); return }
     if nearest(g) is .Some(i) { open_talk(mut g, i); return }
-    if at_seat(g) && (!docked(g.mission) || g.mission.moored) { take_off(mut g) }
+    if at_seat(g) && !in_lark(g) && (!docked(g.mission) || g.mission.moored) { take_off(mut g) }
 }
 
 fn talk_sheet(mut g: Game, mut p: Page, f: Font) {
@@ -466,9 +473,9 @@ fn board_of(g: Game, f: Font) -> Board {
     quad(mut p, 12.0, 28.0, BOARD_WIDE - 24.0, 1.5, ink(LINE_C, 0.7))
     let f_: Option<Flight> = g.run.clone()
     if g.flight.is_some() { f_ = g.flight.clone() }
-    let head = say("Dokkolva · Wyoming", "Docked · Wyoming").of(g.en)
+    let head = (if in_lark(g) { say("Lark 4C · W-03 hangár", "Lark 4C · hangar W-03") } else { say("Dokkolva · Wyoming", "Docked · Wyoming") }).of(g.en)
     if f_ is .Some(q) { head = if q.mission { "${g.mission.step.title.of(g.en)} · ${if g.en { place_name(q.to) } else { q.to.clone() }}" } else { say("Szabad repülés", "Free flight").of(g.en) } }
-    else if !docked(g.mission) { head = say("Várakozás az űrben", "Holding in space").of(g.en) }
+    else if !berthed(g) { head = say("Várakozás az űrben", "Holding in space").of(g.en) }
     let what = helm_state(g).of(g.en)
     let side = std.f64.min(300.0, measure(f, what, 21.0))
     fitted(mut p, f, head, 16.0, 2.0, 21.0, BOARD_WIDE - 60.0 - side, ink(WORDS, 1.0))
@@ -501,6 +508,10 @@ fn board_of(g: Game, f: Font) -> Board {
     let line_ = keys.of(g.en)
     let size = 20.0 * std.f64.min(1.0, (BOARD_WIDE - 28.0) / measure(f, line_, 20.0))
     centred(mut p, f, line_, BOARD_WIDE / 2.0, 144.0 + (20.0 - size) * 0.6, size, ink(WORDS, 1.0), 0.03)
+    if in_lark(g) { // under the windshield (lark.kit)
+        let k = LARK_BOARD_WIDE / BOARD_WIDE
+        return Board { data: move p.data, corner: add(LARK_AT, v(LARK_BOARD_WIDE / 2.0, 0.966 + 0.0034, 9.905 - 0.004)), across: v(0.0 - k, 0.0, 0.0), down: scale(unit(v(0.0, -0.42, -0.35)), k) }
+    }
     // the sloping face of the desk (ship.kit), seen from the seat: its left is +x
     let k = 0.0038
     Board { data: move p.data, corner: v(37.0 + BOARD_WIDE * k / 2.0, 1.1346 + 0.0032, 30.97 - 0.0038), across: v(0.0 - k, 0.0, 0.0), down: scale(unit(v(0.0, -0.59, -0.5)), k) }
@@ -527,7 +538,7 @@ fn flight_sheet(mut g: Game, mut p: Page, f: Font) {
     if g.drone && !match q.part { .Leave => true, _ => false } { let _ = words(mut p, f, say("DRÓNKAMERA · V: belső nézet", "DRONE CAMERA · V: first person").of(g.en), 24.0, 18.0, 15.0, ink(COOL, 1.0), 0.05) }
     let y = band + 8.0
     if !at_helm(g) {
-        let phase = match q.part { .Leave => say("Leválás a dokkról · pajzs az orron", "Casting off · shield at the bow"), _ => { let d = dock_phase(g, q.t); let m = "${far_text(long(h.off), g.en)} · ${speed_text(h.speed, g.en)}"; say("Dokkolás · ${d.hu} · $m", "Docking · ${d.en} · $m") } }
+        let phase = match q.part { .Leave => if g.lark { say("Felszállás a W-03 hangárból", "Taking off from hangar W-03") } else { say("Leválás a dokkról · pajzs az orron", "Casting off · shield at the bow") }, _ => { let d = dock_phase(g, q.t); let m = "${far_text(long(h.off), g.en)} · ${speed_text(h.speed, g.en)}"; say("Dokkolás · ${d.hu} · $m", "Docking · ${d.en} · $m") } }
         let share = match q.part { .Leave => q.t / LEAVE_TIME, _ => q.t / dock_time(g.approach) }
         centred(mut p, f, phase.of(g.en), p.wide / 2.0, y + 14.0, 19.0, ink(COOL, 1.0), 0.03)
         meter(mut p, p.wide * 0.2, y + 46.0, p.wide * 0.6, 4.0, share, ink(HOT, 1.0))
@@ -694,7 +705,7 @@ fn help_sheet(mut g: Game, mut p: Page, f: Font) {
     ]
     let walking: Vec<(str, Said)> = [
         ("WASD · ← ↑ ↓ →", say("járás", "walk")), ("Shift", say("futás", "run")), (say("egér húzása · Q", "drag the mouse · Q").of(g.en), say("kamera forgatása", "turn the camera")), (say("görgő", "wheel").of(g.en), say("közelítés", "zoom")),
-        ("E", say("beszélgetés, parancsnoki állás", "talk, command station")), ("V", say("belső nézet / külső nézet", "first person / from above")), ("B", say("papír és karton / eredeti felületek", "paper and cardboard / the surfaces as they were")), ("1 2 3", say("válasz beszélgetés közben", "answer in a talk")), ("R", say("fedélzeti rádió", "ship radio")), ("M", say("térkép", "map")),
+        ("E", say("beszélgetés, parancsnoki állás, a Lark kormánya", "talk, command station, the wheel of the Lark")), ("V", say("belső nézet / külső nézet", "first person / from above")), ("B", say("papír és karton / eredeti felületek", "paper and cardboard / the surfaces as they were")), ("I", say("pótfény a termekben: be / ki", "extra light in the rooms: on / off")), ("1 2 3", say("válasz beszélgetés közben", "answer in a talk")), ("R", say("fedélzeti rádió", "ship radio")), ("M", say("térkép", "map")),
         ("P", say("fedélzeti politika részletei", "crew politics in detail")), ("C", say("csere: új kapitány", "another captain")), ("L", say("magyar / English", "magyar / English")), ("F11 · F12", say("teljes képernyő · képernyőkép", "full screen · screenshot")), ("Esc", say("vissza; kétszer: kilépés", "back; twice: quit"))
     ]
     let rows = if g.flight.is_some() { flying } else { walking }

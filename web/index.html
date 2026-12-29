@@ -352,7 +352,7 @@ const board = () => {
     picking ? '♪' + full : over ? 'Enter | ♪' :
     find ? 'Esc Enter | ⌨' : talk ? 'Esc 1 2 3 Enter | ⌨' :
     help ? 'Esc H' : flight && !helm ? 'V Spc | ♪' :
-    helm ? `Esc E V | T Tab Enter | X 0 Spc${dock ? ' G' : ''} | K O H ♪${full}` : `Esc E V B | R M P | C L H ♪${full}`));
+    helm ? `Esc E V | T Tab Enter | X 0 Spc${dock ? ' G' : ''} | K O H ♪${full}` : `Esc E V B I | R M P | C L H ♪${full}`));
   $('keys').hidden = !letters;
   const [l, r] = document.querySelectorAll('.stick b');
   l.textContent = 'W A S D'; r.textContent = helm ? 'R F [ ]' : '◂ ▴ ▾ ▸';

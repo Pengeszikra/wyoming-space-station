@@ -41,7 +41,7 @@ fn pressed(mut g: Game, code: u64, mut wish: Wish) {
         return
     }
     if code != 41 { wish.leaving = 0.0 }
-    if g.flight.is_some() && code != 15 && code != 11 && !(code == 41 && g.help) { steered(mut g, code); return }
+    if g.flight.is_some() && code != 15 && code != 11 && code != 12 && !(code == 41 && g.help) { steered(mut g, code); return }
     if g.over && code != 41 && code != 15 { if code == 40 || code == 88 { restart(mut g) }; return }
     match code {
         41 => {
@@ -58,6 +58,7 @@ fn pressed(mut g: Game, code: u64, mut wish: Wish) {
         19 => g.politics_open = !g.politics_open
         11 => g.help = !g.help
         5 => { g.paper = !g.paper; tell(mut g, if g.paper { say("Papírból és kartonból", "Of paper and cardboard") } else { say("Eredeti felületek", "The surfaces as they were") }) }
+        12 => { g.extra = !g.extra; tell(mut g, if g.extra { say("Pótfény be", "Extra light on") } else { say("Pótfény ki: csak a lámpák világítanak", "Extra light off: only the lamps are lit") }) }
         6 => if g.started && g.flight.is_none() { g.picking = true; g.pick = g.hero; g.filter = g.book.actors[g.hero].sheet; g.eye = v(8.0, 22.0, 74.0) }
         _ => {}
     }
@@ -176,7 +177,7 @@ fn draw_frame(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: 
     p.on_top = false
     let pic = picture_of(mut g, a, s.wide.to_f64() / s.tall.to_f64(), dt)
     // the board can be read by whoever is on the bridge
-    let on_bridge = if g.flight.is_some() { g.inside && in_seat(g) } else { !g.picking && aboard(here(g)) && here(g).z > 20.0 }
+    let on_bridge = if g.flight.is_some() { g.inside && in_seat(g) } else { !g.picking && ((aboard(here(g)) && here(g).z > 20.0) || (in_lark(g) && here(g).z > 28.8)) }
     if on_bridge { pic.board = .Some(board_of(g, f)) }
     draw_deep(mut r.deep, g.sky, g.helm, Backdrop { gaze: g.gaze, time: g.time, figures: g.figures && g.flight.is_some(), paths: g.paths && g.flight.is_some(), target: g.helm.target })
     draw_picture(mut r, a.bodies, pic)
@@ -214,12 +215,14 @@ fn number_after(args: Vec<str>, name: str) -> Option<u64> {
     .None
 }
 
-/// The letters on the walls of the station, then on those of the ship.
+/// The letters on the walls of the station, then on those of the ship and of the Lark.
 fn put_signs(mut r: Renderer, a: Assets, font: Font) needs { Gl } {
     let letters = std.bytes.Bytes.new()
     sign_letters(font, a.marks.view_of()[0..a.ship_marks], mut letters)
     r.ship_signs = (letters.len() / 24).to_i32()
-    sign_letters(font, a.marks.view_of()[a.ship_marks..], mut letters)
+    sign_letters(font, a.marks.view_of()[a.ship_marks..a.lark_marks], mut letters)
+    r.lark_signs = (letters.len() / 24).to_i32()
+    sign_letters(font, a.marks.view_of()[a.lark_marks..], mut letters)
     upload(r.sign_buffer, letters, false)
     r.signs = (letters.len() / 24).to_i32()
 }
