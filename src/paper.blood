@@ -1,0 +1,97 @@
+namespace wyoming
+
+// Paper and cardboard. The rooms of the station and of the ship, and everybody in them, look as if they were built of it: the program makes
+// one sheet of fibres here, and the mesh shader lays a piece of it on every face. Space and the views from outside have nothing to do with it.
+const PAPER_SIZE: i32 = 1024
+/// rg: the lean of the surface, b: lighter and darker spots, a: loose threads. The sheet repeats without a seam.
+const PAPER_FS: str = """
+in vec2 uv; layout(location=0) out vec4 pixel;
+vec2 any2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}
+float value(vec2 p,float n){
+  vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  float a=any2(mod(i,n)).x,b=any2(mod(i+vec2(1.,0.),n)).x,c=any2(mod(i+vec2(0.,1.),n)).x,d=any2(mod(i+1.,n)).x;
+  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+}
+float cloud(vec2 p,float n,int k){float s=0.,w=.5;for(int i=0;i<k;i++){s+=value(p*n+float(i)*17.,n)*w;w*=.55;n*=2.;}return s;}
+// loose threads: in every cell one short bent line
+float threads(vec2 p,float n,float thick,float salt){
+  vec2 q=p*n,i=floor(q); float best=0.;
+  for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){
+    vec2 c=i+vec2(x,y),r=any2(mod(c,n)+salt),s=any2(mod(c,n)+salt+41.3); float t=r.x*6.2832;
+    vec2 way=vec2(cos(t),sin(t)),d=q-c-s; float l=dot(d,way),k=.25+.55*r.y;
+    float off=abs(dot(d,vec2(-way.y,way.x))+(r.y-.5)*l*l*.9);
+    best=max(best,smoothstep(thick,thick*.3,off)*smoothstep(k,k*.7,abs(l))*(.35+.65*s.x));
+  }
+  return best;
+}
+float fibres(vec2 p){return max(max(threads(p,26.,.035,0.),threads(p,41.,.05,7.)*.8),threads(p,67.,.07,19.)*.6);}
+float height(vec2 p){return cloud(p,6.,4)*1.5+cloud(p,72.,3)*.55+fibres(p)*.16;}
+void main(){
+  float e=1./1024.; float h=height(uv);
+  vec2 slope=vec2(height(uv+vec2(e,0.))-h,height(uv+vec2(0.,e))-h)*2.6;
+  float tone=(cloud(uv+.37,5.,4)-.47)*.7+(cloud(uv,150.,2)-.4)*.9+.5;
+  pixel=vec4(clamp(.5-slope,0.,1.),clamp(tone,0.,1.),fibres(uv+.21));
+}
+"""
+fn new_paper() -> u32 needs { Gl } fails { NoWindow, std.Malformed } {
+    let t = new_texture()
+    Gl.active(0x84C0)
+    Gl.bind_texture(0x0DE1, t)
+    Gl.image(0x0DE1, 0, 0x8058, PAPER_SIZE, PAPER_SIZE, 0, 0x1908, BYTE, 0)
+    for q in [(0x2801u32, 0x2703i32), (0x2800, 0x2601), (0x2802, 0x2901), (0x2803, 0x2901), (0x84FE, 8)] { Gl.texture_set(0x0DE1, q.0, q.1) }
+    let frame = new_frame()
+    let s = shader(FULL_VS, PAPER_FS)?
+    Gl.use_program(s.id)
+    Gl.disable(0x0B71)
+    Gl.disable(0x0BE2)
+    Gl.bind_array(new_array())
+    Gl.bind_texture(0x0DE1, 0)
+    Gl.bind_frame(0x8D40, frame)
+    Gl.viewport(0, 0, PAPER_SIZE, PAPER_SIZE)
+    Gl.frame_texture(0x8D40, 0x8CE0, 0x0DE1, t, 0)
+    if Gl.frame_ok(0x8D40) != 0x8CD5 { fail NoWindow { why: "the graphics card cannot make the paper" } }
+    Gl.draw(4, 0, 3)
+    Gl.drop_frames(1, [frame])
+    Gl.bind_texture(0x0DE1, t)
+    Gl.mipmap(0x0DE1)
+    t
+}
+
+/// Ambient occlusion: where faces come close to one another less of the light from all round gets in. Worked out from the depth of the finished
+/// picture, at half its size; r: what is left of the light, g: how far away the point is.
+const AO_VIEW: str = """
+uniform sampler2D depth; uniform vec4 lens; // half the width and the height of the view at one metre, the nearest and the farthest
+float far_of(vec2 p){float d=texture(depth,p).r*2.-1.;return 2.*lens.z*lens.w/(lens.w+lens.z-d*(lens.w-lens.z));}
+vec3 spot_of(vec2 p){vec2 n=vec2(textureSize(depth,0));p=(floor(p*n)+.5)/n;float z=far_of(p); // (the middle of the point whose depth it is, or flat floors shade themselves)
+  return vec3((p*2.-1.)*lens.xy*z,-z);}
+"""
+const AO_FS: str = """
+in vec2 uv; layout(location=0) out vec4 pixel;
+void main(){
+  vec2 t=1./vec2(textureSize(depth,0)),here=(floor(uv/t)+.5)*t; vec3 p=spot_of(here); float z=-p.z;
+  if(z>70.){pixel=vec4(1.,z,0.,1.);return;}
+  // the face this point is on, from the nearer neighbour on each side, so an edge does not bend it
+  vec3 l=p-spot_of(here-vec2(t.x,0.)),r=spot_of(here+vec2(t.x,0.))-p,d=p-spot_of(here-vec2(0.,t.y)),u=spot_of(here+vec2(0.,t.y))-p;
+  vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(u.z)?d:u));
+  float turn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832,sum=0.;
+  const int COUNT=18; float reach=.85;
+  for(int i=0;i<COUNT;i++){
+    float k=(float(i)+.5)/float(COUNT),a=turn+float(i)*2.39996,far=reach*k*k+.015; // most of them near: corners and what stands on the floor
+    vec2 q=here+vec2(cos(a),sin(a))*far/(z*lens.xy)*.5;
+    if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.))))continue;
+    vec3 w=spot_of(q)-p; float s=dot(w,w);
+    sum+=max(0.,dot(w,n)-.004-.0012*z)/(sqrt(s)+.01)*max(0.,1.-s/(reach*reach));
+  }
+  float open=clamp(1.-sum/float(COUNT)*3.0,0.,1.);
+  pixel=vec4(mix(open,1.,smoothstep(40.,70.,z)),z,0.,1.);
+}
+"""
+/// Takes the grain out of it, along one side at a time, without running over edges.
+const AO_BLUR_FS: str = """
+in vec2 uv; uniform sampler2D image; uniform vec2 step_; layout(location=0) out vec4 pixel;
+void main(){
+  vec2 c=texture(image,uv).rg; float s=0.,w=0.;
+  for(int i=-4;i<5;i++){vec2 q=texture(image,uv+step_*float(i)).rg;float k=exp(-float(i*i)/9.)*max(0.,1.-abs(q.y-c.y)/(.05+.03*c.y));s+=q.x*k;w+=k;}
+  pixel=vec4(w>0.?s/w:c.x,c.y,0.,1.);
+}
+"""

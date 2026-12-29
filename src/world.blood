@@ -99,6 +99,17 @@ fn walk_pose(t: f64, stride: f64) -> Vec<V> {
     p[2] = v(0.0, 0.1 * sway, 0.0)
     p
 }
+/// In a chair, the hands on the arms of it.
+fn sit_pose(t: f64) -> Vec<V> {
+    let p = still_pose()
+    let breath = std.f64.sin(t * 1.7)
+    p[1] = v(0.02 + 0.015 * breath, 0.0, 0.0)
+    p[2] = v(0.02 * breath, 0.25 * std.f64.sin(t * 0.31), 0.0)
+    p[3] = v(-0.45, 0.0, 0.14); p[4] = v(-1.0, 0.0, 0.0)
+    p[9] = v(-0.45, 0.0, -0.14); p[10] = v(-1.0, 0.0, 0.0)
+    for s in [6u64, 12] { p[s] = v(-1.5, 0.0, 0.0); p[s + 1] = v(1.45, 0.0, 0.0); p[s + 2] = v(0.05, 0.0, 0.0) }
+    p
+}
 /// Standing about: everyone has a way of it, picked by `kind`; `talk` 0..1 moves the hands.
 fn stand_pose(t: f64, kind: u64, talk: f64) -> Vec<V> {
     let p = still_pose()

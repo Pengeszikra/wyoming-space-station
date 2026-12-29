@@ -52,8 +52,31 @@ float lit(){
   for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)s+=texture(shadow,vec3(q.xy+vec2(x,y)*t*1.1,q.z-.0006));
   return s/9.;
 }
-uniform sampler2D paint, form; uniform float plated;
+uniform sampler2D paint, form; uniform float plated, cel;
 flat in vec3 along; flat in vec3 over; flat in vec2 piece;
+uniform sampler2D sheet; uniform float craft; // 1: a figure of paper, 2: a room of cardboard (src/paper.blood makes the sheet)
+const vec3 KRAFT=vec3(.36,.215,.115);
+// the colour stays what it is; the paper brings its fibres, spots and waves
+void paper(inout vec3 base,inout vec3 n){
+  bool room=craft>1.5; float wide=room?2.6:.6;
+  vec2 p=vec2(dot(spot,along),dot(spot,over));
+  vec4 a=texture(sheet,p/wide+piece),b=texture(sheet,p/(wide*4.7)+piece.yx);
+  float grey=dot(base,vec3(.3,.6,.1));
+  base=mix(base,vec3(grey),.05)*.95+vec3(.020,.017,.013)*(room?1.:.6); // dyed paper: never quite black
+  base*=1.+(a.b-.5)*(room?.62:.50)+(b.b-.5)*(room?.36:.18)+(piece.x-.5)*(room?.12:.05); // no two pieces from the same sheet
+  base=mix(base,base*1.40+vec3(.05,.045,.036),a.a*(room?.55:.50));
+  vec2 slope=(a.rg-.5)*(room?.8:.9)+(b.rg-.5)*(room?.35:.5);
+  if(room){ // the wave inside the board shows through as faint ribs
+    float w=p.x*6.2832/.085,k=clamp(1.7-fwidth(w)*.7,0.,1.); slope.x+=sin(w)*.20*k; base*=1.+cos(w)*.07*k;
+  }
+  n=normalize(n+slope.x*along+slope.y*over);
+}
+// a cut board from above: two sheets, and the wave between them
+vec3 board(vec3 e){
+  float top=cut_at.y+.95; vec3 q=at+e*max(0.,(top-at.y)/max(e.y,.05));
+  float w=(q.x+q.z)*6.2832/.11, k=clamp(1.5-fwidth(w)*.5,0.,1.);
+  return KRAFT*(.95+.55*sin(w)*k+(texture(sheet,q.xz*.7).b-.5)*.5);
+}
 // the hull: a piece of the one worn sheet, cut out along the face (src/hull.blood makes the sheet)
 void plating(inout vec3 base,inout vec3 n,inout float rough){
   vec2 p=vec2(dot(spot,along),dot(spot,over))/28.+piece; // the sheet is 28 metres wide
@@ -71,17 +94,19 @@ void main(){
   bool inner=!gl_FrontFacing;
   if(inner){
     if(stuff.w>.5||color.a<.99)n=-n;
-    else {pixel=vec4(.012,.014,.02,1.);return;} // the cut face of a wall, as in a cross-section
+    else {pixel=vec4(craft>1.5&&cut_at.w>.5?board(e):vec3(.012,.014,.02),1.);return;} // the cut face of a wall, as in a cross-section
   }
-  float rough=stuff.y;
-  if(plated>.5&&glow<.2&&color.a>.99&&!inner)plating(base,n,rough);
+  float rough=stuff.y, metal=stuff.x, dull=stuff.y;
+  vec3 smooth_n=n; bool made=craft>.5&&glow<.2&&color.a>.99;
+  if(made){paper(base,n);metal=0.;dull=1.;}
+  if(plated>.5&&cel<.5&&glow<.2&&color.a>.99&&!inner)plating(base,n,rough);
   float d=max(0.,dot(n,sun_way));
   float s=d>0.?lit():0.;
   float band=mix(d,smoothstep(.05,.45,d),.35);
   vec3 light=sun_color*band*s+mix(ground_color,sky_color,n.y*.5+.5);
   vec3 h=normalize(sun_way+e);
-  float shine=mix(60.,6.,stuff.y);
-  vec3 spark=sun_color*s*pow(max(0.,dot(n,h)),shine)*(1.-stuff.y)*mix(.35,1.,stuff.x);
+  float shine=mix(60.,6.,dull);
+  vec3 spark=sun_color*s*pow(max(0.,dot(n,h)),shine)*(1.-dull)*mix(.35,1.,metal);
   for(int i=0;i<lamp_count;i++){
     vec3 l=lamps[i].xyz-at; float r=length(l), q=clamp(1.-r/lamps[i].w,0.,1.);
     light+=lamp_colors[i].rgb*q*q*(.35+.65*max(0.,dot(n,l/max(r,.01))));
@@ -96,9 +121,22 @@ void main(){
     vec3 back=reflect(-e,n);
     spark+=(bounce*pow(max(0.,dot(back,bounce_way)),6.)*.9+sky_color*.10*smoothstep(-.2,.9,back.y))*(f0+pow(1.-nv,4.)*.5)*(1.-rough*.6)*2.;
   }
-  float rim=pow(1.-max(0.,dot(n,e)),3.);
-  vec3 c=base*light*mix(1.,.8,stuff.x)+spark*mix(vec3(1.),base,stuff.x)+rim*sky_color*.25*(base+.1);
-  c+=base*glow*(1.+glow_more);
+  if(cel>.5){ // people: every colour has two tones with a hard edge between them. All the light that reaches them is taken together, and the way most of it comes from decides the side
+    vec3 sum=vec3(0.),from=vec3(0.,.35,0.)*dot(sky_color,vec3(.33));
+    for(int i=0;i<lamp_count;i++){
+      vec3 l=lamps[i].xyz-at; float r=length(l),q=clamp(1.-r/lamps[i].w,0.,1.); q*=q;
+      sum+=lamp_colors[i].rgb*q*.82; from+=l/max(r,.01)*dot(lamp_colors[i].rgb,vec3(.33))*q;
+    }
+    from=normalize(from+(e*.35+vec3(.25,.0,.12))*length(from)); // (a little from the side of the eye, so a ceiling full of lamps does not leave faces dark)
+    float edge=made?.10:.035, lean=dot(smooth_n,from), side=smoothstep(.30-edge,.30+edge,lean), top_=smoothstep(.93-edge*.4,.93+edge*.4,lean), day=smoothstep(.30-edge,.30+edge,dot(smooth_n,sun_way))*s;
+    if(made)base*=1.+clamp(dot(n,from)-lean,-.3,.3)*.9; // the relief of the paper
+    vec3 around=mix(ground_color,sky_color,.62), dark=mix(vec3(dot(base,vec3(.3,.6,.1))),base,.8)*vec3(.44,.42,.54);
+    light=vec3(1.); spark=vec3(0.);
+    base=mix(dark,base*(1.+.12*top_),side)*(sum+around)+mix(dark*.35,base,day)*sun_color*.8;
+  }
+  float rim=cel>.5?0.:pow(1.-max(0.,dot(n,e)),3.);
+  vec3 c=base*light*mix(1.,.8,metal)+spark*mix(vec3(1.),base,metal)+rim*sky_color*(made?.10:.25)*(base+.1);
+  c+=pow(color.rgb,vec3(2.2))*step(.5,cel)*glow+(cel>.5?vec3(0.):base*glow*(1.+glow_more));
   c=mix(c,tint,ghost);
   float a=color.a;
   if(a<.99){a=clamp(a+rim*(a<.05?.04:.35),0.,1.);} // (a pane of the bridge has no colour of its own)
@@ -194,10 +232,17 @@ void main(){
 }
 """
 const FINAL_FS: str = """
-in vec2 uv; uniform sampler2D image, bloom; uniform float fade, flash, dim, rich;
+in vec2 uv; uniform sampler2D image, bloom, hidden; uniform float fade, flash, dim, rich, corners;
 layout(location=0) out vec4 pixel;
 void main(){
-  vec3 c=texture(image,uv).rgb+texture(bloom,uv).rgb*.9;
+  vec3 c=texture(image,uv).rgb;
+  if(corners>0.){ // less light in the corners; what shines of itself keeps its own
+    vec2 t=1./vec2(textureSize(hidden,0)),f=uv/t-.5,i=floor(f)+.5; f=fract(f); float z=far_of(uv),s=0.,w=0.;
+    for(int k=0;k<4;k++){vec2 o=vec2(k&1,k>>1),q=texture(hidden,(i+o)*t).rg;float m=mix(1.-f.x,f.x,o.x)*mix(1.-f.y,f.y,o.y)*max(.001,1.-abs(q.y-z)/(.05+.03*z));s+=q.x*m;w+=m;}
+    float o=mix(1.,w>0.?s/w:1.,corners*(1.-smoothstep(1.1,1.9,max(c.r,max(c.g,c.b)))));
+    c*=mix(vec3(.10,.075,.07),vec3(1.),o);
+  }
+  c+=texture(bloom,uv).rgb*.9;
   c+=texture(bloom,uv).rgb*rich*.55;
   c=c*(1.+c*.12)/(1.+c*.55);
   c=pow(max(c,0.),vec3(1./2.2));
@@ -226,16 +271,22 @@ void main(){
 /// The instrument board of the bridge: a flat page laid on a plane of the ship.
 const BOARD_VS: str = """
 layout(location=0) in vec2 pos; layout(location=1) in vec2 page; layout(location=2) in vec4 paint; layout(location=3) in float bold;
-uniform mat4 view; uniform vec3 corner, across, down; out vec3 at; out vec2 uv; out vec4 color; out float fat;
+uniform mat4 view; uniform vec3 corner, across, down; out vec3 at; centroid out vec2 uv; out vec4 color; out float fat;
 void main(){at=corner+across*pos.x+down*pos.y;uv=page;color=paint;fat=bold;gl_Position=view*vec4(at,1.);}
 """
 const BOARD_FS: str = """
-in vec3 at; in vec2 uv; in vec4 color; in float fat; uniform sampler2D letters;
+in vec3 at; centroid in vec2 uv; in vec4 color; in float fat; uniform sampler2D letters;
 layout(location=0) out vec4 pixel;
 void main(){
   if(cut_off(at))discard;
   float a=1.;
-  if(uv.x>=0.){float d=texture(letters,uv).r, w=max(fwidth(d)*.75,.004);a=smoothstep(.5-fat-w,.5-fat+w,d);}
+  if(uv.x>=0.){ // four looks at each point, so letters that lie far and slanting stay whole
+    vec2 dx=dFdx(uv)*.25,dy=dFdy(uv)*.25; a=0.;
+    for(int i=0;i<4;i++){
+      float d=texture(letters,uv+dx*(float(i&1)*2.-1.)+dy*(float(i>>1)*2.-1.)).r, w=clamp(fwidth(d)*.5,.004,.16);
+      a+=smoothstep(.5-fat-w,.5-fat+w,d)*.25;
+    }
+  }
   pixel=vec4(pow(color.rgb,vec3(2.2))*1.35,color.a*a);
 }
 """

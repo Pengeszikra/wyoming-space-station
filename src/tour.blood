@@ -273,6 +273,12 @@ fn take_sky(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Sc
     for q in [("behind", 0.0f64, 78.0f64), ("side", 0.9, 60.0), ("near", 0.45, 48.0), ("bow", 2.5, 60.0)] { g.drag = v(q.1, 0.05, 0.0); g.chase = q.2; picture(mut g, a, mut r, mut p, f, s, mut album, "engines-${q.0}")? }
     g.drag = v(0.0, 0.0, 0.0)
     g.chase = 78.0
+    change_view(mut g)
+    for i in 0..3u64 { rest(mut g, 9.0); picture(mut g, a, mut r, mut p, f, s, mut album, "drone-$i")? }
+    for q in [("front", 0.02f64, 0.12f64), ("side", 0.5, 0.3)] { g.round = q.1; g.time = 0.0; g.drag = v(0.0, q.2 - 0.2, 0.0); g.chase = 48.0; rest(mut g, 0.02); picture(mut g, a, mut r, mut p, f, s, mut album, "crew-${q.0}")? }
+    g.drag = v(0.0, 0.0, 0.0)
+    g.chase = 78.0
+    g.drone = false
     stand_up(mut g)
     g.inside = true
     g.yaw = std.f64.PI
@@ -335,9 +341,29 @@ fn take_sky(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Sc
     // in to the dock of one's own will, over to the station, and off again
     halt(mut g.helm)
     dock_here(mut g)
-    rest(mut g, 1.5)
+    rest(mut g, 0.1)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-begins")?
+    rest(mut g, g.approach.first * 0.55)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-round")?
+    rest(mut g, g.approach.first * 0.45)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-gate")?
+    rest(mut g, 4.5)
     picture(mut g, a, mut r, mut p, f, s, mut album, "dock-coming")?
-    rest(mut g, 5.0)
+    g.inside = true
+    rest(mut g, 0.1)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-seat")?
+    g.drag = v(-1.3, 0.0, 0.0)
+    rest(mut g, 0.1)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-seat-look")?
+    g.drag = v(0.0, 0.0, 0.0)
+    change_view(mut g)
+    change_view(mut g)
+    rest(mut g, 4.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-drone")?
+    rest(mut g, 3.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "dock-last")?
+    g.drone = false
+    rest(mut g, 6.0)
     if !g.mission.moored { fail Lost { why: "the ship is not moored" } }
     stroll(mut g, v(23.0, 0.0, 6.0), 0.5)?
     rest(mut g, 0.5)

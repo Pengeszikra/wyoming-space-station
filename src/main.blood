@@ -57,6 +57,7 @@ fn pressed(mut g: Game, code: u64, mut wish: Wish) {
         16 => g.map = !g.map
         19 => g.politics_open = !g.politics_open
         11 => g.help = !g.help
+        5 => { g.paper = !g.paper; tell(mut g, if g.paper { say("Papírból és kartonból", "Of paper and cardboard") } else { say("Eredeti felületek", "The surfaces as they were") }) }
         6 => if g.started && g.flight.is_none() { g.picking = true; g.pick = g.hero; g.filter = g.book.actors[g.hero].sheet; g.eye = v(8.0, 22.0, 74.0) }
         _ => {}
     }
@@ -65,7 +66,7 @@ fn pressed(mut g: Game, code: u64, mut wish: Wish) {
 fn steered(mut g: Game, code: u64) {
     if code == 44 { stop_ship(mut g); return }
     if g.help { return }
-    if !at_helm(g) { if code == 8 { stand_up(mut g) }; return }
+    if !at_helm(g) { if code == 8 { stand_up(mut g) } else if code == 25 { change_view(mut g) }; return }
     match code {
         26 => change_level(mut g.helm, 1.0, 0.0, 0.0)
         22 => change_level(mut g.helm, -1.0, 0.0, 0.0)
@@ -111,7 +112,7 @@ fn events(mut g: Game, mut p: Page, mut wish: Wish, s: Screen) needs { Sdl } {
                 if g.contact.is_some() && !g.swallow && g.typed.len() < 240 { g.typed.push(text) }
             }
             0x400 => {
-                if wish.held && g.helm.auto && g.flight.is_some() { // the ship flies itself: the mouse only looks round
+                if wish.held && g.flight.is_some() && (g.helm.auto || !at_helm(g)) { // the ship flies itself: the mouse only looks round
                     g.drag = v(std.f64.clamp(g.drag.x - number_at(e, 28).to_f64() * 0.0022, -2.2, 2.2), std.f64.clamp(g.drag.y - number_at(e, 32).to_f64() * 0.0020, -0.9, 0.9), 0.0)
                     continue
                 }
@@ -131,7 +132,7 @@ fn events(mut g: Game, mut p: Page, mut wish: Wish, s: Screen) needs { Sdl } {
                     wish.moved += std.f64.abs(dx) + std.f64.abs(dy)
                     if g.finding { continue }
                     if g.flight.is_some() {
-                        if wish.right || g.helm.auto || !at_helm(g) { g.drag = v(g.drag.x - dx * 0.006, std.f64.clamp(g.drag.y + dy * 0.005, -1.4, 1.4), 0.0) }
+                        if wish.right || g.drone || g.helm.auto || !at_helm(g) { g.drag = v(g.drag.x - dx * 0.006, std.f64.clamp(g.drag.y + dy * 0.005, -1.4, 1.4), 0.0) }
                         else if wish.moved >= 6.0 { turn_ship(mut g.helm, dx * 0.0030, dy * -0.0028, 0.0) }
                     }
                     else if g.inside { g.yaw -= dx * 0.005; g.nod = std.f64.clamp(g.nod - dy * 0.004, -1.35, 1.35) }
@@ -175,7 +176,7 @@ fn draw_frame(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: 
     p.on_top = false
     let pic = picture_of(mut g, a, s.wide.to_f64() / s.tall.to_f64(), dt)
     // the board can be read by whoever is on the bridge
-    let on_bridge = if g.flight.is_some() { g.inside && at_helm(g) } else { !g.picking && aboard(here(g)) && here(g).z > 20.0 }
+    let on_bridge = if g.flight.is_some() { g.inside && in_seat(g) } else { !g.picking && aboard(here(g)) && here(g).z > 20.0 }
     if on_bridge { pic.board = .Some(board_of(g, f)) }
     draw_deep(mut r.deep, g.sky, g.helm, Backdrop { gaze: g.gaze, time: g.time, figures: g.figures && g.flight.is_some(), paths: g.paths && g.flight.is_some(), target: g.helm.target })
     draw_picture(mut r, a.bodies, pic)
@@ -185,7 +186,7 @@ fn draw_frame(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: 
     for q in g.portraits {
         let b = body_of(a, g.book.actors[q.actor].id)
         let pose = actor_pose(g, a, q.actor, if q.talk { std.f64.max(0.15, g.talk) } else { 0.0 })
-        draw_portrait(mut r, a.bodies[b], posed(a.bodies[b].joints, pose, home()), q.x * p.px, q.y * p.px, q.w * p.px, q.h * p.px, portrait_eye(a.bodies[b], q.w, q.h, a.bodies[b].joints.len() == 15), light)
+        draw_portrait(mut r, a.bodies[b], posed(a.bodies[b].joints, pose, home()), q.x * p.px, q.y * p.px, q.w * p.px, q.h * p.px, portrait_eye(a.bodies[b], q.w, q.h, a.bodies[b].joints.len() == 15), light, g.paper)
     }
     draw_flat(mut r, p.over, s.wide.to_f64(), s.tall.to_f64())
 }
@@ -237,7 +238,7 @@ fn new_run(move g: Game, move a: Assets, move r: Renderer, move p: Page, move fo
 fn frame(mut q: Run) -> f64 needs { Sdl, Gl } fails { NoWindow } {
     events(mut q.g, mut q.p, mut q.wish, q.s)
     if q.wish.full { q.s.full = !q.s.full; let _ = Sdl.fullscreen(q.s.win, if q.s.full { 0x1001 } else { 0 }); q.wish.full = false }
-    let hold = q.g.inside && !q.g.over && q.g.contact.is_none() && !q.g.help && !q.g.picking && !q.g.finding && (q.g.flight.is_none() || at_helm(q.g))
+    let hold = q.g.inside && !q.g.over && q.g.contact.is_none() && !q.g.help && !q.g.picking && !q.g.finding && (q.g.flight.is_none() || in_seat(q.g))
     if hold != q.wish.held {
         q.wish.held = hold
         q.wish.dragging = false

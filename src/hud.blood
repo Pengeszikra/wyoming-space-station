@@ -52,7 +52,7 @@ fn toast_sheet(mut g: Game, mut p: Page, f: Font) {
         let k = sat(g.toast_left * 2.0)
         // in a talk the middle of what is still free, over the captain
         let cx = if g.contact.is_some() { (p.wide - 454.0) / 2.0 } else { p.wide / 2.0 }
-        let ty = if g.contact.is_some() { p.tall - 158.0 } else if g.touch { 160.0 } else if g.flight.is_some() && !(g.inside && at_helm(g)) { 66.0 } else { 22.0 }
+        let ty = if g.contact.is_some() { p.tall - 158.0 } else if g.touch { 160.0 } else if g.flight.is_some() && !(g.inside && in_seat(g)) { 66.0 } else { 22.0 }
         panel(mut p, cx - w / 2.0, ty, w, 40.0, ink(PAPER, 0.92 * k), ink(HOT, k))
         centred(mut p, f, g.toast, cx, ty + 7.0, 20.0, ink(WORDS, k), 0.02)
     }
@@ -253,7 +253,7 @@ fn prompt(mut g: Game, mut p: Page, f: Font) {
         else if at_seat(g) && g.mission.moored { say("E · Leválás a dokkról: szabad repülés", "E · Cast off: free flight").of(g.en) }
         else if at_seat(g) && !docked(g.mission) { say("E · Parancsnoki állás: szabad repülés", "E · Command station: free flight").of(g.en) } else { return }
     let w = measure(f, s, 19.0) + 40.0
-    let y = p.tall * 0.72
+    let y = p.tall * (if g.inside && at_seat(g) { 0.50 } else { 0.72 }) // (not over the instrument board)
     panel(mut p, (p.wide - w) / 2.0, y, w, 36.0, ink(PAPER, 0.92), ink(GOLD, 1.0))
     centred(mut p, f, s, p.wide / 2.0, y + 5.0, 19.0, ink(WORDS, 1.0), 0.03)
     if hit(mut p, "prompt", (p.wide - w) / 2.0, y, w, 36.0) { act(mut g) }
@@ -443,6 +443,7 @@ fn target_mark(g: Game, mut p: Page, f: Font) {
 /// What the ship is doing, in a word.
 fn helm_state(g: Game) -> Said {
     let h = g.helm
+    if g.flight is .Some(f) { if match f.part { .Dock => true, _ => false } { let q = dock_phase(g, f.t); return say(std.text.upper(q.hu), std.text.upper(q.en)) } }
     if h.orbit == 3 { say("KERINGÉS", "ORBIT") } else if h.orbit > 0 { say("PÁLYÁRA ÁLLÁS", "ENTERING ORBIT") } else if h.pull.is_some() { say("GRAVITÁCIÓS ÍV", "GRAVITY TURN") } else if h.landed { say("CÉLNÁL", "AT THE TARGET") }
     else if h.target.is_some() && h.throttle < 0.98 { say("FÉKEZÉS", "BRAKING") } else if h.auto { say("SNP-HAJTÁS", "SNP DRIVE") } else { say("", "") }
 }
@@ -450,49 +451,56 @@ fn shield_state(g: Game) -> Said { if g.helm.guard > 0.5 { say("Pajzs: orr", "Sh
 const BOARD_WIDE: f64 = 1000.0
 const BOARD_TALL: f64 = 171.0
 /// The instrument board under the window of the bridge: speed and shield, the scale, the target, the keys.
+const SOFT: u32 = 0xb9ccd8 // the quieter letters of the board, still easy to read from the seat
+/// A line on the board, smaller if it would be too long.
+fn fitted(mut p: Page, f: Font, s: str, x: f64, y: f64, size: f64, wide: f64, c: Ink) {
+    let k = size * std.f64.min(1.0, wide / std.f64.max(1.0, measure(f, s, size)))
+    let _ = words(mut p, f, s, x, y + (size - k) * 0.6, k, c, 0.03)
+}
 fn board_of(g: Game, f: Font) -> Board {
     let p = Page { data: std.bytes.Bytes.new(), over: std.bytes.Bytes.new(), on_top: false, wide: BOARD_WIDE, tall: BOARD_TALL, px: 1.0, mouse: v(-1.0, -1.0, 0.0), click: false, hits: [], hot: "", taken: [] }
     let h = g.helm
     let steering = at_helm(g)
     quad(mut p, 0.0, 0.0, BOARD_WIDE, BOARD_TALL, ink(0x0a1622, 1.0))
-    for x in [296.0f64, 632.0] { quad(mut p, x, 34.0, 1.5, 104.0, ink(LINE_C, 0.7)) }
+    for x in [296.0f64, 632.0] { quad(mut p, x, 34.0, 1.5, 102.0, ink(LINE_C, 0.7)) }
     quad(mut p, 12.0, 28.0, BOARD_WIDE - 24.0, 1.5, ink(LINE_C, 0.7))
     let f_: Option<Flight> = g.run.clone()
     if g.flight.is_some() { f_ = g.flight.clone() }
     let head = say("Dokkolva · Wyoming", "Docked · Wyoming").of(g.en)
     if f_ is .Some(q) { head = if q.mission { "${g.mission.step.title.of(g.en)} · ${if g.en { place_name(q.to) } else { q.to.clone() }}" } else { say("Szabad repülés", "Free flight").of(g.en) } }
     else if !docked(g.mission) { head = say("Várakozás az űrben", "Holding in space").of(g.en) }
-    let _ = words(mut p, f, head, 16.0, 5.0, 16.0, ink(WORDS, 1.0), 0.03)
     let what = helm_state(g).of(g.en)
-    let _ = words(mut p, f, what, BOARD_WIDE - 16.0 - measure(f, what, 16.0), 5.0, 16.0, ink(GOLD, 1.0), 0.04)
+    let side = std.f64.min(300.0, measure(f, what, 21.0))
+    fitted(mut p, f, head, 16.0, 2.0, 21.0, BOARD_WIDE - 60.0 - side, ink(WORDS, 1.0))
+    fitted(mut p, f, what, BOARD_WIDE - 16.0 - side, 2.0, 21.0, 300.0, ink(GOLD, 1.0))
     // the level and the speed
-    let _ = words(mut p, f, say("Fokozat", "Level").of(g.en), 16.0, 36.0, 14.0, ink(QUIET, 1.0), 0.02)
-    let _ = words(mut p, f, level_text(h.ahead), 16.0, 52.0, 42.0, ink(if h.ahead < 0.0 { PINK } else { WORDS }, 1.0), 0.05)
-    column(mut p, f, speed_text(h.speed, g.en), 92.0, 40.0, 198.0, 19.0, ink(WORDS, 1.0))
+    let _ = words(mut p, f, say("Fokozat", "Level").of(g.en), 16.0, 33.0, 17.0, ink(SOFT, 1.0), 0.03)
+    let _ = words(mut p, f, level_text(h.ahead), 16.0, 49.0, 48.0, ink(if h.ahead < 0.0 { PINK } else { WORDS }, 1.0), 0.05)
+    fitted(mut p, f, speed_text(h.speed, g.en), 92.0, 35.0, 26.0, 196.0, ink(WORDS, 1.0))
     let on = h.guard > 0.5 || h.guard_aft > 0.5
-    let _ = words(mut p, f, shield_state(g).of(g.en), 92.0, 90.0, 16.0, ink(if on { COOL } else { QUIET }, 1.0), 0.02)
-    let _ = words(mut p, f, say("Hajtómű", "Engines").of(g.en), 16.0, 115.0, 14.0, ink(QUIET, 1.0), 0.0)
-    meter(mut p, 92.0, 121.0, 186.0, 7.0, g.burn, ink(HOT, 1.0))
+    fitted(mut p, f, shield_state(g).of(g.en), 92.0, 72.0, 21.0, 196.0, ink(if on { COOL } else { SOFT }, 1.0))
+    let _ = words(mut p, f, say("Hajtómű", "Engines").of(g.en), 16.0, 111.0, 18.0, ink(SOFT, 1.0), 0.03)
+    meter(mut p, 92.0, 118.0, 190.0, 10.0, g.burn, ink(HOT, 1.0))
     // the scale: what is nearest sets it
-    let _ = words(mut p, f, say("Lépték", "Scale").of(g.en), 312.0, 36.0, 14.0, ink(QUIET, 1.0), 0.02)
-    let _ = words(mut p, f, realm(h.near).of(g.en), 312.0, 53.0, 20.0, ink(WORDS, 1.0), 0.02)
-    let _ = words(mut p, f, "${say("1. fokozat", "level 1").of(g.en)} = ${far_text(UNIT * h.pace, g.en)}/s", 312.0, 82.0, 16.0, ink(QUIET, 1.0), 0.0)
-    let _ = words(mut p, f, "${say("Közel", "Near").of(g.en)}: ${body_name(g, h.near_body)}", 312.0, 101.0, 16.0, ink(WORDS, 1.0), 0.0)
-    let _ = words(mut p, f, far_text(std.f64.max(0.0, h.near), g.en), 312.0, 119.0, 16.0, ink(WORDS, 1.0), 0.0)
+    fitted(mut p, f, "${say("Lépték", "Scale").of(g.en)}: ${realm(h.near).of(g.en)}", 312.0, 33.0, 24.0, 304.0, ink(WORDS, 1.0))
+    fitted(mut p, f, "${say("1. fokozat", "level 1").of(g.en)} = ${far_text(UNIT * h.pace, g.en)}/s", 312.0, 64.0, 19.0, 304.0, ink(SOFT, 1.0))
+    fitted(mut p, f, "${say("Közel", "Near").of(g.en)}: ${body_name(g, h.near_body)}", 312.0, 88.0, 20.0, 304.0, ink(WORDS, 1.0))
+    fitted(mut p, f, far_text(std.f64.max(0.0, h.near), g.en), 312.0, 112.0, 21.0, 304.0, ink(WORDS, 1.0))
     // the target
-    let _ = words(mut p, f, say("Cél", "Target").of(g.en), 648.0, 36.0, 14.0, ink(QUIET, 1.0), 0.02)
     if h.target is .Some(i) {
-        let name = body_name(g, i)
-        let _ = words(mut p, f, name, 648.0, 53.0, 20.0 * std.f64.min(1.0, 336.0 / measure(f, name, 20.0)), ink(HOT, 1.0), 0.03)
-        let _ = words(mut p, f, far_text(std.f64.max(0.0, long(towards(g.sky, g.helm, i)) - g.sky.r[i]), g.en), 648.0, 80.0, 18.0, ink(GOLD, 1.0), 0.02)
-        let line: f64 = 103.0
-        for s in about_body(g, i) { if line < 125.0 { let _ = words(mut p, f, s, 648.0, line, 14.0 * std.f64.min(1.0, 336.0 / measure(f, s, 14.0)), ink(QUIET, 1.0), 0.0); line += 17.0 } }
-    } else { let _ = words(mut p, f, say("nincs · T, Tab vagy Enter", "none · T, Tab or Enter").of(g.en), 648.0, 53.0, 18.0, ink(QUIET, 1.0), 0.0) }
+        fitted(mut p, f, "${say("Cél", "Target").of(g.en)}: ${body_name(g, i)}", 648.0, 33.0, 26.0, 336.0, ink(HOT, 1.0))
+        fitted(mut p, f, far_text(if g.flight.is_some() && !steering { h.near } else { std.f64.max(0.0, long(towards(g.sky, g.helm, i)) - g.sky.r[i]) }, g.en), 648.0, 65.0, 24.0, 336.0, ink(GOLD, 1.0))
+        let line: f64 = 95.0
+        for s in about_body(g, i) { if line < 125.0 { fitted(mut p, f, s, 648.0, line, 18.0, 336.0, ink(SOFT, 1.0)); line += 21.0 } }
+    } else { fitted(mut p, f, say("Cél: nincs · T, Tab vagy Enter", "Target: none · T, Tab or Enter").of(g.en), 648.0, 33.0, 24.0, 336.0, ink(SOFT, 1.0)) }
     let keys = if can_dock(g) { say("G dokkolás a Wyomingnál · X hajtás a célhoz · E felállás · W S fokozat · Szóköz állj · T Tab cél · Enter keresés · H súgó", "G dock at Wyoming · X drive to the target · E get up · W S level · Space stop · T Tab target · Enter find · H help") }
         else if steering { say("X hajtás a célhoz · E felállás · W S fokozat · Szóköz állj · T Tab cél · Enter keresés · 0 keringés · V nézet · H súgó", "X drive to the target · E get up · W S level · Space stop · T Tab target · Enter find · 0 orbit · V view · H help") }
+        else if g.flight.is_some() { say("A hajó magától dokkol · egér: körülnézés · V nézet · Szóköz: átugrás", "The ship docks by itself · mouse: look round · V view · Space: skip") }
         else if g.run.is_some() { say("A hajó magától tart a cél felé · E a kormánynál: átvétel", "The ship keeps its course by itself · E at the wheel: take over") } else { say("E a kormánynál: parancsnoki állás", "E at the wheel: command station") }
     quad(mut p, 12.0, 142.0, BOARD_WIDE - 24.0, 1.5, ink(LINE_C, 0.7))
-    centred(mut p, f, keys.of(g.en), BOARD_WIDE / 2.0, 147.0, 15.0, ink(if steering { WORDS } else { QUIET }, 1.0), 0.0)
+    let line_ = keys.of(g.en)
+    let size = 20.0 * std.f64.min(1.0, (BOARD_WIDE - 28.0) / measure(f, line_, 20.0))
+    centred(mut p, f, line_, BOARD_WIDE / 2.0, 144.0 + (20.0 - size) * 0.6, size, ink(WORDS, 1.0), 0.03)
     // the sloping face of the desk (ship.kit), seen from the seat: its left is +x
     let k = 0.0038
     Board { data: move p.data, corner: v(37.0 + BOARD_WIDE * k / 2.0, 1.1346 + 0.0032, 30.97 - 0.0038), across: v(0.0 - k, 0.0, 0.0), down: scale(unit(v(0.0, -0.59, -0.5)), k) }
@@ -500,7 +508,7 @@ fn board_of(g: Game, f: Font) -> Board {
 fn flight_sheet(mut g: Game, mut p: Page, f: Font) {
     let .Some(q) = g.flight.clone() else { return }
     let h = g.helm.clone()
-    if g.inside && at_helm(g) { // nothing over the window but the names: the rest is on the board
+    if g.inside && in_seat(g) { // nothing over the window but the names: the rest is on the board
         if !g.finding { target_mark(g, mut p, f); sky_names(mut g, mut p, f) }
         quad(mut p, p.wide / 2.0 - 1.0, p.tall / 2.0 - 1.0, 2.0, 2.0, ink(WORDS, 0.6))
         return
@@ -516,10 +524,11 @@ fn flight_sheet(mut g: Game, mut p: Page, f: Font) {
     let sub_ = if q.mission { "$from → $to" } else { realm(h.near).of(g.en) }
     if q.goal is .Some(i) { sub_ = "$sub_ · ${body_name(g, i)}" }
     centred(mut p, f, sub_, p.wide / 2.0, 32.0, 15.0, ink(QUIET, 1.0), 0.02)
+    if g.drone && !match q.part { .Leave => true, _ => false } { let _ = words(mut p, f, say("DRÓNKAMERA · V: belső nézet", "DRONE CAMERA · V: first person").of(g.en), 24.0, 18.0, 15.0, ink(COOL, 1.0), 0.05) }
     let y = band + 8.0
     if !at_helm(g) {
-        let phase = match q.part { .Leave => say("Leválás a dokkról · pajzs az orron", "Casting off · shield at the bow"), _ => say("Dokkolás a Wyomingnál", "Docking at Wyoming") }
-        let share = match q.part { .Leave => q.t / LEAVE_TIME, _ => q.t / DOCK_TIME }
+        let phase = match q.part { .Leave => say("Leválás a dokkról · pajzs az orron", "Casting off · shield at the bow"), _ => { let d = dock_phase(g, q.t); let m = "${far_text(long(h.off), g.en)} · ${speed_text(h.speed, g.en)}"; say("Dokkolás · ${d.hu} · $m", "Docking · ${d.en} · $m") } }
+        let share = match q.part { .Leave => q.t / LEAVE_TIME, _ => q.t / dock_time(g.approach) }
         centred(mut p, f, phase.of(g.en), p.wide / 2.0, y + 14.0, 19.0, ink(COOL, 1.0), 0.03)
         meter(mut p, p.wide * 0.2, y + 46.0, p.wide * 0.6, 4.0, share, ink(HOT, 1.0))
         return
@@ -680,12 +689,12 @@ fn help_sheet(mut g: Game, mut p: Page, f: Font) {
     let flying: Vec<(str, Said)> = [
         ("W · S", say("gyorsabban előre · lassabban, hátra", "faster ahead · slower, backwards")), ("A · D · R · F", say("balra, jobbra, fel, le", "left, right, up, down")), (say("Szóköz", "Space").of(g.en), say("állj", "stop")),
         (say("egér húzása · nyilak", "drag the mouse · arrows").of(g.en), say("a hajó fordítása", "turn the ship")), ("[ ]", say("bedöntés", "roll")), (say("jobb gomb · görgő", "right button · wheel").of(g.en), say("körülnézés · távolság", "look round · distance")),
-        ("T · Tab", say("cél: ami középen van · a következő", "target: what is in the middle · the next one")), ("Enter", say("cél keresése név szerint", "find a target by name")), ("X", say("SNP-hajtás: a hajó magától a célhoz megy", "SNP drive: the ship flies to the target by itself")), ("E", say("felállás, a hajó tart tovább a cél felé", "get up, the ship keeps on to the target")), ("G", say("dokkolás a Wyoming mellett", "dock, beside Wyoming")),
-        (say("0 (nulla)", "0 (zero)").of(g.en), say("keringés a cél körül, és ki belőle", "orbit round the target, and out of it")), ("K · O", say("csillagképek · bolygópályák", "constellations · paths of the planets")), ("V", say("belső nézet / külső nézet", "first person / from outside")), ("Esc", say("cél elengedése, aztán vissza a hídra", "let the target go, then back to the bridge"))
+        ("T · Tab", say("cél: ami középen van · a következő", "target: what is in the middle · the next one")), ("Enter", say("cél keresése név szerint", "find a target by name")), ("X", say("SNP-hajtás: a hajó magától a célhoz megy", "SNP drive: the ship flies to the target by itself")), ("E", say("felállás, a hajó tart tovább a cél felé", "get up, the ship keeps on to the target")), ("G", say("dokkolás a Wyomingnál, 700 m-en belül", "dock at Wyoming, from within 700 m")),
+        (say("0 (nulla)", "0 (zero)").of(g.en), say("keringés a cél körül, és ki belőle", "orbit round the target, and out of it")), ("K · O", say("csillagképek · bolygópályák", "constellations · paths of the planets")), ("V", say("belső nézet / külső nézet / drón a hajó körül", "first person / from outside / drone round the ship")), ("Esc", say("cél elengedése, aztán vissza a hídra", "let the target go, then back to the bridge"))
     ]
     let walking: Vec<(str, Said)> = [
         ("WASD · ← ↑ ↓ →", say("járás", "walk")), ("Shift", say("futás", "run")), (say("egér húzása · Q", "drag the mouse · Q").of(g.en), say("kamera forgatása", "turn the camera")), (say("görgő", "wheel").of(g.en), say("közelítés", "zoom")),
-        ("E", say("beszélgetés, parancsnoki állás", "talk, command station")), ("V", say("belső nézet / külső nézet", "first person / from above")), ("1 2 3", say("válasz beszélgetés közben", "answer in a talk")), ("R", say("fedélzeti rádió", "ship radio")), ("M", say("térkép", "map")),
+        ("E", say("beszélgetés, parancsnoki állás", "talk, command station")), ("V", say("belső nézet / külső nézet", "first person / from above")), ("B", say("papír és karton / eredeti felületek", "paper and cardboard / the surfaces as they were")), ("1 2 3", say("válasz beszélgetés közben", "answer in a talk")), ("R", say("fedélzeti rádió", "ship radio")), ("M", say("térkép", "map")),
         ("P", say("fedélzeti politika részletei", "crew politics in detail")), ("C", say("csere: új kapitány", "another captain")), ("L", say("magyar / English", "magyar / English")), ("F11 · F12", say("teljes képernyő · képernyőkép", "full screen · screenshot")), ("Esc", say("vissza; kétszer: kilépés", "back; twice: quit"))
     ]
     let rows = if g.flight.is_some() { flying } else { walking }

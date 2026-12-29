@@ -26,6 +26,7 @@ A programot a saját mappájából indítsd, mert onnan olvassa a `models` és a
 | WASD, nyilak, Shift | Járás, futás |
 | Egér húzása, Q, görgő | Kamera, közelítés |
 | V | Belső nézet és vissza, a parancsnoki állásban is; ott az egér a tekintet, a kattintás beszélgetést kezd |
+| B | Papír és karton, vagy az eredeti felületek |
 | E | Beszélgetés, parancsnoki állás |
 | 1 2 3 | Beszélgetés közben válasz |
 | R, M, P | Rádió, térkép, fedélzeti politika |
@@ -43,11 +44,14 @@ A parancsnoki állásnál (E) te vezeted a hajót:
 | T, Tab, Enter | Cél: ami középen van, a következő, vagy keresés név szerint |
 | X | SNP-hajtás: a hajó magától a célhoz repül |
 | E | Felállás menet közben, ha van cél; a hajó tart tovább, te közben járkálhatsz |
-| G | Dokkolás a Wyoming mellett (700 m-en belül), szabad repülésből is |
+| G | Dokkolás a Wyomingnál 700 m-en belülről: a hajó onnan, ahol áll, megkerüli az állomást, a dokk mellé áll, és oldalazva becsúszik |
 | 0 (nulla) | Keringés a cél körül |
 | K, O | Csillagképek, bolygópályák |
+| V | Fülke, külső nézet, drónkamera, amely körbejárja a hajót (egér húzása: körülnézés, görgő: távolság) |
 | Szóköz | Állj; leválás és dokkolás átugrása |
 | Esc | A cél elengedése, aztán vissza a hídra |
+
+A hajtómű csak gyorsításkor és lassításkor szól, egyenletes sebességnél elhallgat.
 
 ## Böngészőben
 
@@ -64,6 +68,12 @@ A hang alapból ki van kapcsolva: a ♪ gomb vagy az N kapcsolja.
 A `dist/` telepíthető alkalmazás (PWA, `web/manifest.webmanifest`, `web/sw.js`), és hálózat nélkül is indul. Ehhez HTTPS-ről kell kiszolgálni. Az ikon a bloo3D-ray ikonja.
 A `sh web/pages.sh` a kész `dist/` mappát a `gh-pages` ágra teszi, onnan megy ki ide: https://pengeszikra.github.io/wyoming-space-station/
 A `?ship` a cím végén az űrhajót jelöli be előre. Az F12 letölti a képet.
+
+## Papír és karton
+
+A Wyoming és a 7Q belső terei kartonból, a szereplők papírból készültnek látszanak. A papír rostjait a program maga rajzolja induláskor (`src/paper.blood`), képfájl nincs hozzá.
+A színek maradnak, az elvágott falak tetején látszik a hullámkarton. Tusvonal bent nincs, a formákat a sarkok árnyékolása (ambient occlusion) emeli ki.
+A világűr, a hajó és az állomás kívülről nem változik. A B gomb visszahozza az eredeti felületeket.
 
 ## Az égbolt
 
@@ -104,7 +114,7 @@ A Groq-párbeszéd kimaradt, a beszélgetés a helyi válaszokkal megy. Az áll�
 | `web/` | A böngészős változat hídja és építése |
 | `models/*.3draft` | A modellek, 3Draft 3-as formátum |
 | `models/recipes/*.kit` | Amiből az állomás, a hajó és a robotok készülnek |
-| `models/cast.json`, `models/cast/` | A 48 ember és a 8 android, a Spider Paint karaktergenerátorának szavaival, csontvázzal |
+| `models/cast.json`, `models/cast/` | A 48 ember és a 8 android, a bloo3D-ray karaktergenerátorának szavaival (`wear-pilot`, `wear-suit`, `wear-redneck` …), csontvázzal |
 | `data/` | A történet (`story.json`), az égbolt (`deepsky.json`, a `make-deepsky.py` készíti) és a betűk |
 
 A modelleket a [bloo3D-ray](https://github.com/Pengeszikra/bloo3D-ray) `figures-and-kit` ága készíti. Újraépítésük:
@@ -114,7 +124,7 @@ BLOO3D=../bloo3D-ray/bloo3d-ray sh models/build.sh
 node ../bloo3D-ray/editor/figure.mjs --cast models/cast.json models/cast --rig
 ```
 
-A második parancs a Spider Paint generátorát futtatja Node alatt. A játéknak ehhez nincs köze, a kész fájlokat olvassa.
+A második parancs a bloo3D-ray karaktergenerátorát (`editor/figures`) futtatja Node alatt. A játéknak ehhez nincs köze, a kész fájlokat olvassa.
 
 ## Ellenőrzés
 
