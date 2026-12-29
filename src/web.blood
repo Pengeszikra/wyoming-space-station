@@ -81,7 +81,7 @@ fn set_out(move made: Vec<Made>, font_: [u8], sky_: [u8], book_: [u8]) -> Run ne
     let a = gather(made)?
     put_signs(mut r, a, font)
     let g = new_game(move book, new_world(a.marks, a.ship_marks), move sky, Sdl.counter())
-    new_run(move g, move a, move r, new_page(), move font, move s)
+    new_run(move g, move a, move r, new_page(), move font, move s, [])
 }
 /// The game itself, once everything is here; 0 if it cannot start.
 @target(os: "wasm") @export("web_begin") pub fn web_begin(box: u64, font: [u8], sky: [u8], book: [u8]) -> u64 needs { Sdl, Gl, Web } {
@@ -91,6 +91,12 @@ fn set_out(move made: Vec<Made>, font_: [u8], sky_: [u8], book_: [u8]) -> Run ne
         BadScene { why } => { complain(why); 0 }
         _ => { complain("a file in data/ is damaged"); 0 }
     }
+}
+/// The recorded sounds, which may come after the game has begun.
+@target(os: "wasm") @export("web_sounds") pub fn web_sounds(box: u64, bank: [u8]) {
+    let q = std.hot.box_take<Run>(box)
+    fill_bank(mut q.synth, bank)
+    std.hot.box_put<Run>(box, move q)
 }
 /// The two sticks of a phone, each to the right and up, -1..1; `touch`: the sheets leave room for them.
 @export("web_sticks") pub fn web_sticks(box: u64, touch: u32, a: f64, b: f64, c: f64, d: f64) {

@@ -1,9 +1,13 @@
 namespace wyoming
 
-// Everything one hears is made here, sample by sample: the hum of the station, steps, the radio, the drive.
+// Everything one hears comes together here, sample by sample: what is made on the spot (the hum of the station, clicks, the radio)
+// and what was recorded (data/sounds.bank, packed by data/make-sounds.py). Without the bank the made sounds stand in.
 const RATE: f64 = 22050.0
-struct Synth { device: u32, t: f64, low: f64, seed: u64, thrust: f64, voices: Vec<Voice> }
+struct Synth { device: u32, t: f64, low: f64, seed: u64, thrust: f64, voices: Vec<Voice>, bank: std.bytes.Bytes, clips: Vec<Clip>, plays: Vec<Play>, beds: Vec<Play> }
 struct Voice { kind: u64, t: f64, long: f64 }
+/// A recorded sound: where it lies in the bank, how many samples, whether it goes round, and how its decoder begins.
+struct Clip { name: str, from: u64, n: u64, round: bool, first: i64, index: i64 }
+struct Play { clip: u64, at: u64, last: i64, index: i64, loud: f64 }
 
 fn open_sound() -> Synth needs { Sdl } {
     // SDL_AudioSpec: frequency, 32-bit floats, one channel, 1024 samples, no callback
@@ -21,7 +25,7 @@ fn open_sound() -> Synth needs { Sdl } {
     if device > 0 { Sdl.audio_go(device, 0) }
     Synth { device, ..new_synth() }
 }
-fn new_synth() -> Synth { Synth { device: 0, t: 0.0, low: 0.0, seed: 77, thrust: 0.0, voices: [] } }
+fn new_synth() -> Synth { Synth { device: 0, t: 0.0, low: 0.0, seed: 77, thrust: 0.0, voices: [], bank: std.bytes.Bytes.new(), clips: [], plays: [], beds: [] } }
 fn voice(v: Voice) -> f64 {
     let t = v.t
     let fall = std.f64.exp(0.0 - t * 5.0 / v.long)
@@ -34,12 +38,67 @@ fn voice(v: Voice) -> f64 {
         _ => std.f64.sin(t * 6.2832 * (48.0 + 9.0 * t)) * std.f64.exp(0.0 - t / v.long) * sat(t * 4.0) * 0.22
     }
 }
-/// The bells and clicks that begin just now.
-fn hear(mut s: Synth, g: Game) { for q in g.sounds { if q.left == q.long { s.voices.push(Voice { kind: q.kind, t: 0.0, long: q.long }) } } }
+
+// ---- the recorded sounds: IMA ADPCM, 4 bits a sample
+const STEPS: [i64; 89] = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767]
+const MOVES: [i64; 8] = [-1, -1, -1, -1, 2, 4, 6, 8]
+fn word_at(b: [u8], i: u64) -> u64 { b[i].to_u64() | (b[i + 1].to_u64() << 8) | (b[i + 2].to_u64() << 16) | (b[i + 3].to_u64() << 24) }
+/// Takes the bank in; a damaged one leaves the made sounds alone.
+fn fill_bank(mut s: Synth, b: [u8]) {
+    if b.len() < 8 || b[0] != 87 || b[1] != 89 || b[2] != 83 || b[3] != 49 { return }
+    let n = word_at(b, 4)
+    if b.len() < 8 + n * 32 { return }
+    let clips: Vec<Clip> = []
+    for i in 0..n {
+        let o = 8 + i * 32
+        let e = o
+        while e < o + 16 && b[e] != 0 { e += 1 }
+        let name = std.text.from_utf8_slice(b[o..e]) catch { _ => return }
+        let state = word_at(b, o + 28)
+        let low = (state & 0xffff).to_i64()
+        let c = Clip { name: name.clone(), from: word_at(b, o + 16), n: word_at(b, o + 20), round: word_at(b, o + 24) != 0, first: if low > 32767 { low - 65536 } else { low }, index: (state >> 16).to_i64() }
+        if c.from + c.n / 2 > b.len() || c.index > 88 { return }
+        clips.push(move c)
+    }
+    s.bank = std.bytes.Bytes.new()
+    s.bank.push_bytes(b)
+    s.beds = []
+    for name in BEDS { for i in 0..clips.len() { if clips[i].name == name { s.beds.push(begun(clips[i], i, 0.0)) } } }
+    if s.beds.len() != BEDS.len() { s.beds = []; return }
+    s.clips = move clips
+}
+fn begun(c: Clip, i: u64, loud: f64) -> Play { Play { clip: i, at: 0, last: c.first, index: c.index, loud } }
+/// The next sample of a recorded sound.
+fn next(bank: std.bytes.Bytes, c: Clip, mut q: Play) -> f64 {
+    if q.at >= c.n { if !c.round { return 0.0 }; q.at = 0; q.last = c.first; q.index = c.index }
+    let two = bank.byte(c.from + q.at / 2).to_u64()
+    let code = if q.at % 2 == 0 { two & 15 } else { two >> 4 }
+    let step = STEPS[q.index.to_u64()]
+    let d = step >> 3
+    if code & 4 != 0 { d += step }
+    if code & 2 != 0 { d += step >> 1 }
+    if code & 1 != 0 { d += step >> 2 }
+    q.last = std.num.clamp(if code & 8 != 0 { q.last - d } else { q.last + d }, -32768, 32767)
+    q.index = std.num.clamp(q.index + MOVES[code & 7], 0, 88)
+    q.at += 1
+    q.last.to_f64() / 32768.0
+}
+/// What begins just now: a recorded sound if there is one of that name, else a made one.
+fn hear(mut s: Synth, mut g: Game) {
+    for q in mut g.sounds {
+        if !q.fresh { continue }
+        q.fresh = false
+        let found = false
+        if !q.name.is_empty() { for i in 0..s.clips.len() { if s.clips[i].name == q.name { found = true; s.plays.push(begun(s.clips[i], i, 1.0)) } } }
+        if !found && q.kind != NO_VOICE { s.voices.push(Voice { kind: q.kind, t: 0.0, long: q.long }) }
+    }
+}
 /// The next so many samples of all one hears.
 fn samples(mut s: Synth, g: Game, n: u64) -> Vec<f32> {
     let out: Vec<f32> = []
-    let goal = engine_sound(g) // (only while the ship speeds up or slows down)
+    let recorded = !s.clips.is_empty()
+    let goal = if recorded { 0.0 } else { engine_sound(g) } // (only while the ship speeds up or slows down)
+    let goals = beds(g)
     for _ in 0..n {
         s.t += 1.0 / RATE
         s.thrust += (goal - s.thrust) * (if goal > s.thrust { 0.00025 } else { 0.0001 })
@@ -47,13 +106,26 @@ fn samples(mut s: Synth, g: Game, n: u64) -> Vec<f32> {
         s.low += (white - s.low) * (0.012 + 0.03 * s.thrust)
         let x = s.low * (0.16 + 0.8 * s.thrust) + std.f64.sin(s.t * 6.2832 * 55.0) * 0.012 + std.f64.sin(s.t * 6.2832 * 82.7) * 0.008 * (1.0 + std.f64.sin(s.t * 0.7))
         for q in mut s.voices { x += voice(q); q.t += 1.0 / RATE }
-        out.push(std.f64.clamp(x, -0.9, 0.9).to_f32())
+        for q in mut s.plays { x += next(s.bank, s.clips[q.clip], mut q) }
+        for i in 0..s.beds.len() {
+            let q = s.beds[i].clone()
+            if goals[i] == 0.0 && q.loud < 0.0005 { continue } // (a silent one waits where it is)
+            q.loud += (goals[i] - q.loud) * (if goals[i] > q.loud { 0.00012 } else { 0.00005 })
+            x += next(s.bank, s.clips[q.clip], mut q) * q.loud
+            s.beds[i] = move q
+        }
+        // loud moments are rounded off, not cut
+        let l = std.f64.abs(x)
+        if l > 0.6 { let y = 0.6 + 0.35 * (1.0 - std.f64.exp((0.6 - l) / 0.35)); x = if x < 0.0 { 0.0 - y } else { y } }
+        out.push(x.to_f32())
     }
     s.voices.retain { q => q.t < q.long }
+    let clips = s.clips.clone()
+    s.plays.retain { q => q.at < clips[q.clip].n }
     out
 }
 fn play(mut s: Synth, mut g: Game) needs { Sdl } {
-    hear(mut s, g)
+    hear(mut s, mut g)
     if s.device == 0 { return }
     let waiting = Sdl.audio_waiting(s.device).to_u64() / 4
     if waiting > 2600 { return }

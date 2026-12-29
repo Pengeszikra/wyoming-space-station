@@ -352,7 +352,7 @@ const board = () => {
     picking ? '♪' + full : over ? 'Enter | ♪' :
     find ? 'Esc Enter | ⌨' : talk ? 'Esc 1 2 3 Enter | ⌨' :
     help ? 'Esc H' : flight && !helm ? 'V Spc | ♪' :
-    helm ? `Esc E V | T Tab Enter | X 0 Spc${dock ? ' G' : ''} | K O H ♪${full}` : `Esc E V B I | R M P | C L H ♪${full}`));
+    helm ? `Esc E V | T Tab Enter | X 0 Spc${dock ? ' G' : ''} | K O H J ♪${full}` : `Esc E V B I | R M P | C L H J ♪${full}`));
   $('keys').hidden = !letters;
   const [l, r] = document.querySelectorAll('.stick b');
   l.textContent = 'W A S D'; r.textContent = helm ? 'R F [ ]' : '◂ ▴ ▾ ▸';
@@ -455,6 +455,8 @@ const start = async () => {
       $('wait').hidden = true;
       canvas.focus();
       requestAnimationFrame(step);
+      // the recorded sounds come after: nobody has to wait for them
+      fetch('data/sounds.bank').then(r => r.ok ? r.arrayBuffer() : Promise.reject(Error(r.status))).then(b => { if (!stopped) give(x.web_sounds, [box], [new Uint8Array(b)]); }).catch(e => console.warn(`no recorded sounds: ${e.message}`));
     } catch (e) { console.error(e); stop(`The game did not start: ${e.message}`); }
   };
   worker.postMessage({module, base});

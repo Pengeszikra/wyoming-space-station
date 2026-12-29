@@ -81,7 +81,7 @@ fn ride_step(mut g: Game, dt: f64) {
     let change = if g.rises { 1.2 } else { 3.2 }
     let half = if g.rises { 2.7 } else { 1.7 }
     let dressed = breathes(looks(g, g.hero))
-    if dressed && passed(was, t, change) { g.suited = g.rises; ring(mut g, 0, 0.5) }
+    if dressed && passed(was, t, change) { g.suited = g.rises; ring(mut g, 0, 0.5); if g.rises { narrate(mut g, "say.suit") } }
     if dressed && passed(was, t, change + 0.35) { ring(mut g, 4, 0.4) }
     let top = (t < half) != g.rises
     if passed(was, t, half) {
@@ -117,7 +117,7 @@ fn car_off(mut g: Game) {
     if body_named(g.sky, "Moon") is .Some(i) { aim_at(mut g.helm, i) }
     g.flight = .Some(Flight { part: .Leave, t: 0.0, mission: false, leaves: true, goal: .None, there: 0.0, from: "", to: "" })
     close_talk(mut g)
-    ring(mut g, 5, 3.0)
+    cue(mut g, "car", 5, 3.0)
 }
 /// It stands on the roof again, and the captain beside it.
 fn car_home(mut g: Game) {

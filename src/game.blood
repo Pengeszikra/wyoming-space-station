@@ -34,9 +34,10 @@ struct Game {
     figures: bool, paths: bool, finding: bool, sought: str, choice: u64,
     keys: Vec<bool>, gate: f64, time: f64, help: bool, politics_open: bool, map: bool, quit: bool, sounds: Vec<Sound>, portraits: Vec<Portrait>, steps: f64, paper: bool, extra: bool, // extra: a lamp of ours over the open decks
 
+    music: bool = true, said: Vec<str> = [], speaks: f64 = 0.0, whirs: f64 = 0.0, looked: f64 = 0.0, rushes: bool = false, shone: [f64; 2] = [99.0, 99.0], opens: [bool; 12] = [false, false, false, false, false, false, false, false, false, false, false, false], // what was heard already (cues.blood)
     touch: bool, stick: [f64; 4], pushed: bool // on a phone: two sticks under the thumbs (each to the right, up: -1..1), and whether they fly the ship just now
 }
-struct Sound { kind: u64, left: f64, long: f64 }
+struct Sound { kind: u64, left: f64, long: f64, name: str = "", fresh: bool = true } // (name: a recorded one; fresh: not begun yet)
 
 fn new_game(move book: Book, move world: World, move sky: Sky, seed: u64) -> Game {
     let people = people_of(book, world)
@@ -106,6 +107,7 @@ fn begin(mut g: Game) {
     }
     g.started = true
     g.picking = false
+    if looks(g, g.hero) == "crew.field-geologist" { narrate(mut g, "say.geologist") }
     g.focus = here(g)
     tell(mut g, (if g.touch { say("Bal kar: járás · jobb kar: körbenézés · V: belső nézet · E: beszélgetés · H: súgó", "Left stick: walk · right stick: look round · V: first person · E: talk · H: help") } else { say("WASD: járás · egér: körbenézés · V: belső nézet · E: beszélgetés · H: súgó", "WASD: walk · mouse: look round · V: first person · E: talk · H: help") }))
 }
@@ -116,6 +118,7 @@ fn restart(mut g: Game) {
     next.world.sealed = false
     next.world.top = false
     next.map = g.map
+    next.music = g.music
     g = move next
 }
 /// Out of the head or into it; the look stays on what is ahead.
@@ -147,6 +150,7 @@ fn open_talk(mut g: Game, i: u64) {
     let a = g.people[i].actor
     g.told = [Told { who: name_of(g, a), text: greeting(g.book, a, g.en), me: false }]
     ring(mut g, 1, 0.15)
+    for e in g.politics.issues.clone() { if e.actor == a { narrate(mut g, "say.respect") } }
 }
 fn close_talk(mut g: Game) { g.contact = .None; g.typed = "" }
 fn ask(mut g: Game) {
@@ -273,7 +277,7 @@ fn take_off(mut g: Game) {
     if goal is .Some(i) { aim_at(mut g.helm, i) }
     g.flight = .Some(Flight { part: if leaves { .Leave } else { .Fly }, t: 0.0, mission, leaves, goal, there: 0.0, from: if mission { g.mission.step.from.clone() } else { "" }, to: if mission { g.mission.step.to.clone() } else { "" } })
     close_talk(mut g)
-    if leaves { ring(mut g, 5, 3.0) } else { ring(mut g, 1, 0.15) }
+    if leaves { cue(mut g, "undock", 5, 3.0) } else { ring(mut g, 1, 0.15) }
 }
 /// Back from the command station to the bridge. Who has just cast off has to arrive first.
 fn leave_helm(mut g: Game) {
@@ -517,7 +521,8 @@ fn fly(mut g: Game, dt: f64) {
             let whole_ = dock_time(g.approach)
             if f.t >= whole_ { g.helm = docked_helm(g.sky); g.flight = .Some(move f); arrived(mut g); return }
             for q in [g.approach.first, g.approach.first + HOLD_TIME] { if f.t >= q && f.t - dt < q { ring(mut g, 1, 0.15) } }
-            if f.t >= whole_ - LOCK_TIME && f.t - dt < whole_ - LOCK_TIME { ring(mut g, 0, 0.6); ring(mut g, 4, 0.6) }
+            if f.t >= whole_ - LOCK_TIME && f.t - dt < whole_ - LOCK_TIME { if g.car || g.lark { ring(mut g, 0, 0.6) } else { cue(mut g, "dock", 0, 0.6) }; ring(mut g, 4, 0.6) }
+            if (g.car || g.lark) && f.t >= whole_ - 5.2 && f.t - dt < whole_ - 5.2 { cue(mut g, "land", NO_VOICE, 0.1) }
             dock_step(mut g, f.t, dt)
         }
     }
@@ -687,6 +692,7 @@ fn update(mut g: Game, dt: f64) {
     drift(mut g, dt)
     move_doors(mut g, dt)
     listen(mut g, dt)
+    notice(mut g, dt)
     g.talk = std.f64.max(0.0, g.talk - dt * 0.28)
     for s in mut g.sounds { s.left -= dt }
     g.sounds.retain { s => s.left > 0.0 }
@@ -696,7 +702,10 @@ fn update(mut g: Game, dt: f64) {
     if g.run.is_some() { coast(mut g, dt); if g.flight.is_some() { return } }
     else if !berthed(g) { halt(mut g.helm); let _ = step_helm(g.sky, mut g.helm, dt); keep_clear(mut g) }
     let open = can_cross(g.mission)
-    g.gate = follow(g.gate, if open && flat_distance(here(g), v(23.0, 0.0, 6.0)) < 11.0 { 1.0 } else { 0.0 }, 5.0, dt)
+    let lets = open && flat_distance(here(g), v(23.0, 0.0, 6.0)) < 11.0
+    if lets && !g.opens[11] { cue(mut g, "door", NO_VOICE, 0.1) }
+    g.opens[11] = lets
+    g.gate = follow(g.gate, if lets { 1.0 } else { 0.0 }, 5.0, dt)
     let side = key(g, 7, 79) - key(g, 4, 80) + g.stick[0]
     let ahead = key(g, 26, 82) - key(g, 22, 81) + g.stick[1]
     if g.stick[2] != 0.0 || g.stick[3] != 0.0 { // the right stick looks round
@@ -724,7 +733,7 @@ fn update(mut g: Game, dt: f64) {
     if g.inside && free { me.yaw = g.yaw + std.f64.PI }
     let was = me.step
     me.step += me.speed * dt / 1.45
-    if me.speed > 0.5 && std.f64.floor(was * 2.0) != std.f64.floor(me.step * 2.0) { ring(mut g, 0, 0.09) }
+    if me.speed > 0.5 && std.f64.floor(was * 2.0) != std.f64.floor(me.step * 2.0) { let foot = std.f64.floor(me.step * 2.0).to_u64() % 4; cue(mut g, "step$foot", 0, 0.09) }
     g.me = me.clone()
     // people turn to who comes near
     let p = me.at

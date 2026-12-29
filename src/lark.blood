@@ -60,7 +60,7 @@ fn lark_off(mut g: Game) {
     }
     g.flight = .Some(Flight { part: if leaves { .Leave } else { .Fly }, t: 0.0, mission: false, leaves, goal: .None, there: 0.0, from: "", to: "" })
     close_talk(mut g)
-    if leaves { ring(mut g, 5, 3.0) } else { ring(mut g, 1, 0.15) }
+    if leaves { cue(mut g, "lark", 5, 3.0) } else { ring(mut g, 1, 0.15) }
 }
 /// She stands in her hangar again.
 fn lark_home(mut g: Game) {
@@ -103,6 +103,7 @@ fn move_doors(mut g: Game, dt: f64) {
         .Dock => { if f.t > g.approach.first - 4.0 { goals[BAY] = 1.0 }; if f.t > g.approach.first + HOLD_TIME + SLIDE_TIME * 0.7 { goals[LEGS] = 0.0 } }
         _ => {}
     } } }
+    for i in 0..11u64 { if goals[i] > 0.5 && !g.opens[i] { door_cue(mut g, i) }; g.opens[i] = goals[i] > 0.5 }
     for i in 0..11u64 { g.leaf[i] = follow(g.leaf[i], goals[i], if i == BAY { 2.2 } else if i < BAY { 5.0 } else { 3.5 }, dt) }
 }
 

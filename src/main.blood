@@ -41,7 +41,7 @@ fn pressed(mut g: Game, code: u64, mut wish: Wish) {
         return
     }
     if code != 41 { wish.leaving = 0.0 }
-    if g.flight.is_some() && code != 15 && code != 11 && code != 12 && !(code == 41 && g.help) { steered(mut g, code); return }
+    if g.flight.is_some() && code != 15 && code != 11 && code != 12 && code != 13 && !(code == 41 && g.help) { steered(mut g, code); return }
     if g.over && code != 41 && code != 15 { if code == 40 || code == 88 { restart(mut g) }; return }
     match code {
         41 => {
@@ -57,6 +57,7 @@ fn pressed(mut g: Game, code: u64, mut wish: Wish) {
         16 => g.map = !g.map
         19 => g.politics_open = !g.politics_open
         11 => g.help = !g.help
+        13 => { g.music = !g.music; tell(mut g, if g.music { say("Zene be", "Music on") } else { say("Zene ki", "Music off") }) }
         5 => { g.paper = !g.paper; tell(mut g, if g.paper { say("Papírból és kartonból", "Of paper and cardboard") } else { say("Eredeti felületek", "The surfaces as they were") }) }
         12 => { g.extra = !g.extra; tell(mut g, if g.extra { say("Pótfény be", "Extra light on") } else { say("Pótfény ki: csak a lámpák világítanak", "Extra light off: only the lamps are lit") }) }
         6 => if g.started && g.flight.is_none() { g.picking = true; g.pick = g.face; g.filter = g.book.actors[g.face].sheet; g.eye = v(8.0, 22.0, 74.0) }
@@ -233,8 +234,9 @@ fn new_page() -> Page {
 
 /// Everything that lives from one frame to the next. The program's own loop and the browser (src/web.blood) both step it.
 struct Run { g: Game, a: Assets, r: Renderer, p: Page, font: Font, s: Screen, synth: Synth, wish: Wish, last: u64, talking: bool }
-fn new_run(move g: Game, move a: Assets, move r: Renderer, move p: Page, move font: Font, move s: Screen) -> Run needs { Sdl } {
+fn new_run(move g: Game, move a: Assets, move r: Renderer, move p: Page, move font: Font, move s: Screen, bank: [u8]) -> Run needs { Sdl } {
     let synth = open_sound()
+    fill_bank(mut synth, bank)
     let wish = Wish { full: false, shot: false, leaving: 0.0, dragging: false, moved: 0.0, held: false, right: false }
     Run { g, a, r, p, font, s, synth, wish, last: Sdl.counter(), talking: false }
 }
@@ -293,7 +295,8 @@ fn run(args: Vec<str>) -> u8 needs { Sdl, Gl, std.sys.Fs, std.sys.Stdio, std.tas
     if car_only { return take_car(mut g, a, mut r, mut p, font, s, tour)? }
     if sky_only { return take_sky(mut g, a, mut r, mut p, font, s, tour)? }
     if !tour.is_empty() { return take_tour(mut g, a, mut r, mut p, font, s, tour)? }
-    let q = new_run(move g, move a, move r, move p, move font, move s)
+    let bank: Vec<u8> = if std.sys.Fs.exists("data/sounds.bank")? { std.sys.Fs.read("data/sounds.bank")? } else { [] }
+    let q = new_run(move g, move a, move r, move p, move font, move s, bank.view_of())
     while !q.g.quit {
         let dt = frame(mut q)?
         if q.wish.shot {

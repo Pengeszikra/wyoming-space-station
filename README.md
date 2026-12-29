@@ -28,6 +28,7 @@ A programot a saját mappájából indítsd, mert onnan olvassa a `models` és a
 | V | Belső nézet és vissza, a parancsnoki állásban is; ott az egér a tekintet, a kattintás beszélgetést kezd |
 | B | Papír és karton, vagy az eredeti felületek |
 | I | Pótfény a termekben: be vagy ki |
+| J | Zene: be vagy ki |
 | E | Beszélgetés, parancsnoki állás |
 | 1 2 3 | Beszélgetés közben válasz |
 | R, M, P | Rádió, térkép, fedélzeti politika |
@@ -65,7 +66,7 @@ A fordításhoz `wasm-ld` is kell (macOS: `brew install llvm lld`), a játékhoz
 A játék itt is ugyanaz a Blood kód, WebAssemblyre fordítva. A wasm nem éri el a lapot, ezért a `web/index.html` egy kis JavaScript-híddal felel a `src/gl.blood` SDL- és OpenGL-hívásaira.
 A modelleket egy loader worker olvassa be ugyanannak a wasm-nak egy második példányával (`src/web.blood`), és kész csúcspontokat ad át.
 Telefonon két joy és egy gombsor jelenik meg, a bloo3D-ray szerkesztőjének mintájára: a bal kar jár (a szélén fut) vagy repül, a jobb körbenéz, repülés közben emel és dönt. Írni a játék saját betűivel lehet. Álló telefonon a kép elfordul. Gépen a `?pwa` kapcsolja be.
-A hang alapból ki van kapcsolva: a ♪ gomb vagy az N kapcsolja.
+A hang alapból ki van kapcsolva: a ♪ gomb vagy az N kapcsolja. A felvett hangok (3,7 MB) a játék elindulása után töltődnek be.
 A `dist/` telepíthető alkalmazás (PWA, `web/manifest.webmanifest`, `web/sw.js`), és hálózat nélkül is indul. Ehhez HTTPS-ről kell kiszolgálni. Az ikon a bloo3D-ray ikonja.
 A `sh web/pages.sh` a kész `dist/` mappát a `gh-pages` ágra teszi, onnan megy ki ide: https://pengeszikra.github.io/wyoming-space-station/
 A `?ship` a cím végén az űrhajót jelöli be előre. Az F12 letölti a képet.
@@ -106,6 +107,8 @@ Melyik felület mikor milyen (a **B** gomb a papírt és a kartont kikapcsolja):
 
 A Wyoming és a 7Q belső terei kartonból, a szereplők papírból készültnek látszanak. A papír rostjait a program maga rajzolja induláskor (`src/paper.blood`), képfájl nincs hozzá.
 A színek maradnak, az elvágott falak tetején látszik a hullámkarton. A termek éleit tusvonal, a sarkokat árnyékolás (ambient occlusion) emeli ki, a szereplőkön nincs vonal.
+Zene a kezdőképernyőn és repülés közben szól, a J gomb kapcsolja. A film narrátora egy játékban egyszer mondja el a mondatait, csak angolul. Hogy mi mikor szól, a `src/cues.blood` írja le.
+
 A nyitott fedélzetek fölött pótfény világít. Az I gomb lekapcsolja, ekkor csak a lámpák égnek.
 A világűr, a hajó és az állomás kívülről nem változik. A B gomb visszahozza az eredeti felületeket.
 
@@ -155,7 +158,7 @@ A Groq-párbeszéd kimaradt, a beszélgetés a helyi válaszokkal megy. Az áll�
 | `models/*.3draft` | A modellek, 3Draft 3-as formátum |
 | `models/recipes/*.kit` | Amiből az állomás, a hajó és a robotok készülnek |
 | `models/cast.json`, `models/cast/` | A 48 ember és a 8 android, a bloo3D-ray karaktergenerátorának szavaival (`wear-pilot`, `wear-suit`, `wear-redneck` …), csontvázzal |
-| `data/` | A történet (`story.json`), az égbolt (`deepsky.json`, a `make-deepsky.py` és utána a `make-moons.py` készíti), a holdak táblázata (`moons.csv`) és a betűk |
+| `data/` | A felvett hangok (`sounds.bank`, a `make-sounds.py` készíti a `film/sound/` és a `data/sound/` fájljaiból), a történet (`story.json`), az égbolt (`deepsky.json`, a `make-deepsky.py` és utána a `make-moons.py` készíti), a holdak táblázata (`moons.csv`) és a betűk |
 
 A modelleket a [bloo3D-ray](https://github.com/Pengeszikra/bloo3D-ray) `figures-and-kit` ága készíti. Újraépítésük:
 

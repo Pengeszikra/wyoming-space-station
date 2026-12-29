@@ -1,0 +1,150 @@
+namespace wyoming
+
+// What the game lets one hear, and when: the recorded sounds of data/sounds.bank by their names (src/sound.blood plays them).
+const NO_VOICE: u64 = 99 // (nothing sounds in its place where the bank is missing)
+
+/// A recorded sound, or, without the bank, a made one of the given kind.
+fn cue(mut g: Game, name: str, kind: u64, long: f64) { g.sounds.push(Sound { kind, left: long, long, name: name.clone() }) }
+
+/// The narrator speaks each line once in a game, in English only, and never two at a time.
+fn narrate(mut g: Game, line: str) {
+    if !g.en || g.speaks > 0.0 { return }
+    for q in g.said { if q == line { return } }
+    g.said.push(line.clone())
+    g.speaks = match line { "say.geologist" => 2.3, "say.suit" => 2.6, "say.earth" => 2.8, "say.cruise" => 4.5, "say.respect" => 5.9, "say.crew" => 3.9, _ => 3.5 }
+    cue(mut g, line, NO_VOICE, 0.1)
+}
+
+const FAST: f64 = 1.0 // light years a second: from here on the stars run past
+const CRUISE: f64 = 42.0
+/// What begins by itself: doors, shields, the rush of a high speed, the cleaning robot, the narrator. Once in every step of the game.
+fn notice(mut g: Game, dt: f64) {
+    g.speaks = std.f64.max(0.0, g.speaks - dt)
+    g.whirs = std.f64.max(0.0, g.whirs - dt)
+    // the shields, as they light up
+    let now = shields_of(g)
+    if (now.0 < 0.3 && now.0 < g.shone[0]) || (now.1 < 0.3 && now.1 < g.shone[1]) { cue(mut g, "shield", NO_VOICE, 0.1) }
+    g.shone = [now.0, now.1]
+    // the speed
+    let speed = if g.flight.is_some() || g.run.is_some() { long(velocity(g.helm)) } else { 0.0 }
+    if speed > FAST && !g.rushes { g.rushes = true; cue(mut g, "fast", NO_VOICE, 0.1) }
+    if speed < FAST * 0.05 { g.rushes = false }
+    if g.car && speed >= CRUISE { narrate(mut g, "say.cruise") }
+    // the cleaning robot: chosen, or met on the way
+    if g.picking {
+        let robot = g.book.actors[g.pick].id == "robot.cleaning"
+        g.looked = if robot { g.looked + dt } else { 0.0 }
+        if robot && g.looked >= 0.4 && g.looked - dt < 0.4 { cue(mut g, "robot", NO_VOICE, 0.1) }
+        if g.looked > 1.6 { narrate(mut g, "say.robot") }
+    } else if g.flight.is_none() && g.whirs == 0.0 {
+        let near = g.me.speed > 1.0 && looks(g, g.hero) == "robot.cleaning"
+        for n in g.people { if looks(g, n.actor) == "robot.cleaning" && flat_distance(n.at, here(g)) < 3.5 && !up_there(here(g)) { near = true } }
+        if near { g.whirs = 11.0; cue(mut g, "robot", NO_VOICE, 0.1) }
+    }
+    if g.flight is .Some(f) {
+        let flies = match f.part { .Fly => true, _ => false }
+        if flies && !g.car && !g.lark && !g.inside && f.t > 5.0 { narrate(mut g, "say.crew") }
+        if flies && g.helm.landed { if g.helm.target is .Some(i) { if g.sky.bodies[i].n == "Earth" { narrate(mut g, "say.earth") } } }
+    }
+}
+/// A door that begins to open.
+fn door_cue(mut g: Game, i: u64) {
+    if i == BAY { cue(mut g, "gate", NO_VOICE, 0.1) } else if i == LIFT_LOW || i == LIFT_TOP { cue(mut g, "lift", NO_VOICE, 0.1) } else if i < BAY { cue(mut g, "door", NO_VOICE, 0.1) }
+}
+
+/// Everything that sounds on and on, and how loud it is meant to be just now, 0..1.
+const BEDS: [str; 8] = ["music", "canteen", "bridge", "works", "breath", "engine", "turbine", "hole"]
+fn beds(g: Game) -> [f64; 8] {
+    let out: [f64; 8] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    let flies = g.flight.is_some()
+    let lobby = g.picking || g.over
+    if g.music && (lobby || flies) { out[0] = (if g.speaks > 0.0 { 0.2 } else { 0.5 }) }
+    let push = engine_sound(g)
+    if g.car { out[6] = push } else { out[5] = push }
+    if flies || g.run.is_some() { out[7] = hole_near(g) }
+    if lobby { return out }
+    if flies { if g.inside { if g.car { if g.suited { out[4] = 0.8 } } else { out[2] = 0.8 } }; return out }
+    if g.suited { out[4] = 1.0; return out }
+    match room_at(g.world, here(g)) {
+        "roof" => {}
+        "bar" => out[1] = 1.0
+        "shop" | "engine" => out[3] = 1.0
+        "hangar" => out[3] = 0.5
+        "bridge" => out[2] = 1.0
+        _ => out[2] = if aboard(here(g)) { 0.55 } else { 0.3 }
+    }
+    out
+}
+/// The deep drone round a black hole: whole at the place where a ship stops, gone at fifty times as far.
+fn hole_near(g: Game) -> f64 {
+    let best = 0.0
+    for i in 0..g.sky.kind.len() {
+        if g.sky.kind[i] != HOLE { continue }
+        let d = long(towards(g.sky, g.helm, i)) / stop_at(g.sky, i)
+        best = std.f64.max(best, 1.0 - std.f64.ln(std.f64.max(d, 1.0)) / 3.9)
+    }
+    best
+}
+
+fn game_for_tests() -> Game needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, BadScene } {
+    let station = read_shape(std.sys.Fs.read_text("models/station.3draft")?, false, true)?
+    new_game(read_book()?, new_world(station.marks, station.marks.len()), read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?, 7)
+}
+
+test "every line of the narrator once, in English, one at a time" {
+    provide { std.sys.Host } {
+        let g = game_for_tests()?
+        g.sounds = []
+        narrate(mut g, "say.suit")
+        narrate(mut g, "say.earth")
+        assert g.sounds.len() == 1 && g.sounds[0].name == "say.suit"
+        g.speaks = 0.0
+        narrate(mut g, "say.suit")
+        assert g.sounds.len() == 1
+        g.en = false
+        narrate(mut g, "say.earth")
+        assert g.sounds.len() == 1
+    }
+}
+test "music in the lobby and in flight, the room's own sounds on foot, breath in a suit" {
+    provide { std.sys.Host } {
+        let g = game_for_tests()?
+        assert beds(g)[0] > 0.0
+        begin(mut g)
+        assert beds(g)[0] == 0.0
+        g.suited = true
+        assert beds(g)[4] == 1.0
+        g.suited = false
+        g.me.at = CAR_DOOR
+        g.world.top = true
+        car_off(mut g)
+        assert g.sounds[g.sounds.len() - 1].name == "car" && beds(g)[0] > 0.0
+        g.music = false
+        assert beds(g)[0] == 0.0
+    }
+}
+test "the bank opens, every sound in it plays to its end, and every cue has its sound" {
+    provide { std.sys.Host } {
+        let s = new_synth()
+        let b = std.sys.Fs.read("data/sounds.bank")?
+        fill_bank(mut s, b.view_of())
+        assert s.beds.len() == 8 && s.clips.len() == 30
+        for name in ["undock", "lark", "car", "fast", "land", "dock", "door", "gate", "lift", "shield", "robot", "step0", "step1", "step2", "step3", "say.robot", "say.geologist", "say.respect", "say.crew", "say.suit", "say.cruise", "say.earth"] {
+            assert s.clips.any({ c => c.name == name })
+        }
+        for i in 0..s.clips.len() {
+            let c = s.clips[i].clone()
+            let q = begun(c, i, 1.0)
+            let top = 0.0
+            for _ in 0..c.n { top = std.f64.max(top, std.f64.abs(next(s.bank, c, mut q))) }
+            assert q.at == c.n && top > 0.08 && top < 0.99
+        }
+        let g = game_for_tests()?
+        cue(mut g, "door", NO_VOICE, 0.1)
+        hear(mut s, mut g)
+        hear(mut s, mut g)
+        assert s.plays.len() == 1 && s.voices.is_empty()
+        for _ in 0..40u64 { let _ = samples(mut s, g, 1024) }
+        assert s.plays.is_empty()
+    }
+}
