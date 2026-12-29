@@ -1,0 +1,121 @@
+# Three days of Blood: the pictures of the upright short (1080 x 1920). film/short.py puts the cards and the letters over them.
+# The first pictures, of the ray tracer, are its own renders from the first day.
+
+# ---- day two
+shot station 2.4
+  picking on
+  cam 0 -150 74 190 2 6 0 40
+  cam 2.4 -104 48 136 2 4 4 42
+
+shot bridge-crew 1.4
+  new crew.field-geologist
+  picking off
+  step launch
+  boarded on
+  put 36.2 0 26 15
+  view eyes
+  cam 0 37.5 2.1 31.0 37 1.2 24 58
+  cam 1.4 36.9 1.8 30.2 36.9 1.3 24 52
+
+shot walk 1.4
+  put -12 0 0 90
+  view eyes
+  walk 0 0 2.4
+  cam 0 -6.4 1.45 0.5 -12 1.2 0 46
+  cam 1.4 -4.6 1.45 0.5 -9 1.2 0 46
+
+shot fly 1.9
+  put 36.2 0 26 15
+  seat
+  off
+  wait 2
+  view drone
+  aim Saturn
+  wait 1.5
+  go
+  cam 0 66 14 74 33 1 4 60
+  cam 1.9 58 9 62 33 1 0 60
+
+# ---- day three
+shot car-lights 1.4
+  new crew.field-geologist
+  put -5.4 8.32 27.4 -60
+  suit on
+  cam 0 -13.0 9.3 35.6 -11 9.2 26 50
+  cam 1.4 -9.4 9.5 34.0 -11 9.2 26 50
+
+shot car-off 2
+  car-door
+  act
+  view behind
+  wait 0.8
+  space station
+  cam 0 -6.6 9.8 36.0 -11 10.2 25 60
+  cam 2 -5.8 10.1 37.6 -11 13 27 60
+
+shot saturn 1.2
+  wait 8
+  over Saturn
+  orbit 0.8 0.3
+  cam 0 -7.4 11.4 13.0 -11 9.8 26 62
+  cam 1.2 -10.6 11.6 12.8 -11 10 26 62
+
+shot io 0.9
+  over Io
+  orbit 1
+  cam 0 4 12 60 4 12 200 70
+  cam 1.2 2 12 60 2 12 200 64
+
+shot europa 0.9
+  over Europa
+  orbit 1 0.4
+  cam 0 -9 11.4 13 -11 10 26 62
+  cam 1.2 -12 11.6 13 -11 10 26 62
+
+shot enceladus 0.9
+  over Enceladus
+  orbit -1
+  cam 0 4 12 60 0 12 200 70
+  cam 1.2 2 12 60 0 12 200 64
+
+shot hole 2.5
+  over Gaia BH1
+  orbit 0.5 0.3
+  cam 0 4 12 60 4 12 200 66
+  cam 2.5 0 12 60 2 12 200 44
+
+# ---- what it is
+shot fast 2.3
+  over Sun
+  turn 160 12 0
+  view drone
+  round 215 110
+  level 9
+  wait 3.4
+
+shot inside 1.2
+  new crew.field-geologist
+  put -2 0 0 -90
+  view eyes
+  walk -12 0 3
+  cam 0 -9.4 1.5 0.5 -2 1.2 0 46
+  cam 1.2 -10.2 1.5 0.5 -4 1.2 0 46
+
+shot bar 1.2
+  put 23 0 6 0
+  cam 0 -15.6 1.7 -4.2 -12 1.15 -7.0 60
+  cam 1.2 -15.0 1.7 -4.0 -11 1.15 -7.0 58
+
+shot windows 2.4
+  step launch
+  boarded on
+  put 37 0 26 0
+  cam 0 41 5 64 37 2 28 50
+  cam 2.4 36 4 54 37 1.6 28 44
+
+shot roof 4
+  new crew.field-geologist
+  put -5.4 8.32 27.4 -60
+  suit on
+  cam 0 -6.6 9.9 36.5 -11 9.8 25 58
+  cam 4 -4.0 11.5 41 -11 10.6 25 58

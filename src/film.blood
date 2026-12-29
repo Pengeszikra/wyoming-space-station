@@ -247,13 +247,13 @@ fn take_film(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: S
             if stills > 0 {
                 let every = std.num.max(1u64, n / stills)
                 if i % every != every / 2 { continue }
-                if q.keys.is_empty() { for _ in 0..40u64 { let _ = eye_of(mut g, 1.7778, 0.05) } }
+                if q.keys.is_empty() { for _ in 0..40u64 { let _ = eye_of(mut g, s.wide.to_f64() / s.tall.to_f64(), 0.05) } }
                 draw_frame(mut g, a, mut r, mut p, f, s, dt)?
                 save_picture(s, "$folder/${100 + frames}-${q.name}-${i / every}.png")?
                 frames += 1
                 continue
             }
-            if i == 0 && q.keys.is_empty() { for _ in 0..40u64 { let _ = eye_of(mut g, 1.7778, 0.05) } }
+            if i == 0 && q.keys.is_empty() { for _ in 0..40u64 { let _ = eye_of(mut g, s.wide.to_f64() / s.tall.to_f64(), 0.05) } }
             let from = Sdl.counter()
             draw_frame(mut g, a, mut r, mut p, f, s, dt)?
             Gl.unpack(0x0D05, 1)

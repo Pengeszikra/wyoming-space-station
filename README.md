@@ -185,6 +185,8 @@ sh film/record.sh             # felvétel és hangkeverés: film/out/wyoming-spa
 sh film/record.sh ki.mp4 mix  # csak a hangot keveri újra
 ```
 
+A `sh film/short.sh` az álló, 40 másodperces „három nap Blood” Shortot készíti el (1080 × 1920): a jelenetei a `film/short.film`, a hangja a `film/short.sound`, a feliratai a `film/short.py` fájlban vannak.
+
 A hang beosztása a `film/wyoming.sound`, a hangfájlok a `film/sound/` mappában vannak (narráció, zene és hanghatások: ElevenLabs). Kell hozzá ffmpeg, valamint Python a numpy csomaggal. Próbaképek egy-egy jelenetről: `./wyoming --film film/wyoming.film --stills 3 --into kepek --only bridge,windows`.
 
 ## English

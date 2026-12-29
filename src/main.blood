@@ -269,13 +269,14 @@ fn frame(mut q: Run) -> f64 needs { Sdl, Gl } fails { NoWindow } {
 fn run(args: Vec<str>) -> u8 needs { Sdl, Gl, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, std.json.Bad, BadFont, BadScene, NoWindow, Lost } {
     let car_only = args.len() > 1 && args[0] == "--car"
     let film = args.len() > 1 && args[0] == "--film" // (at two pixels a point the window fits any screen)
+    let upright = film && args.contains("--upright") // 1080 x 1920, for a telephone; without a border it may be taller than the screen
     let sky_only = args.len() > 1 && args[0] == "--sky"
     let tour = if args.len() > 1 && (args[0] == "--tour" || sky_only || car_only) { args[1].clone() } else { "" }
     if Sdl.init(if tour.is_empty() && !film { 48 } else { 32 }) != 0 && Sdl.init(32) != 0 { fail NoWindow { why: "SDL found no display" } }
     // OpenGL 3.3 core, forward compatible (macOS gives no other), double buffered, 24 bits of depth
     for q in [(17i32, 3i32), (18, 3), (21, 1), (20, 2), (5, 1), (6, 24)] { let _ = Sdl.gl_attr(q.0, q.1) }
     let middle: i32 = 0x2FFF0000
-    let win = Sdl.window(c"Wyoming · 7Q", middle, middle, if film { 960 } else { 1280 }, if film { 540 } else { 720 }, if film { 0x2002u32 } else if tour.is_empty() { 0x2022u32 } else { 2 })
+    let win = Sdl.window(c"Wyoming · 7Q", middle, middle, if upright { 540 } else if film { 960 } else { 1280 }, if upright { 960 } else if film { 540 } else { 720 }, if upright { 0x2012u32 } else if film { 0x2002u32 } else if tour.is_empty() { 0x2022u32 } else { 2 })
     if win == 0 { fail NoWindow { why: "SDL opened no window" } }
     if Sdl.context(win) == 0 { fail NoWindow { why: "OpenGL 3.3 is not available" } }
     let _ = Sdl.vsync(if film { 0 } else { 1 })

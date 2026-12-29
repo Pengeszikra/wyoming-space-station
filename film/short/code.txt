@@ -1,0 +1,51 @@
+fn trace(w: World, o: V, d: V, limit: f64, any_hit: bool) -> Hit {
+    let best = Hit { dist:limit,index:w.tris.len(),u:0.0,bary:0.0 }
+    let id = v(inv(d.x),inv(d.y),inv(d.z))
+    if enter(w.nodes[0],o,id,limit)>=1e300 { return best }
+    let stack = [0u64; 64]
+    let wait = [0.0f64; 64]
+    let top: u64 = 0
+    let i: u64 = 0
+    loop {
+        let node = w.nodes[i]
+        if node.start==node.end {
+            let left = i+1
+            let right = w.nodes[left].skip
+            let a = enter(w.nodes[left],o,id,best.dist)
+            let b = enter(w.nodes[right],o,id,best.dist)
+            if a<1e300 || b<1e300 {
+                if a<=b {
+                    if b<1e300 { stack[top] = right; wait[top] = b; top += 1 }
+                    i = left
+                } else {
+                    if a<1e300 { stack[top] = left; wait[top] = a; top += 1 }
+                    i = right
+                }
+                continue
+            }
+        } else {
+            for j in node.start..node.end {
+                let t = w.tris[j]
+                let p = cross(d,t.f)
+                let det = dot(t.e,p)
+                if std.f64.abs(det)<1e-16 { continue }
+                let s = sub(o,t.a)
+                let u = dot(s,p)/det
+                if u<0.0 || u>1.0 { continue }
+                let q = cross(s,t.e)
+                let b2 = dot(d,q)/det
+                if b2<0.0 || u+b2>1.0 { continue }
+                let dist = dot(t.f,q)/det
+                if dist>1e-7 && dist<best.dist {
+                    best = Hit { dist,index:j,u,bary:b2 }
+                    if any_hit { return best }
+                }
+            }
+        }
+        loop {
+            if top==0 { return best }
+            top -= 1
+            if wait[top]<best.dist { i = stack[top]; break }
+        }
+    }
+}
