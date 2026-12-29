@@ -3,7 +3,7 @@ namespace wyoming
 // The deep sky: the real places of stars, planets, galaxies and black holes, and the ship among them. The scene, its measures and
 // the way of flying (`vehicle: starship`) come from Spider Paint. One unit is one light year, the Sun is the origin.
 @derive(std.Json)
-struct Globe { kind: str, colors: Vec<u32>, seed: f64, pole: Vec<f64>, detail: f64 = -1.0, light: Vec<f64> = [], spot: bool = false, air: f64 = 0.0, tint: u32 = 0x99bfff, ring: Vec<f64> = [] }
+struct Globe { kind: str, colors: Vec<u32>, seed: f64, pole: Vec<f64>, detail: f64 = -1.0, light: Vec<f64> = [], spot: bool = false, air: f64 = 0.0, tint: u32 = 0x99bfff, ring: Vec<f64> = [], axes: Vec<f64> = [], rough: f64 = 0.0, mark: f64 = 0.0, first: Vec<f64> = [] }
 @derive(std.Json)
 struct Exo { host: str = "", a: f64 = 0.0, size: f64 = 0.0, heat: f64 = 0.0, year: u64 = 0 }
 /// A galaxy is a few numbers; its points are sampled from them when it is big enough in the picture. (-1: as usual for its kind)
@@ -14,6 +14,12 @@ struct Recipe {
 }
 @derive(std.Json)
 struct BodyFile { n: str, k: u64, at: Vec<f64>, r: f64, glow: f64, c: u32, rot: Vec<f64> = [0.0, 0.0], planet: Option<Globe> = .None, exo: Option<Exo> = .None, galaxy: Option<Recipe> = .None }
+/// A moon: where it stood seen from its planet on the day of the sky (km, the axes of the sky), its orbit of that moment as an ellipse
+/// (middle, half of the long and of the short axis), its half-axes in km (to the planet, along the pole, the third) and how it looks.
+/// `sure`: 3 its shape is measured, 2 its size, 1 the size is reckoned from its brightness, 0 not known at all.
+@derive(std.Json)
+struct MoonFile { n: str, host: str, at: Vec<f64>, path: Vec<f64>, size: Vec<f64>, mean: f64, sure: u64, year: u64, days: f64, group: str = "", tied: bool = false, kind: str = "moon", colors: Vec<u32>, detail: f64 = 1.0, rough: f64 = 0.0, mark: f64 = 0.0, air: f64 = 0.0, tint: u32 = 0x99bfff }
+struct MoonPath { body: u64, host: u64, mid: V, p: V, q: V }
 @derive(std.Json)
 struct Figure { name: str, lines: Vec<Vec<u64>> }
 @derive(std.Json)
@@ -21,7 +27,7 @@ struct Orbit { name: str, c: u32, pts: Vec<f64> }
 @derive(std.Json)
 struct CloudFile { unit: f64, p: Vec<f64>, r: Vec<f64>, c: Vec<u32>, l: Vec<f64> }
 @derive(std.Json)
-struct SkyFile { bodies: Vec<BodyFile>, figures: Vec<Figure>, paths: Vec<Orbit>, cloud: CloudFile }
+struct SkyFile { bodies: Vec<BodyFile>, figures: Vec<Figure>, paths: Vec<Orbit>, cloud: CloudFile, moons: Vec<MoonFile> = [] }
 
 const STAR: u64 = 0
 const PLANET: u64 = 1
@@ -34,7 +40,7 @@ const LY_AU: f64 = 63241.077
 const LY_M: f64 = 9.4607304725808e15
 const LIGHT: f64 = 3.168808781e-8 // light years a second: the speed of light
 
-struct Sky { bodies: Vec<BodyFile>, at: Vec<V>, r: Vec<f64>, kind: Vec<u64>, color: Vec<V>, figures: Vec<Figure>, paths: Vec<Orbit>, cloud: std.bytes.Bytes, cloud_n: u64, sun: u64, earth: u64, port: u64, dock: Place }
+struct Sky { bodies: Vec<BodyFile>, at: Vec<V>, r: Vec<f64>, kind: Vec<u64>, color: Vec<V>, figures: Vec<Figure>, paths: Vec<Orbit>, cloud: std.bytes.Bytes, cloud_n: u64, sun: u64, earth: u64, port: u64, dock: Place, moons: Vec<MoonFile>, moon_of: Map<u64, u64>, rounds: Vec<MoonPath> }
 
 fn rgb(c: u32) -> V { v(((c >> 16) & 255).to_f64() / 255.0, ((c >> 8) & 255).to_f64() / 255.0, (c & 255).to_f64() / 255.0) }
 fn triple(a: Vec<f64>) -> V { if a.len() < 3 { v(0.0, 0.0, 0.0) } else { v(a[0], a[1], a[2]) } }
@@ -53,11 +59,42 @@ fn turn_between(a: V, b: V, p: V, q: V) -> Place {
         z: add(add(scale(d[0], l[0].z), scale(d[1], l[1].z)), scale(d[2], l[2].z)), o: v(0.0, 0.0, 0.0)
     }
 }
+fn km3(a: Vec<f64>, i: u64) -> V { v(a[i] / LY_KM, a[i + 1] / LY_KM, a[i + 2] / LY_KM) }
+fn km_between(k: Sky, a: str, b: str) -> f64 { long(sub(k.at[body_named(k, a) ?? 0], k.at[body_named(k, b) ?? 0])) * LY_KM }
+/// Every known moon beside its planet. One that is in the sky already (ours) is put to its exact place.
+fn add_moons(mut k: Sky) {
+    let known = k.bodies.len()
+    for j in 0..k.moons.len() {
+        let m = k.moons[j]
+        if m.at.len() != 3 || m.path.len() != 9 || m.size.len() != 3 { continue }
+        let .Some(host) = body_named(k, m.host) else { continue }
+        let at = add(k.at[host], km3(m.at, 0))
+        let most = std.f64.max(m.size[0], std.f64.max(m.size[1], m.size[2]))
+        let p = km3(m.path, 3)
+        let q = km3(m.path, 6)
+        let n = unit(cross(p, q)) // the pole of its orbit: it goes round it to the right
+        // one that is tied turns its long axis to the planet; how the others stand is not known
+        let pole = if m.tied { n } else { unit(v(std.f64.sin(j.to_f64() * 2.4), std.f64.cos(j.to_f64() * 1.7), std.f64.sin(j.to_f64() * 0.9 + 1.0))) }
+        let to = scale(km3(m.at, 0), -1.0)
+        let first = unit(sub(to, scale(pole, dot(to, pole))))
+        let look = Globe { kind: m.kind.clone(), colors: m.colors.clone(), seed: 17.0 + j.to_f64() * 1.37, pole: [pole.x, pole.y, pole.z], detail: m.detail, air: m.air, tint: m.tint, axes: [m.size[0] / most, m.size[1] / most, m.size[2] / most], rough: m.rough, mark: m.mark, first: [first.x, first.y, first.z] }
+        let r = most / LY_KM
+        let b = BodyFile { n: m.n.clone(), k: PLANET, at: [at.x, at.y, at.z], r, glow: r * 600.0, c: m.colors[1], planet: .Some(look) }
+        let i = k.at.len()
+        let old: Option<u64> = .None
+        if m.host == "Earth" { for z in 0..known { if k.bodies[z].n == m.n { old = .Some(z) } } }
+        if old is .Some(z) { i = z; k.bodies[z] = b; k.at[z] = at; k.r[z] = r; k.color[z] = rgb(m.colors[1]) }
+        else { k.bodies.push(b); k.at.push(at); k.r.push(r); k.kind.push(PLANET); k.color.push(rgb(m.colors[1])) }
+        k.moon_of.insert(i, j)
+        k.rounds.push(MoonPath { body: i, host, mid: km3(m.path, 0), p, q })
+    }
+}
 const DOCK_HEIGHT: f64 = 1.45 // radii of the Earth from its middle: Wyoming flies 2900 km up
 fn read_sky(text: str) -> Sky fails { std.json.Bad } {
     let f = std.json.decode<SkyFile>(text)?
-    let k = Sky { bodies: f.bodies.clone(), at: [], r: [], kind: [], color: [], figures: f.figures.clone(), paths: f.paths.clone(), cloud: std.bytes.Bytes.new(), cloud_n: f.cloud.r.len(), sun: 0, earth: 0, port: 0, dock: home() }
+    let k = Sky { bodies: f.bodies.clone(), at: [], r: [], kind: [], color: [], figures: f.figures.clone(), paths: f.paths.clone(), cloud: std.bytes.Bytes.new(), cloud_n: f.cloud.r.len(), sun: 0, earth: 0, port: 0, dock: home(), moons: f.moons.clone(), moon_of: Map.new(), rounds: [] }
     for b in k.bodies { k.at.push(triple(b.at)); k.r.push(b.r); k.kind.push(b.k); k.color.push(rgb(b.c)) }
+    add_moons(mut k)
     for i in 0..f.cloud.r.len() {
         push_v(mut k.cloud, scale(v(f.cloud.p[3 * i], f.cloud.p[3 * i + 1], f.cloud.p[3 * i + 2]), f.cloud.unit))
         push_f(mut k.cloud, f.cloud.r[i])
@@ -693,6 +730,27 @@ test "the sky keeps its true distances, in the unit that fits" {
         assert std.f64.abs((long(towards(k, h, k.earth)) - k.r[k.earth]) * LY_KM - 2867.0) < 20.0
         assert dot(unit(towards(k, h, k.earth)), h.face.y) < -0.9 && dot(unit(towards(k, h, k.sun)), h.face.y) > 0.7
         assert far_text(1.0 / LY_AU, true) == "1.00 AU" && far_text(10.94, false) == "10,9 fényév" && far_text(384400.0 / LY_KM, true) == "384,400 km" && far_text(2.5e6, true) == "2.50 million ly"
+    }
+}
+test "every known moon goes round its planet at its true distance, and turns the side it always turns" {
+    provide { std.sys.Host } {
+        let k = read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?
+        assert k.moons.len() == 460 && k.rounds.len() == k.moons.len()
+        for q in k.rounds {
+            // it stands on the ellipse of its path
+            let d = sub(sub(k.at[q.body], k.at[q.host]), q.mid)
+            let x = dot(d, unit(q.p)) / long(q.p)
+            let y = dot(d, unit(q.q)) / long(q.q)
+            assert std.f64.abs(x * x + y * y - 1.0) < 1e-3 && std.f64.abs(dot(d, unit(cross(q.p, q.q)))) < long(q.p) * 1e-3
+            assert k.r[q.body] > 0.0 && k.kind[q.body] == PLANET && long(q.p) > k.r[q.host]
+        }
+        let far = km_between(k, "Io", "Jupiter")
+        assert far > 418000.0 && far < 425500.0
+        assert km_between(k, "Moon", "Earth") > 356000.0 && km_between(k, "Moon", "Earth") < 407000.0 && std.f64.abs(km_between(k, "Titan", "Saturn") / 1221870.0 - 1.0) < 0.04
+        let .Some(i) = body_named(k, "Mimas") else { assert false; return }
+        let .Some(look) = k.bodies[i].planet else { assert false; return }
+        let home_ = unit(sub(k.at[body_named(k, "Saturn") ?? 0], k.at[i]))
+        assert dot(triple(look.first), home_) > 0.999
     }
 }
 test "the levels shrink near a body, and the ship brakes by itself over its target" {

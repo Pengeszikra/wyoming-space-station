@@ -217,15 +217,28 @@ fn draw_deep(mut d: Deep, k: Sky, h: Helm, w: Backdrop) needs { Gl } {
     let lines = std.bytes.Bytes.new()
     let home_ = long(add(h.base, here_))
     if w.paths && home_ < 0.02 {
-        let earth = sub(sub(k.at[k.earth], h.base), here_)
         for q in k.paths {
-            let moon = q.name == "Moon orbit"
-            if moon && long(earth) > 2e-6 { continue }
+            if q.name == "Moon orbit" { continue } // (it is among the rounds)
             let c = rgb(q.c)
             let last = v(0.0, 0.0, 0.0)
             for j in 0..q.pts.len() / 3 {
                 let p = sub(sub(v(q.pts[3 * j], q.pts[3 * j + 1], q.pts[3 * j + 2]), h.base), here_)
                 if j > 0 { push_line(mut lines, last, p, c, 0.32) }
+                last = p
+            }
+        }
+    }
+    // the paths of the moons: the large ones by the planet one is at, and of any that is the target
+    if w.paths && home_ < 0.02 {
+        for q in k.rounds {
+            let aimed = h.target == .Some(q.body)
+            let host = sub(sub(k.at[q.host], h.base), here_)
+            if !aimed && (k.r[q.body] * LY_KM < 90.0 || long(host) > long(q.p) * 60.0) { continue }
+            let last = add(add(host, q.mid), q.p)
+            for j in 1..129u64 {
+                let (s, c) = std.f64.sin_cos(std.f64.TAU * j.to_f64() / 128.0)
+                let p = add(add(host, q.mid), add(scale(q.p, c), scale(q.q, s)))
+                push_line(mut lines, last, p, if aimed { v(1.0, 0.62, 0.25) } else { v(0.55, 0.66, 0.78) }, if aimed { 0.5 } else { 0.24 })
                 last = p
             }
         }
@@ -299,9 +312,11 @@ fn draw_deep(mut d: Deep, k: Sky, h: Helm, w: Backdrop) needs { Gl } {
         let reach = if star { 2.6 } else { std.f64.max(1.0 + q.air * 1.5, if ring_ { q.ring[1] } else { 0.0 }) * 1.02 }
         let .Some(area) = patch_of(g, p, reach) else { continue }
         let pole = unit(triple(q.pole))
-        let e1 = unit(cross(if std.f64.abs(pole.y) > 0.9 { v(1.0, 0.0, 0.0) } else { v(0.0, 1.0, 0.0) }, pole))
+        let e1 = if q.first.len() == 3 { triple(q.first) } else { unit(cross(if std.f64.abs(pole.y) > 0.9 { v(1.0, 0.0, 0.0) } else { v(0.0, 1.0, 0.0) }, pole)) }
         put_patch(mut d.planet, area)
         put3(mut d.planet, "c", p)
+        put4(mut d.planet, "axes", if q.kind == "moon" && q.axes.len() == 3 { triple(q.axes) } else { v(0.0, 0.0, 0.0) }, q.rough)
+        put1(mut d.planet, "mark", q.mark)
         put4(mut d.planet, "pole_", pole, if star { 6.0 } else { kind_number(q.kind) })
         put4(mut d.planet, "east", e1, std.f64.rem_euclid(q.seed, 1000.0))
         put4(mut d.planet, "light", if star { v(0.0, 1.0, 0.0) } else { light_of(k, i) }, if ring_ { q.ring[0] } else { 0.0 })

@@ -1,0 +1,95 @@
+namespace wyoming
+
+/// The room a ship or the station takes up, as a coarse grid of cells: enough to tell what it hides from the eye.
+struct Bulk { cell: f64, lo: V, nx: u64, ny: u64, nz: u64, full: Vec<bool> }
+
+fn float_at(b: std.bytes.Bytes, i: u64) -> f64 { std.f32.from_bits(b.byte(i).to_u32() | (b.byte(i + 1).to_u32() << 8) | (b.byte(i + 2).to_u32() << 16) | (b.byte(i + 3).to_u32() << 24)).to_f64() }
+fn cell_of(k: Bulk, p: V) -> Option<u64> {
+    let x = std.f64.floor((p.x - k.lo.x) / k.cell)
+    let y = std.f64.floor((p.y - k.lo.y) / k.cell)
+    let z = std.f64.floor((p.z - k.lo.z) / k.cell)
+    if x < 0.0 || y < 0.0 || z < 0.0 || x >= k.nx.to_f64() || y >= k.ny.to_f64() || z >= k.nz.to_f64() { return .None }
+    .Some((x.to_u64() * k.ny + y.to_u64()) * k.nz + z.to_u64())
+}
+/// Of the solid faces; one looks through the glass.
+fn bulk_of(s: Shape, cell: f64) -> Bulk {
+    let size = sub(s.hi, s.lo)
+    let nx = (size.x / cell).to_u64() + 1
+    let ny = (size.y / cell).to_u64() + 1
+    let nz = (size.z / cell).to_u64() + 1
+    let out = Bulk { cell, lo: s.lo, nx, ny, nz, full: Vec.filled<bool>(nx * ny * nz, false) }
+    for r in s.ranges {
+        for t in 0..(r.count / 3) {
+            let c: Vec<V> = []
+            for k in 0..3u64 { let i = (r.first + 3 * t + k) * VERTEX; c.push(v(float_at(s.verts, i), float_at(s.verts, i + 4), float_at(s.verts, i + 8))) }
+            let a = sub(c[1], c[0])
+            let b = sub(c[2], c[0])
+            let n = std.f64.ceil(std.f64.max(long(sub(a, b)), std.f64.max(long(a), long(b))) / (cell * 0.7)).to_u64() + 1
+            for i in 0..(n + 1) { for j in 0..(n + 1 - i) {
+                let p = add(c[0], add(scale(a, i.to_f64() / n.to_f64()), scale(b, j.to_f64() / n.to_f64())))
+                if cell_of(out, p) is .Some(q) { out.full[q] = true }
+            } }
+        }
+    }
+    out
+}
+/// Whether something of it lies on the way from a point in a direction (of length one), after the first `from` metres.
+fn blocks(k: Bulk, o: V, u: V, from: f64) -> bool {
+    let near = from
+    let far = 1e9
+    let hi = add(k.lo, v(k.nx.to_f64() * k.cell, k.ny.to_f64() * k.cell, k.nz.to_f64() * k.cell))
+    for q in [(o.x, u.x, k.lo.x, hi.x), (o.y, u.y, k.lo.y, hi.y), (o.z, u.z, k.lo.z, hi.z)] {
+        if std.f64.abs(q.1) < 1e-9 { if q.0 < q.2 || q.0 > q.3 { return false }; continue }
+        let a = (q.2 - q.0) / q.1
+        let b = (q.3 - q.0) / q.1
+        near = std.f64.max(near, std.f64.min(a, b))
+        far = std.f64.min(far, std.f64.max(a, b))
+    }
+    while near < far {
+        if cell_of(k, add(o, scale(u, near))) is .Some(q) { if k.full[q] { return true } }
+        near += k.cell * 0.5
+    }
+    false
+}
+/// The globes that are large enough in the sky to hide something.
+fn globes(g: Game) -> Vec<(u64, V, f64)> {
+    let out: Vec<(u64, V, f64)> = []
+    for i in 0..g.sky.at.len() {
+        if g.sky.kind[i] != PLANET && g.sky.kind[i] != STAR { continue }
+        let q = sub(towards(g.sky, g.helm, i), g.gaze.from)
+        if g.sky.r[i] > long(q) * 0.002 { out.push((i, q, g.sky.r[i])) }
+    }
+    out
+}
+/// Whether a body of the sky lies behind a globe, a ship or the station, as seen by the camera.
+fn is_hidden(g: Game, a: Assets, round: Vec<(u64, V, f64)>, i: u64) -> bool {
+    let to = sub(towards(g.sky, g.helm, i), g.gaze.from)
+    let l = long(to)
+    let w = scale(to, 1.0 / std.f64.max(1e-30, l))
+    for b in round {
+        let along = dot(b.1, w)
+        if b.0 != i && along > 0.0 && along < l && long(sub(b.1, scale(w, along))) < b.2 * 0.99 { return true }
+    }
+    let f = g.helm.face
+    let u = v(dot(w, f.x), dot(w, f.y), dot(w, f.z))
+    let own = g.inside && in_seat(g)
+    let mine: u64 = if g.car { 3 } else if g.lark { 2 } else { 1 } // (a.bulks: the station, the 7Q, the Lark, the car)
+    // (from the wheel of the 7Q through_nose knows the window exactly)
+    if !own || away(g) { if blocks(a.bulks[mine], if g.car { scale(sub(g.eye, CAR_AT), 1.0 / CAR_SCALE) } else { g.eye }, u, if g.car && own { 0.3 } else if own { 0.7 } else { 0.0 }) { return true } }
+    if i != g.sky.port { if station_place(g) is .Some(o) {
+        let e = sub(g.eye, o.o)
+        let e2 = v(dot(e, o.x), dot(e, o.y), dot(e, o.z))
+        let u2 = v(dot(u, o.x), dot(u, o.y), dot(u, o.z))
+        for k in 0..3u64 { if k != mine && blocks(a.bulks[k], e2, u2, 0.0) { return true } }
+    } }
+    false
+}
+
+test "a hull hides what is behind it, and the glass of the Lark does not" {
+    provide { std.sys.Host } {
+        let k = bulk_of(read_shape(std.sys.Fs.read_text("models/lark.3draft")?, false, true)?, 0.25)
+        assert blocks(k, v(-40.0, 1.0, 24.0), v(1.0, 0.0, 0.0), 0.0) && blocks(k, v(-12.0, 30.0, 22.0), v(0.0, -1.0, 0.0), 0.0)
+        assert !blocks(k, v(-40.0, 1.0, 24.0), v(-1.0, 0.0, 0.0), 0.0) && !blocks(k, v(-40.0, 9.0, 24.0), v(1.0, 0.0, 0.0), 0.0)
+        assert !blocks(k, LARK_EYE, unit(v(0.1, 0.3, 1.0)), 0.7) && blocks(k, LARK_EYE, v(0.0, -1.0, 0.0), 0.7) && blocks(k, LARK_EYE, v(0.0, 1.0, 0.0), 0.7)
+    }
+}

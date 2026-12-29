@@ -1,7 +1,7 @@
 namespace wyoming
 
 /// Everything read from the models folder, on the graphics card; bodies are found by name.
-struct Assets { bodies: Vec<Body>, index: Map<str, u64>, marks: Vec<Mark>, ship_marks: u64, lark_marks: u64 } // (the marks of the station, from there on those of the ship, and of the Lark)
+struct Assets { bulks: Vec<Bulk>, bodies: Vec<Body>, index: Map<str, u64>, marks: Vec<Mark>, ship_marks: u64, lark_marks: u64 } // (the marks of the station, from there on those of the ship, and of the Lark)
 
 struct Wanted { name: str, text: str, ink: bool, roofs: bool }
 struct Made { name: str, shape: Option<Shape>, why: str }
@@ -117,9 +117,11 @@ struct Order { name: str, ink: bool, roofs: bool }
 fn orders(b: Book) -> Vec<Order> {
     let out: Vec<Order> = []
     for n in ["station", "ship", "lark"] { out.push(Order { name: n.clone(), ink: true, roofs: true }) }
-    for n in ["drone", "lander", "miner", "door", "lark.door", "lark.slide", "lark.ramp", "lark.leg", "hangar.gate", "hangar.bridge"] { out.push(Order { name: n.clone(), ink: true, roofs: false }) }
-    out.push(Order { name: "chip", ink: false, roofs: false })
+    for n in ["drone", "lander", "miner", "door", "lark.door", "lark.slide", "lark.ramp", "lark.leg", "hangar.gate", "hangar.bridge", "lift.leaf", "lift.floor"] { out.push(Order { name: n.clone(), ink: true, roofs: false }) }
+    out.push(Order { name: "lot", ink: true, roofs: true })
+    for n in ["chip", "car"] { out.push(Order { name: n.clone(), ink: false, roofs: false }) }
     for a in b.actors { out.push(Order { name: if a.id.starts_with("robot.") { a.id.clone() } else { "cast/${a.id}" }, ink: a.id.starts_with("robot."), roofs: false }) } // (people have no lines)
+    for a in b.actors { if breathes(a.id) { out.push(Order { name: "cast/${suit_of(a.id)}", ink: false, roofs: false }) } }
     out
 }
 fn load_assets(folder: str, list_: Vec<Order>) -> Assets needs { std.sys.Fs, Gl, std.tasks.Tasks } fails { BadScene } {
@@ -129,13 +131,14 @@ fn load_assets(folder: str, list_: Vec<Order>) -> Assets needs { std.sys.Fs, Gl,
 }
 /// The shapes, onto the graphics card.
 fn gather(made: Vec<Made>) -> Assets needs { Gl } fails { BadScene } {
-    let a = Assets { bodies: [], index: Map.new(), marks: [], ship_marks: 0, lark_marks: 0 }
+    let a = Assets { bulks: [], bodies: [], index: Map.new(), marks: [], ship_marks: 0, lark_marks: 0 }
     for m in made {
         let .Some(s) = m.shape else { fail BadScene { why: "${m.name}: ${m.why}" } }
         if m.name == "ship" { a.ship_marks = a.marks.len() }
         if m.name == "lark" { a.lark_marks = a.marks.len() }
         if m.name == "station" || m.name == "ship" || m.name == "lark" { for q in s.marks { a.marks.push(q.clone()) } }
         a.index.insert(m.name.clone(), a.bodies.len())
+        if m.name == "station" || m.name == "ship" || m.name == "lark" || m.name == "car" { a.bulks.push(bulk_of(s, if m.name == "car" { 0.08 } else if m.name == "lark" { 0.25 } else { 0.5 })) }
         let body = new_body(s)
         body.cel = s.joints.len() > 0 && !m.name.starts_with("robot.") // people: the two-tone light of a drawing
         a.bodies.push(move body)

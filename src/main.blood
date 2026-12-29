@@ -177,7 +177,7 @@ fn draw_frame(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: 
     p.on_top = false
     let pic = picture_of(mut g, a, s.wide.to_f64() / s.tall.to_f64(), dt)
     // the board can be read by whoever is on the bridge
-    let on_bridge = if g.flight.is_some() { g.inside && in_seat(g) } else { !g.picking && ((aboard(here(g)) && here(g).z > 20.0) || (in_lark(g) && here(g).z > 28.8)) }
+    let on_bridge = if g.flight.is_some() { g.inside && in_seat(g) && !g.car } else { !g.picking && !up_there(here(g)) && ((aboard(here(g)) && here(g).z > 20.0) || (in_lark(g) && here(g).z > 28.8)) }
     if on_bridge { pic.board = .Some(board_of(g, f)) }
     draw_deep(mut r.deep, g.sky, g.helm, Backdrop { gaze: g.gaze, time: g.time, figures: g.figures && g.flight.is_some(), paths: g.paths && g.flight.is_some(), target: g.helm.target })
     draw_picture(mut r, a.bodies, pic)
@@ -264,8 +264,9 @@ fn frame(mut q: Run) -> f64 needs { Sdl, Gl } fails { NoWindow } {
 }
 
 fn run(args: Vec<str>) -> u8 needs { Sdl, Gl, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, std.json.Bad, BadFont, BadScene, NoWindow, Lost } {
+    let car_only = args.len() > 1 && args[0] == "--car"
     let sky_only = args.len() > 1 && args[0] == "--sky"
-    let tour = if args.len() > 1 && (args[0] == "--tour" || sky_only) { args[1].clone() } else { "" }
+    let tour = if args.len() > 1 && (args[0] == "--tour" || sky_only || car_only) { args[1].clone() } else { "" }
     if Sdl.init(if tour.is_empty() { 48 } else { 32 }) != 0 && Sdl.init(32) != 0 { fail NoWindow { why: "SDL found no display" } }
     // OpenGL 3.3 core, forward compatible (macOS gives no other), double buffered, 24 bits of depth
     for q in [(17i32, 3i32), (18, 3), (21, 1), (20, 2), (5, 1), (6, 24)] { let _ = Sdl.gl_attr(q.0, q.1) }
@@ -287,6 +288,7 @@ fn run(args: Vec<str>) -> u8 needs { Sdl, Gl, std.sys.Fs, std.sys.Stdio, std.tas
     let g = new_game(move book, new_world(a.marks, a.ship_marks), move sky, Sdl.counter())
     let p = new_page()
     g.on_ship = args.any({ q => q == "--ship" })
+    if car_only { return take_car(mut g, a, mut r, mut p, font, s, tour)? }
     if sky_only { return take_sky(mut g, a, mut r, mut p, font, s, tour)? }
     if !tour.is_empty() { return take_tour(mut g, a, mut r, mut p, font, s, tour)? }
     let q = new_run(move g, move a, move r, move p, move font, move s)

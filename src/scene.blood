@@ -32,6 +32,7 @@ struct Shape {
 }
 const VERTEX: u64 = 40
 const LINE: u64 = 40
+const GLOBE: u8 = 100 // the kind of a corner on the helmet of a space suit (the shader knows it)
 
 struct Paint { r: u8, g: u8, b: u8, a: u8, metal: u8, rough: u8, emit: u8 }
 fn byte_of(x: f64) -> u8 { std.f64.round(sat(x) * 255.0).to_u8() }
@@ -210,7 +211,8 @@ fn read_shape(text: str, ink: bool, roofs: bool) -> Shape fails { BadScene } {
             }
             for t in triangles(pts, f, n) {
                 for q in t {
-                    if c.a < 255 { push_corner(mut glass[set], pts[q], n, c, kind, holds[q]) }
+                    if c.a < 255 && rigged && o.name == "helmet" { push_corner(mut glass[set], pts[q], unit(sub(pts[q], scale(add(low, high), 0.5))), c, GLOBE, holds[q]) } // (soft: round, not faceted)
+                    else if c.a < 255 { push_corner(mut glass[set], pts[q], n, c, kind, holds[q]) }
                     else { push_corner(mut solid[set], pts[q], n, c, kind, holds[q]) }
                 }
             }

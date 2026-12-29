@@ -6,7 +6,7 @@ struct Rect { x0: f64, z0: f64, x1: f64, z1: f64 }
 fn Rect.holds(r: Rect, x: f64, z: f64, grow: f64) -> bool { x > r.x0 - grow && x < r.x1 + grow && z > r.z0 - grow && z < r.z1 + grow }
 struct Room { id: str, area: Rect, ship: bool }
 struct Spot { id: str, at: V, yaw: f64, ship: bool }
-struct World { rooms: Vec<Room>, doors: Vec<Rect>, solids: Vec<Rect>, spots: Vec<Spot>, lamps: Vec<Lamp>, sealed: bool } // sealed: the Lark is out, and nobody leaves her
+struct World { rooms: Vec<Room>, doors: Vec<Rect>, solids: Vec<Rect>, spots: Vec<Spot>, lamps: Vec<Lamp>, sealed: bool, top: bool } // top: the captain walks on the roof; sealed: the Lark is out, and nobody leaves her
 const BODY: f64 = 0.28
 /// How near one talks (a counter may be between).
 const REACH: f64 = 2.2
@@ -15,7 +15,7 @@ const GATE_STATION: Rect = Rect { x0: 17.75, z0: 5.0, x1: 18.25, z1: 7.0 }
 const GATE_SHIP: Rect = Rect { x0: 28.1, z0: 5.0, x1: 28.75, z1: 7.0 }
 
 fn new_world(marks: Vec<Mark>, ship_from: u64) -> World {
-    let w = World { rooms: [], doors: [], solids: [], spots: [], lamps: [], sealed: false }
+    let w = World { rooms: [], doors: [], solids: [], spots: [], lamps: [], sealed: false, top: false }
     for i in 0..marks.len() {
         let m = marks[i]
         let a = m.at
@@ -33,6 +33,7 @@ fn new_world(marks: Vec<Mark>, ship_from: u64) -> World {
 }
 /// Whether somebody can stand here. `open`: the airlock is; `there`: the station is docked at all.
 fn legal(w: World, x: f64, z: f64, open: bool) -> bool {
+    if w.top { return lot_legal(x, z) }
     if !open && (GATE_STATION.holds(x, z, BODY) || GATE_SHIP.holds(x, z, BODY)) { return false }
     if w.sealed && (LARK_SIDE.holds(x, z, BODY) || LARK_REAR.holds(x, z, BODY)) { return false }
     for s in w.solids { if s.holds(x, z, BODY * 0.8) { return false } }
@@ -41,6 +42,7 @@ fn legal(w: World, x: f64, z: f64, open: bool) -> bool {
     false
 }
 fn room_at(w: World, p: V) -> str {
+    if up_there(p) { return "roof" }
     for r in w.rooms { if r.area.holds(p.x, p.z, 0.0) { return r.id.clone() } }
     "hall"
 }

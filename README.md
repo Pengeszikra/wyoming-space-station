@@ -23,7 +23,7 @@ A programot a saját mappájából indítsd, mert onnan olvassa a `models` és a
 
 | Billentyű | Mit csinál |
 | --- | --- |
-| WASD, nyilak, Shift | Járás, futás |
+| WASD, nyilak, Shift | Járás, futás; felülnézetben a falak irányában |
 | Egér húzása, Q, görgő | Kamera, közelítés |
 | V | Belső nézet és vissza, a parancsnoki állásban is; ott az egér a tekintet, a kattintás beszélgetést kezd |
 | B | Papír és karton, vagy az eredeti felületek |
@@ -47,7 +47,7 @@ A parancsnoki állásnál (E) te vezeted a hajót:
 | E | Felállás menet közben, ha van cél; a hajó tart tovább, te közben járkálhatsz |
 | G | Dokkolás a Wyomingnál 700 m-en belülről: a hajó onnan, ahol áll, megkerüli az állomást, a dokk mellé áll, és oldalazva becsúszik |
 | 0 (nulla) | Keringés a cél körül |
-| K, O | Csillagképek, bolygópályák |
+| K, O | Csillagképek, bolygó- és holdpályák |
 | V | Fülke, külső nézet, drónkamera, amely körbejárja a hajót (egér húzása: körülnézés, görgő: távolság) |
 | Szóköz | Állj; leválás és dokkolás átugrása |
 | Esc | A cél elengedése, aztán vissza a hídra |
@@ -79,6 +79,16 @@ A kormánynál az **E** gombbal szállsz fel: kinyílik a hangárkapu, a Lark me
 Visszafelé a Wyomingtól 700 méteren belül a **G** hozza be: a kapu elé áll, betolat és leszáll. A küldetés közben vár, a 7Q pedig a dokkban marad.
 A kódja a `src/lark.blood`, a modelljei a `models/recipes/lark*.kit` és a `models/recipes/hangar.*.kit`.
 
+## A repülő autó
+
+A harmadik jármű a hangár tetején, a szabadban parkol. A W-03 hangár sarkában, a dokk felőli emelvényen áll a **LIFT P-1**: menj be, és nyomj **E**-t.
+Odafent nincs levegő, ezért a kapitány a liftben szkafanderbe öltözik, és csak lefelé jövet veszi le. Mind a 48 embernek saját szkafandere van, a saját testalkatával, arcával és hajával, a sisak pedig átlátszó, lágyan csillanó üveggömb. A robotoknak és az androidoknak nem kell levegő, ők szkafander nélkül mennek ki.
+Az autó bal első ajtajánál az **E** a beszállás és a felszállás. Csak a kapitány ül benne, az emberek végig szkafanderben, és odakint nem lehet kiszállni belőle.
+A két nagy első kerék hajtja: kékes csóvájuk mindig a tolással ellentétes irányba csap ki, előre haladva hátra, tolatva és fékezve előre, emelkedve lefelé.
+A Wyomingtól 700 méteren belül a **G** hozza haza: a tető fölé áll, és leereszkedik a helyére.
+A modell a `models/car.3draft`, 1,4-szeres méretben, a saját felületeivel, se karton, se hajótest-textúra nincs rajta. A kódja a `src/car.blood`, a tető a `models/recipes/lot.kit`, a szkafanderek a `models/make-suits.mjs` (a `models/cast.json` alapján).
+Képek róla: `./wyoming --car MAPPA`.
+
 ## Papír és karton
 
 Melyik felület mikor milyen (a **B** gomb a papírt és a kartont kikapcsolja):
@@ -89,6 +99,8 @@ Melyik felület mikor milyen (a **B** gomb a papírt és a kartont kikapcsolja):
 | a Lark belseje | mindenhonnan | karton |
 | a Lark burkolata | mindenhonnan | kopott hajótest-textúra |
 | a Wyoming és a 7Q burkolata | mindenhonnan | kopott hajótest-textúra |
+| a tetőparkoló | mindenhonnan | kopott hajótest-textúra |
+| a repülő autó, kívül és belül | mindenhonnan | a saját felületei |
 | szereplők | belső terekben | papír |
 | világűr, bolygók, sziklák | bárhonnan | se papír, se karton |
 
@@ -100,6 +112,12 @@ A világűr, a hajó és az állomás kívülről nem változik. A B gomb vissza
 ## Az égbolt
 
 5149 égitest a Spider Paint `deepsky` modelljéből, a valódi helyén: 3239 csillag, 510 bolygó, hold és exobolygó, 1000 galaxis és 400 fekete lyuk, a Holdtól 33,8 milliárd fényévig.
+
+**Holdak.** A Naprendszer mind a 460 ismert holdja a helyén van, a saját bolygója körül: ott, ahol 2026. november 14-én járt. Az **Enter** után a nevükkel keresheted őket, például `Europa`, `Titan` vagy `S/2020 S 44`.
+
+- Helyzet és pálya: JPL Horizons. Kivétel a Daphnis: a pályája pontos, de a helye rajta csak 2018 januárjából ismert.
+- Méret: 32 holdnak a mérete, 50-nek az alakja is mért. 377-nek csak a fényességéből becsülik a méretét, ezt a játék is kiírja, az S/2009 S 2 mérete pedig ismeretlen. Forrás: a JPL és a Wikipédia holdlistái.
+- Felszín: a játék számolja. A nagyobbaké a képeiket követi (az Io vulkánjai, az Iapetus sötét oldala, a Mimas nagy krátere), a kráterek helye nem valódi. A becsült méretű holdak alakja és színe is kitalált.
 A repülés a Spider Paint `vehicle: starship` módja: egy fokozat annál nagyobb sebesség, minél messzebb van a legközelebbi égitest, a cél előtt pedig a hajó magától fékez.
 A Wyoming is ott van a helyén, valódi méretben, 2867 km-rel a Föld felett: bármikor visszarepülhetsz hozzá.
 A távolságok pontosak. A fekete lyukak mérete jelképes, felnagyított.
@@ -137,7 +155,7 @@ A Groq-párbeszéd kimaradt, a beszélgetés a helyi válaszokkal megy. Az áll�
 | `models/*.3draft` | A modellek, 3Draft 3-as formátum |
 | `models/recipes/*.kit` | Amiből az állomás, a hajó és a robotok készülnek |
 | `models/cast.json`, `models/cast/` | A 48 ember és a 8 android, a bloo3D-ray karaktergenerátorának szavaival (`wear-pilot`, `wear-suit`, `wear-redneck` …), csontvázzal |
-| `data/` | A történet (`story.json`), az égbolt (`deepsky.json`, a `make-deepsky.py` készíti) és a betűk |
+| `data/` | A történet (`story.json`), az égbolt (`deepsky.json`, a `make-deepsky.py` és utána a `make-moons.py` készíti), a holdak táblázata (`moons.csv`) és a betűk |
 
 A modelleket a [bloo3D-ray](https://github.com/Pengeszikra/bloo3D-ray) `figures-and-kit` ága készíti. Újraépítésük:
 

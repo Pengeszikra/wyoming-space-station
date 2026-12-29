@@ -136,6 +136,122 @@ fn lark_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: S
     if g.lark { fail Lost { why: "the Lark is not home" } }
     picture(mut g, a, mut r, mut p, f, s, mut album, "lark-home")?
 }
+/// Up in the lift, about the lot, off and home with the car.
+fn car_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, mut album: Album) needs { Gl, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, NoWindow, Lost } {
+    begin(mut g)
+    g.toast_left = 0.0
+    g.me.at = v(-2.85, 0.0, 13.3)
+    g.me.yaw = std.f64.PI
+    rest(mut g, 1.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "car-lift")?
+    g.me.at = LIFT
+    act(mut g)
+    for q in [("1", 1.0f64), ("2", 0.8), ("3", 1.4), ("4", 1.6)] { rest(mut g, q.1); picture(mut g, a, mut r, mut p, f, s, mut album, "car-ride-${q.0}")? }
+    if !up_there(here(g)) { fail Lost { why: "the lift does not go up" } }
+    g.me.at = v(-6.6, LOT_Y, 27.0)
+    g.me.yaw = -2.2
+    rest(mut g, 0.6)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "car-lot")?
+    let looked = g.yaw
+    g.yaw = 2.4
+    g.far = 20.0
+    picture(mut g, a, mut r, mut p, f, s, mut album, "car-lot-back")?
+    g.yaw = looked
+    g.far = 12.5
+    change_view(mut g)
+    for q in [("a", -2.0f64), ("b", 3.1), ("c", 0.0)] { g.yaw = q.1 + std.f64.PI; g.nod = -0.05; picture(mut g, a, mut r, mut p, f, s, mut album, "car-eyes-${q.0}")? }
+    change_view(mut g)
+    g.me.at = CAR_DOOR
+    rest(mut g, 0.3)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "car-door")?
+    act(mut g)
+    if !g.car { fail Lost { why: "the car does not leave" } }
+    for q in [("1", 1.8f64), ("2", 1.4), ("3", 1.4)] { rest(mut g, q.1); picture(mut g, a, mut r, mut p, f, s, mut album, "car-off-${q.0}")? }
+    rest(mut g, 3.0)
+    g.inside = false
+    g.toast_left = 0.0
+    let_go(mut g.helm)
+    change_level(mut g.helm, 4.0, 0.0, 0.0)
+    g.drone = true
+    for q in [("side", 1.9f64, 1.5f64), ("front", 0.6, 0.5), ("seat", 1.35, 0.0), ("seat-b", 0.55, 0.0)] { rest(mut g, q.2); g.round = q.1; g.chase = if q.0.starts_with("seat") { 24.0 } else { 50.0 }; picture(mut g, a, mut r, mut p, f, s, mut album, "car-drone-${q.0}")? }
+    g.chase = 50.0
+    change_level(mut g.helm, -8.0, 0.0, 0.0)
+    rest(mut g, 1.2)
+    g.round = 1.9
+    picture(mut g, a, mut r, mut p, f, s, mut album, "car-reverse")?
+    halt(mut g.helm)
+    g.drone = false
+    g.chase = 78.0
+    picture(mut g, a, mut r, mut p, f, s, mut album, "car-behind")?
+    g.inside = true
+    if body_named(g.sky, "Earth") is .Some(i) { aim_at(mut g.helm, i) }
+    go_there(mut g)
+    rest(mut g, 3.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "car-wheel")?
+    aim_at(mut g.helm, g.sky.port)
+    go_there(mut g)
+    let left: u64 = 9000
+    while !g.helm.landed && left > 0 { update(mut g, 0.02); left -= 1 }
+    dock_here(mut g)
+    g.inside = false
+    for q in [("1", g.approach.first + 1.0), ("2", 8.0f64), ("3", 5.0)] { rest(mut g, q.1); picture(mut g, a, mut r, mut p, f, s, mut album, "car-down-${q.0}")? }
+    rest(mut g, 8.0)
+    if g.car { fail Lost { why: "the car is not home" } }
+    picture(mut g, a, mut r, mut p, f, s, mut album, "car-home")?
+    // everybody in a suit of their own; the robots and the androids as they are
+    g.suited = true
+    g.far = 4.2
+    for q in ["crew.chief-engineer", "crew.flight-medic", "crew.snp-technician", "wyoming.scrap-dealer", "wyoming.greenhouse-tech", "up.black-hole-researcher", "up.field-theorist", "wyoming.hull-welder", "crew.comms-officer", "android.pilot", "robot.cargo"] {
+        g.pick = actor_index(g.book, q)
+        begin(mut g)
+        g.suited = breathes(q)
+        g.me.at = v(-6.0, LOT_Y, 26.5)
+        g.me.yaw = 0.7
+        g.pitch = 0.3
+        picture(mut g, a, mut r, mut p, f, s, mut album, "suit-$q")?
+        g.me.at = CAR_DOOR
+        act(mut g)
+        while !at_helm(g) { update(mut g, 0.02) }
+        g.drone = true
+        g.round = 0.75
+        g.chase = 22.0
+        picture(mut g, a, mut r, mut p, f, s, mut album, "drives-$q")?
+        g.drone = false
+        g.chase = 78.0
+        aim_at(mut g.helm, g.sky.port)
+        dock_here(mut g)
+        rest(mut g, 60.0)
+        if g.car { fail Lost { why: "$q is not home" } }
+    }
+    g.far = 12.5
+    g.pitch = 0.82
+    g.suited = false
+    g.pick = actor_index(g.book, "robot.bartender")
+    begin(mut g)
+    g.me.at = v(-6.0, LOT_Y, 25.0)
+    g.me.speed = 2.0
+    picture(mut g, a, mut r, mut p, f, s, mut album, "car-robot")?
+    g.me.at = CAR_DOOR
+    act(mut g)
+    rest(mut g, 2.0)
+    picture(mut g, a, mut r, mut p, f, s, mut album, "car-robot-off")?
+    rest(mut g, 7.0)
+    aim_at(mut g.helm, g.sky.port)
+    dock_here(mut g)
+    rest(mut g, 60.0)
+    g.me.at = v(LIFT.x, LOT_Y, LIFT.z)
+    act(mut g)
+    rest(mut g, 6.0)
+    if g.suited || up_there(here(g)) { fail Lost { why: "the suit is still on" } }
+    picture(mut g, a, mut r, mut p, f, s, mut album, "car-lift-down")?
+}
+fn take_car(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, folder: str) -> u8 needs { Gl, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, NoWindow, Lost } {
+    let album = Album { folder: folder.clone(), n: 0 }
+    std.sys.Fs.make_dir_all(folder)?
+    p.mouse = v(-1.0, -1.0, 0.0)
+    car_tour(mut g, a, mut r, mut p, f, s, mut album)?
+    0
+}
 fn take_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, folder: str) -> u8 needs { Gl, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, NoWindow, Lost } {
     let album = Album { folder: folder.clone(), n: 0 }
     std.sys.Fs.make_dir_all(folder)?
@@ -380,6 +496,13 @@ fn take_sky(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Sc
         for _ in 0..4u64 { draw_frame(mut g, a, mut r, mut p, f, s, 0.02)? } // (the points of the galaxies come one after the other)
         picture(mut g, a, mut r, mut p, f, s, mut album, "at-$shown")?
         if name == "Saturn" || name == "Ross 128 b" { g.inside = true; rest(mut g, 0.3); picture(mut g, a, mut r, mut p, f, s, mut album, "eyes")?; g.inside = false }
+    }
+    // some of the moons
+    for name in ["Phobos", "Io", "Europa", "Ganymede", "Callisto", "Amalthea", "Themisto", "Mimas", "Enceladus", "Hyperion", "Iapetus", "Titan", "Miranda", "Triton", "Charon"] {
+        let .Some(i) = body_named(g.sky, name) else { continue }
+        put_over(g.sky, mut g.helm, i)
+        rest(mut g, 0.3)
+        picture(mut g, a, mut r, mut p, f, s, mut album, "moon-$name")?
     }
     // the hull from near, in the full light
     put_over(g.sky, mut g.helm, body_named(g.sky, "Moon") ?? 0)

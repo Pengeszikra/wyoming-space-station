@@ -1,0 +1,308 @@
+namespace wyoming
+
+// The flying car, the lot on the roof of hangar W-03 where it stands, and the lift up there, in which the captain changes into a space suit.
+/// The deck of the lot (models/recipes/lot.kit), and the plan of it for whoever walks there.
+const LOT_Y: f64 = 8.32
+const LOT: Rect = Rect { x0: -20.55, z0: 10.75, x1: -1.55, z1: 36.2 }
+/// The model is a little small for a grown captain in a suit.
+const CAR_SCALE: f64 = 1.4
+const CAR_AT: V = V { x: -11.0, y: 7.66, z: 24.0 }
+const CAR_MIDDLE: V = V { x: -11.0, y: 9.46, z: 24.0 }
+/// Its berth, from where the 7Q lies when it is docked (see BERTH), and how high above it the way down begins.
+const CAR_BERTH: V = V { x: -48.0, y: 8.46, z: 23.0 }
+const CAR_GATE: f64 = 62.0
+/// Beside the driver's door; where the captain sits, and the eyes there.
+const CAR_DOOR: V = V { x: -8.6, y: 8.32, z: 24.0 }
+const CAR_CHAIR: V = V { x: -10.47, y: 8.95, z: 24.0 }
+const CAR_EYE: V = V { x: -10.47, y: 10.22, z: 23.93 }
+const CAR_TOP: f64 = 10.3 // (as high as a head may be under its roof)
+const CAR_SIZE: f64 = 0.17
+/// The hubs of the two big front wheels, which drive it.
+const CAR_WHEEL: V = V { x: 1.24, y: 1.085, z: 1.63 }
+/// The cabin of the lift, on both floors.
+const LIFT: V = V { x: -2.85, y: 0.0, z: 11.4 }
+const LIFT_ROOM: Rect = Rect { x0: -3.98, z0: 10.55, x1: -1.72, z1: 12.4 }
+const RIDE_TIME: f64 = 4.6
+const LIFT_LOW: u64 = 9 // (the doors, in g.leaf)
+const LIFT_TOP: u64 = 10
+
+/// On the roof, under the open sky.
+fn up_there(p: V) -> bool { p.y > 4.0 }
+/// The captain is out with one of the station's own craft, and the 7Q waits at the dock.
+fn away(g: Game) -> bool { g.lark || g.car }
+fn in_lift(g: Game) -> bool { LIFT_ROOM.holds(here(g).x, here(g).z, 0.0) && !aboard(here(g)) }
+fn at_car(g: Game) -> bool { up_there(here(g)) && !g.car && flat_distance(here(g), CAR_DOOR) < 1.7 }
+fn lot_solids() -> [Rect; 14] {
+    [Rect { x0: -12.5, z0: 19.9, x1: -9.5, z1: 28.0 }, Rect { x0: -12.95, z0: 25.4, x1: -9.05, z1: 27.2 }, // the car
+     Rect { x0: -4.1, z0: 10.3, x1: -3.98, z1: 12.56 }, Rect { x0: -1.72, z0: 10.3, x1: -1.6, z1: 12.56 }, Rect { x0: -3.98, z0: 10.3, x1: -1.72, z1: 10.55 }, Rect { x0: -3.98, z0: 12.4, x1: -3.45, z1: 12.56 }, Rect { x0: -2.25, z0: 12.4, x1: -1.72, z1: 12.56 }, // the lift
+     Rect { x0: -14.7, z0: 20.75, x1: -14.1, z1: 21.25 }, Rect { x0: -19.3, z0: 12.3, x1: -16.4, z1: 15.2 },
+     Rect { x0: -20.2, z0: 15.9, x1: -20.0, z1: 16.1 }, Rect { x0: -20.2, z0: 32.9, x1: -20.0, z1: 33.1 }, Rect { x0: -2.2, z0: 15.9, x1: -2.0, z1: 16.1 }, Rect { x0: -2.2, z0: 32.9, x1: -2.0, z1: 33.1 },
+     Rect { x0: -4.1, z0: 10.2, x1: -1.6, z1: 10.6 }]
+}
+/// Whether somebody can stand there on the roof.
+fn lot_legal(x: f64, z: f64) -> bool {
+    for s in lot_solids() { if s.holds(x, z, BODY * 0.8) { return false } }
+    LOT.holds(x, z, 0.0 - BODY * 0.4)
+}
+fn lot_lamps() -> Vec<Lamp> {
+    let out: Vec<Lamp> = [Lamp { at: v(-2.85, 10.6, 11.5), reach: 4.5, color: v(1.6, 1.45, 1.2) }]
+    for x in [-20.1f64, -2.1] { for z in [16.0f64, 33.0] { out.push(Lamp { at: v(x, 11.3, z), reach: 13.0, color: v(1.7, 1.55, 1.25) }) } }
+    for x in [-11.6f64, -10.4] { out.push(Lamp { at: v(x, 9.3, 30.0), reach: 7.0, color: v(1.2, 1.08, 0.85) }) }
+    out
+}
+
+// ---- the lift and the suit
+/// Robots and androids need no air; everybody else has a suit of their own, with their build and their face (models/make-suits.mjs).
+fn breathes(id: str) -> bool { !id.starts_with("robot.") && !id.starts_with("android.") }
+fn suit_of(id: str) -> str { "suit.$id" }
+fn suited(g: Game, actor: u64) -> bool { g.suited && actor == g.hero }
+/// The body somebody is seen in.
+fn body_name_of(g: Game, actor: u64) -> str { let id = g.book.actors[actor].id; if suited(g, actor) { suit_of(id) } else { id.clone() } }
+fn robotic(g: Game, actor: u64) -> bool { g.book.actors[actor].id.starts_with("robot.") }
+/// E in the lift: up in a suit, or down and out of it.
+fn ride(mut g: Game) {
+    if g.riding || g.flight.is_some() { return }
+    g.riding = true
+    g.ride = 0.0
+    g.rises = !up_there(here(g))
+    g.me.speed = 0.0
+    ring(mut g, 1, 0.15)
+    tell(mut g, if !breathes(g.book.actors[g.hero].id) { if g.rises { say("Fel a tetőre. Neked nem kell levegő.", "Up to the roof. You need no air.") } else { say("Le a hangárba.", "Down to the hangar.") } } else if g.rises { say("Szkafander fel: odakint nincs levegő.", "Suit on: there is no air out there.") } else { say("Lefelé: odalent leveheted a szkafandert.", "Going down: the suit comes off below.") })
+}
+fn passed(was: f64, now: f64, q: f64) -> bool { was < q && now >= q }
+fn ride_step(mut g: Game, dt: f64) {
+    let was = g.ride
+    g.ride += dt
+    let t = g.ride
+    let me = g.me.clone()
+    me.at.x = follow(me.at.x, LIFT.x, 5.0, dt)
+    me.at.z = follow(me.at.z, LIFT.z, 5.0, dt)
+    if !g.inside { me.yaw = turn_towards(me.yaw, 0.0, 6.0, dt) } else { g.yaw = turn_towards(g.yaw, std.f64.PI, 3.0, dt); me.yaw = g.yaw + std.f64.PI }
+    let change = if g.rises { 1.2 } else { 3.2 }
+    let half = if g.rises { 2.7 } else { 1.7 }
+    let dressed = breathes(g.book.actors[g.hero].id)
+    if dressed && passed(was, t, change) { g.suited = g.rises; ring(mut g, 0, 0.5) }
+    if dressed && passed(was, t, change + 0.35) { ring(mut g, 4, 0.4) }
+    let top = (t < half) != g.rises
+    if passed(was, t, half) {
+        g.world.top = top
+        let leap = if top { LOT_Y - 1.3 } else { 1.3 - LOT_Y }
+        g.eye.y += leap
+        g.focus.y += leap
+    }
+    let low = 0.65 * ease((if g.rises { t - 1.7 } else { half + 1.0 - t }) / 1.0) // the way between the floors is made in the dark
+    let high = 0.65 * ease((if g.rises { half + 1.0 - t } else { t - 0.7 }) / 1.0)
+    me.at.y = if top { LOT_Y - high } else { low }
+    if t >= RIDE_TIME {
+        g.riding = false
+        me.at.y = if top { LOT_Y } else { 0.0 }
+        tell(mut g, if top { say("Tetőparkoló · az autó ajtajánál E: beszállás", "The lot on the roof · E at the door of the car: get in") } else if !dressed { say("W-03 hangár.", "Hangar W-03.") } else { say("W-03 hangár. A szkafander a liftben maradt.", "Hangar W-03. The suit stays in the lift.") })
+    }
+    g.me = move me
+}
+/// How dark the picture is while the lift goes from floor to floor.
+fn ride_dark(g: Game) -> f64 { if g.riding { sat(1.4 - std.f64.abs(g.ride - (if g.rises { 2.7 } else { 1.7 })) / 0.4) } else { 0.0 } }
+
+// ---- the car
+/// Up from the lot, then away over the rail; seconds since the start.
+fn car_way(t: f64) -> V {
+    let run = std.f64.max(0.0, t - 2.4)
+    v(0.0, 3.2 * ease((t - 0.7) / 2.4) + 0.5 * run * run, run * run * 5.6)
+}
+fn car_off(mut g: Game) {
+    g.drag = v(0.0, 0.0, 0.0)
+    g.car = true
+    g.helm = docked_helm(g.sky)
+    g.helm.off = scale(way(g.sky.dock, CAR_BERTH), 1.0 / LY_M)
+    if body_named(g.sky, "Moon") is .Some(i) { aim_at(mut g.helm, i) }
+    g.flight = .Some(Flight { part: .Leave, t: 0.0, mission: false, leaves: true, goal: .None, there: 0.0, from: "", to: "" })
+    close_talk(mut g)
+    ring(mut g, 5, 3.0)
+}
+/// It stands on the roof again, and the captain beside it.
+fn car_home(mut g: Game) {
+    g.car = false
+    g.helm = docked_helm(g.sky)
+    g.drone = false
+    g.me.at = CAR_DOOR
+    g.me.yaw = std.f64.HALF_PI
+    g.focus = here(g)
+    g.yaw = if g.inside { g.me.yaw + std.f64.PI } else { 0.35 }
+    tell(mut g, say("Az autó a tetőparkolóban áll. A lift visz le.", "The car stands on its lot. The lift takes you down."))
+}
+fn braking(h: Helm) -> bool { h.auto && h.target.is_some() && !h.landed && h.throttle < 0.98 }
+/// Which way the wheels push the car, on its own axes; nought while it only drifts.
+fn car_push(g: Game) -> V {
+    let .Some(f) = g.flight else { return v(0.0, 0.0, 0.0) }
+    match f.part {
+        .Leave => { let k = ease((f.t - 2.0) / 1.0); if f.t < 0.5 { v(0.0, 0.0, 0.0) } else { unit(v(0.0, 1.0 - 0.9 * k, k)) } }
+        .Dock => { let a = g.approach.push; if long(a) > 0.25 { unit(a) } else if f.t > g.approach.first { v(0.0, 1.0, 0.0) } else { v(0.0, 0.0, 0.0) } }
+        .Fly => {
+            let h = g.helm
+            if braking(h) { return v(0.0, 0.0, -1.0) }
+            let a = v(0.0 - h.right, h.up, h.ahead)
+            if long(a) < 0.01 { a } else { unit(a) }
+        }
+    }
+}
+fn car_burn(g: Game) -> f64 {
+    if g.flight.is_none() || long(car_push(g)) < 0.5 { return 0.0 }
+    if at_helm(g) { 0.5 + 0.5 * sat(std.f64.max(std.f64.abs(g.helm.ahead), std.f64.max(std.f64.abs(g.helm.right), std.f64.abs(g.helm.up))) / 8.0) } else { 0.5 }
+}
+/// The two bluish plumes, from the big front wheels and against the push.
+fn car_plumes(g: Game, eye: Eye, mut flames: Vec<Flame>, mut lamps: Vec<Lamp>) {
+    let to = scale(car_push(g), -1.0)
+    if long(to) < 0.5 { return }
+    let side = unit(cross(if std.f64.abs(to.y) > 0.8 { v(0.0, 0.0, 1.0) } else { v(0.0, 1.0, 0.0) }, to))
+    let wide = 0.24 * CAR_SCALE
+    let len = 0.8 + 4.6 * g.burn
+    for s in [-1.0f64, 1.0] {
+        if to.x * s < -0.5 { continue } // (not through the car)
+        let hub = add(CAR_AT, scale(v(s * CAR_WHEEL.x, CAR_WHEEL.y, CAR_WHEEL.z), CAR_SCALE))
+        let o = add(hub, scale(to, 0.2 * CAR_SCALE))
+        flames.push(Flame { at: bones_of(Place { x: scale(side, wide), y: scale(cross(to, side), wide), z: scale(to, len), o }), strength: 0.3 + 1.5 * g.burn, halo: false, seed: s })
+        let look_ = unit(sub(eye.at, o))
+        let open_ = sat(0.3 + dot(look_, to) * 1.2)
+        let big = wide * (2.0 + 2.6 * g.burn)
+        if open_ > 0.01 { flames.push(Flame { at: bones_of(Place { x: scale(eye.right, big), y: scale(eye.up, big), z: eye.back, o: add(o, scale(look_, wide)) }), strength: open_ * (0.1 + 0.6 * g.burn), halo: true, seed: s }) }
+        lamps.push(Lamp { at: add(o, scale(to, 0.8)), reach: 3.0 + 4.0 * g.burn, color: scale(v(0.35, 0.75, 1.35), 1.8 * g.burn) })
+    }
+}
+/// At the wheel: low in the seat, the arms ahead, the legs out.
+fn drive_pose(t: f64) -> Vec<V> {
+    let p = still_pose()
+    p[1] = v(-0.12 + 0.012 * std.f64.sin(t * 1.7), 0.0, 0.0)
+    p[2] = v(0.14, 0.0, 0.0)
+    p[3] = v(-0.75, 0.0, -0.05); p[4] = v(-0.75, 0.0, 0.0)
+    p[9] = v(-0.75, 0.0, 0.05); p[10] = v(-0.75, 0.0, 0.0)
+    for s in [6u64, 12] { p[s] = v(-1.75, 0.0, 0.0); p[s + 1] = v(0.75, 0.0, 0.0); p[s + 2] = v(0.3, 0.0, 0.0) }
+    p
+}
+/// The captain behind the wheel, the top of the head right under the roof whatever the build; a robot is made as small as the cabin asks.
+fn driver(g: Game, a: Assets, mut out: Vec<Draw>) {
+    let b = a.bodies[body_of(a, body_name_of(g, g.hero))]
+    if !robotic(g, g.hero) { person(g, a, g.hero, stand(v(CAR_CHAIR.x, CAR_CHAIR.y + 1.94 - b.hi.y, CAR_CHAIR.z), 0.0), drive_pose(g.time), mut out); return }
+    let wide = std.f64.max(b.hi.x, 0.0 - b.lo.x)
+    let k = std.f64.min(1.0, std.f64.min(0.43 / wide, std.f64.min(0.55 / b.hi.z, 1.45 / (b.hi.y - b.lo.y))))
+    person(g, a, g.hero, join(moved(v(CAR_CHAIR.x, CAR_TOP - k * b.hi.y, CAR_CHAIR.z)), sized(k)), actor_pose(g, a, g.hero, 0.0), mut out)
+}
+fn draw_car(a: Assets, o: Place, mut out: Vec<Draw>) { out.push(Draw { ink: 0.0, ..whole(a, "car", 0, join(o, join(moved(CAR_AT), sized(CAR_SCALE)))) }) }
+/// The lot, the car on it, and the lift on both floors.
+fn draw_lot(g: Game, a: Assets, o: Place, roofs: bool, outside: bool, mut out: Vec<Draw>) {
+    let up = up_there(here(g)) && !outside
+    if roofs {
+        out.push(whole(a, "lot", 0, o))
+        if !up || g.inside { out.push(whole(a, "lot", 1, o)) }
+        if !g.car { draw_car(a, o, mut out) }
+        lift_doors(a, o, LOT_Y, g.leaf[LIFT_TOP], mut out)
+    }
+    if !outside {
+        if !up { lift_doors(a, o, 0.0, g.leaf[LIFT_LOW], mut out) }
+        out.push(whole(a, "lift.floor", 0, join(o, moved(v(LIFT.x, if g.riding { here(g).y } else if up { LOT_Y } else { 0.0 }, LIFT.z)))))
+    }
+}
+fn lift_doors(a: Assets, o: Place, y: f64, k: f64, mut out: Vec<Draw>) { for s in [-1.0f64, 1.0] { out.push(whole(a, "lift.leaf", 0, join(o, moved(v(LIFT.x + s * (0.301 + 0.53 * k), y, 12.35))))) } }
+
+test "the car: up in the lift in a suit, off the roof, round and home, and nobody gets out of it in space" {
+    provide { std.sys.Host } {
+        let b = read_book()?
+        let marks: Vec<Mark> = []
+        let from: u64 = 0
+        for n in ["station", "ship", "lark"] {
+            if n == "ship" { from = marks.len() }
+            for m in read_shape(std.sys.Fs.read_text("models/$n.3draft")?, false, true)?.marks { marks.push(m.clone()) }
+        }
+        let g = new_game(b, new_world(marks, from), read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?, 7)
+        begin(mut g)
+        assert long(sub(CAR_BERTH, sub(CAR_MIDDLE, SHIP_MIDDLE))) < 1e-9
+        let floor = flood(g.world, START, false)
+        assert reaches(floor, LIFT, 0.25)
+        for n in g.people { assert !LIFT_ROOM.holds(n.at.x, n.at.z, 0.4) }
+        g.me.at = v(-2.85, 0.0, 13.2)
+        for _ in 0..80u64 { update(mut g, 0.02) }
+        assert g.leaf[LIFT_LOW] > 0.95 && !g.suited
+        // up: the suit is on before the door opens
+        g.me.at = LIFT
+        assert in_lift(g)
+        act(mut g)
+        let steps: u64 = 0
+        while g.riding && steps < 1000 {
+            update(mut g, 0.02)
+            steps += 1
+            if up_there(here(g)) { assert g.suited }
+            if g.leaf[LIFT_TOP] > 0.3 { assert g.suited }
+        }
+        assert !g.riding && here(g).y == LOT_Y && g.suited && g.world.top && nearest(g).is_none() && robotic(g, g.hero) == false
+        let lot = flood(g.world, here(g), true)
+        assert reaches(lot, CAR_DOOR, 0.3) && lot.len() > 3000 && !reaches(lot, v(-11.0, 0.0, 24.0), 0.8) && !reaches(lot, v(-11.0, 0.0, 8.0), 1.0)
+        let step = g.mission.step.id.clone()
+        for by_drone in [false, true] {
+            g.me.at = add(CAR_DOOR, v(0.3, 0.0, 0.2))
+            assert at_car(g)
+            act(mut g)
+            assert g.car && away(g) && !berthed(g) && docked(g.mission)
+            let last = station_place(g) ?? home()
+            assert long(last.o) < 1e-6
+            while !at_helm(g) {
+                update(mut g, 0.02)
+                let now = station_place(g) ?? home()
+                assert long(sub(now.o, last.o)) < 1.4 && long(sub(now.x, last.x)) < 1e-6
+                if now.o.z < -5.0 { assert now.o.y < -2.0 } // (clear of the rail)
+                last = now
+            }
+            // ahead: the plumes go aft; backwards: ahead of the wheels
+            let_go(mut g.helm)
+            change_level(mut g.helm, 3.0, 0.0, 0.0)
+            assert car_push(g).z > 0.99
+            halt(mut g.helm)
+            assert long(car_push(g)) < 0.5
+            change_level(mut g.helm, -3.0, 0.0, 0.0)
+            assert car_push(g).z < -0.99
+            halt(mut g.helm)
+            // nobody gets out here
+            aim_at(mut g.helm, g.sky.port)
+            stand_up(mut g)
+            assert at_helm(g) && g.run.is_none()
+            leave_helm(mut g)
+            assert at_helm(g) && g.suited
+            if by_drone { change_view(mut g); change_view(mut g) }
+            go_there(mut g)
+            let left: u64 = 9000
+            let was: Option<Place> = .None
+            while g.car && left > 0 {
+                update(mut g, 0.02)
+                left -= 1
+                if at_helm(g) && g.helm.landed { dock_here(mut g) }
+                if g.flight is .Some(f) { if match f.part { .Dock => true, _ => false } {
+                    let now = station_place(g) ?? home()
+                    if was is .Some(q) { assert long(sub(at(now, CAR_MIDDLE), at(q, CAR_MIDDLE))) < 0.9 }
+                    was = .Some(now)
+                } }
+            }
+            let end = was ?? home()
+            assert !g.car && g.flight.is_none() && berthed(g) && g.suited && up_there(here(g))
+            assert long(sub(at(end, CAR_MIDDLE), CAR_MIDDLE)) < 0.05 && g.mission.step.id == step
+        }
+        // down, and out of the suit
+        g.me.at = v(LIFT.x, LOT_Y, LIFT.z)
+        act(mut g)
+        for _ in 0..300u64 { update(mut g, 0.02) }
+        assert here(g).y == 0.0 && !g.suited && !g.world.top && legal(g.world, here(g).x, here(g).z, false)
+    }
+}
+
+test "a suit for everybody who breathes, with the head inside its globe, and none for the machines" {
+    provide { std.sys.Host } {
+        let b = read_book()?
+        let n: u64 = 0
+        for a in b.actors {
+            if !breathes(a.id) { let there = std.sys.Fs.exists("models/cast/${suit_of(a.id)}.3draft")?; assert !there; continue }
+            n += 1
+            let own = read_shape(std.sys.Fs.read_text("models/cast/${a.id}.3draft")?, false, false)?
+            let s = read_shape(std.sys.Fs.read_text("models/cast/${suit_of(a.id)}.3draft")?, false, false)?
+            assert s.joints.len() == 15 && s.ranges[0].glass_count >= 24 * 14 * 6
+            for i in 0..15u64 { assert long(sub(s.joints[i].at, own.joints[i].at)) < 0.12 } // (the same build; the soles are thicker or thinner)
+        }
+        assert n == 48
+    }
+}

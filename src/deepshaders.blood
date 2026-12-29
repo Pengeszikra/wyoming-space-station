@@ -54,6 +54,7 @@ void main(){spot=mix(patch_.xy,patch_.zw,vec2(gl_VertexID&1,(gl_VertexID>>1)&1))
 const PLANET_FS: str = """
 in vec2 spot; layout(location=0) out vec4 frag;
 uniform vec3 right, up, back; uniform vec2 lens; uniform vec3 c;
+uniform vec4 axes; uniform float mark; // a moon: its half-axes (to its planet, along the pole, the third) and how rough it is; what it is known by
 uniform vec4 pole_, east, light, c0, c1, c2, c3; // pole+kind, first meridian+seed, light+inner ring, colours+(outer ring, air, detail, spot and time)
 float ph(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float pn(vec3 x) {
@@ -62,6 +63,83 @@ float pn(vec3 x) {
              mix(mix(ph(i + vec3(0, 0, 1)), ph(i + vec3(1, 0, 1)), u.x), mix(ph(i + vec3(0, 1, 1)), ph(i + vec3(1, 1, 1)), u.x), u.y), u.z);
 }
 float fbm(vec3 x) { float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++) { s += a * pn(x); x = x * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
+// ---- moons: a ball or a lump with craters
+vec3 ph3(vec3 p) { return vec3(ph(p), ph(p + vec3(19.7, 3.1, 7.3)), ph(p + vec3(5.9, 29.3, 1.7))); }
+float bowls(vec3 x) {
+  vec3 i = floor(x - 0.5); float h = 0.0;
+  for (int k = 0; k < 8; k++) {
+    vec3 g = i + vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
+    vec3 q = ph3(g); float s = ph(g + vec3(41.0)), R = 0.12 + 0.3 * s * s;
+    float d = length(x - g - 0.25 - q * 0.5) / R;
+    if (d < 1.4) h += R * (min(d * d - 1.0, 0.0) + 0.3 * exp(-(d - 1.0) * (d - 1.0) * 24.0));
+  }
+  return h;
+}
+float dent(vec3 u, vec3 at, float R) { float d = length(u - normalize(at)) / R; return d < 1.5 ? R * 0.3 * (min(d * d - 1.0, 0.0) + 0.3 * exp(-(d - 1.0) * (d - 1.0) * 24.0) + 0.35 * exp(-d * d * 40.0)) : 0.0; }
+float lump(vec3 u) { return axes.w * ((pn(u * 1.3 + east.w) - 0.9) + 0.45 * (pn(u * 2.9 + east.w * 1.3) - 0.9)); } // only inward: the measure is the longest
+float relief(vec3 u, float fine) {
+  float amount = c2.w; vec3 s = vec3(east.w * 0.37, east.w * 0.11, east.w * 0.73);
+  float h = amount * 0.055 * bowls(u * 2.6 + s);
+  if (fine < 0.1) h += amount * 0.028 * bowls(u * 6.1 + s * 1.3);
+  if (fine < 0.035) h += amount * 0.012 * bowls(u * 15.0 + s * 1.7);
+  if (fine < 0.012) h += amount * 0.005 * bowls(u * 38.0 + s * 2.1);
+  // (its leading side is -z, its planet stands over +x)
+  if (mark > 0.5 && mark < 1.5) h += dent(u, vec3(0.25, 0.02, -1.0), 0.42);
+  if (mark > 2.5 && mark < 4.5) h -= 0.006 * smoothstep(0.05, 0.0, abs(fbm(u * 3.0 + s) - 0.5));
+  return h;
+}
+vec3 moonly(vec3 u, float ndl, float fine) {
+  vec3 s = vec3(east.w * 0.37, east.w * 0.11, east.w * 0.73);
+  float a = fbm(u * 2.4 + s), b = fbm(u * 9.0 + s * 1.7);
+  vec3 col = mix(c0.rgb, c1.rgb, smoothstep(0.32, 0.68, a)) * (0.82 + 0.36 * b);
+  float bright = c2.w * bowls(u * 6.1 + s * 1.3);
+  col *= 1.0 + 0.5 * clamp(bright * 4.0, -0.3, 0.4);
+  if (mark > 1.5 && mark < 2.5) col = mix(col, c2.rgb * (0.8 + 0.4 * b), smoothstep(0.05, -0.25, u.z + (a - 0.5) * 0.5 + abs(u.y) * abs(u.y) * 0.7)); // one dark side, ahead
+  else if (mark > 2.5 && mark < 3.5) { // long cracks in ice
+    float cr = min(abs(fbm(u * 3.1 + s) - 0.5), abs(fbm(u * vec3(5.7, 3.1, 4.6) + s * 1.9) - 0.5));
+    col = mix(col, c2.rgb, (1.0 - smoothstep(0.001, 0.011, cr)) * 0.7);
+  } else if (mark > 3.5 && mark < 4.5) { // stripes round the south pole
+    float w = sin(u.x * 26.0 + 2.0 * a); col = mix(col, c2.rgb, smoothstep(0.75, 0.98, w) * smoothstep(-0.78, -0.9, u.y) * 0.9);
+  } else if (mark > 4.5 && mark < 5.5) { // volcanoes
+    vec3 x = u * 5.2 + s, i = floor(x - 0.5); float d = 9.0;
+    for (int k = 0; k < 8; k++) { vec3 g = i + vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1)); d = min(d, length(x - g - 0.25 - ph3(g) * 0.5) + 0.25 * ph(g)); }
+    col = mix(col, vec3(0.93, 0.9, 0.78), smoothstep(0.55, 0.85, abs(u.y)) * 0.5);
+    col = mix(col, c2.rgb, (1.0 - smoothstep(0.02, 0.05, abs(d - 0.3))) * 0.55);
+    col = mix(col, vec3(0.1, 0.07, 0.05), 1.0 - smoothstep(0.1, 0.16, d));
+  } else if (mark > 5.5 && mark < 6.5) col = mix(col, c2.rgb, smoothstep(0.47, 0.6, fbm(u * 1.5 + vec3(4.0, 1.0, 2.6)) + 0.13 * u.x)); // seas of lava, more of them on the side one sees
+  else if (mark > 6.5 && mark < 7.5) col = mix(col, c2.rgb, smoothstep(0.66, 0.92, u.y + (a - 0.5) * 0.3)); // a red cap
+  else if (mark > 7.5) col = mix(col, c2.rgb, smoothstep(0.52, 0.64, fbm(u * 1.7 + s * 0.3)) * 0.8); // dark regions
+  return col * (smoothstep(-0.04, 0.12, ndl) * (0.18 + 0.82 * max(ndl, 0.0)) + 0.02);
+}
+/// How far the ray goes to a moon (-1: past it), and the way out of its ground there; all in its own axes.
+float meet(vec3 o, vec3 d, out vec3 n, out vec3 u) {
+  n = u = vec3(0.0);
+  float b = dot(o, d); vec3 h = o - d * b; float dd = dot(h, h);
+  if (dd >= 1.0) return -1.0;
+  float half_ = sqrt(1.0 - dd), t = max(-b - half_, 0.0), end = -b + half_;
+  if (end <= 0.0) return -1.0;
+  if (axes.w > 0.0) {
+    float least = min(axes.x, min(axes.y, axes.z)); bool hit = false;
+    for (int k = 0; k < 56; k++) {
+      vec3 q = (o + d * t) / axes.xyz; float l = length(q), f = (l - 1.0 - lump(q / l)) * least;
+      if (f < 0.0012) { hit = true; break; }
+      t += f * 0.62; if (t > end) break;
+    }
+    if (!hit) return -1.0;
+  } else {
+    vec3 oo = o / axes.xyz, e = d / axes.xyz; float A = dot(e, e), B = dot(oo, e), C = dot(oo, oo) - 1.0, D = B * B - A * C;
+    if (D < 0.0) return -1.0;
+    t = (-B - sqrt(D)) / A; if (t < 0.0) return -1.0;
+  }
+  u = normalize((o + d * t) / axes.xyz);
+  return t;
+}
+vec3 ground_way(vec3 u, float fine) {
+  vec3 a = normalize(cross(u, abs(u.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0))), b = cross(u, a); float e = max(fine * 0.7, 0.0025);
+  vec3 ua = normalize(u + a * e), ub = normalize(u + b * e);
+  float l0 = 1.0 + lump(u) + relief(u, fine), la = 1.0 + lump(ua) + relief(ua, fine), lb = 1.0 + lump(ub) + relief(ub, fine);
+  vec3 p = u * l0 * axes.xyz; return normalize(cross(ua * la * axes.xyz - p, ub * lb * axes.xyz - p));
+}
 float ringOp(float r, float inner, float outer, float seed) {
   if (r < inner || r > outer) return 0.0;
   float t = (r - inner) / (outer - inner);
@@ -132,6 +210,14 @@ void main() {
   vec3 pole = pole_.xyz, e1 = east.xyz, e2 = cross(pole, e1);
   float b = dot(c, dir); vec3 hv = c - dir * b; float dd = dot(hv, hv);
   float tS = dd <= 1.0 ? b - sqrt(1.0 - dd) : -1.0;
+  if (axes.x > 0.0) {
+    vec3 o = -vec3(dot(c, e1), dot(c, pole), dot(c, e2)), d = vec3(dot(dir, e1), dot(dir, pole), dot(dir, e2)), l = vec3(dot(light.xyz, e1), dot(light.xyz, pole), dot(light.xyz, e2)), way, u;
+    float t = meet(o, d, way, u);
+    if (t < 0.0) discard;
+    float fine = t * lens.y * 2.0 / 800.0; // about one point of the picture on the ground
+    vec3 n = ground_way(u, fine); if (dot(n, u) < 0.0) n = -n;
+    frag = vec4(moonly(u, dot(n, l), fine), 1.0); return;
+  }
   float tR = -1.0, rr = 0.0, inner = light.w, outer = c0.w;
   if (outer > 0.0) { float den = dot(dir, pole); if (abs(den) > 1e-6) { tR = dot(c, pole) / den; rr = length(dir * tR - c); } }
   vec3 col = vec3(0.0); float a = 0.0;

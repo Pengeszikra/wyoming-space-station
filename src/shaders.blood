@@ -119,6 +119,14 @@ void main(){
     if(stuff.w>.5||color.a<.99)n=-n;
     else {pixel=vec4((craft>1.5||core>.5)&&cut_at.w>.5?board(e):vec3(.012,.014,.02),1.);return;} // the cut face of a wall, as in a cross-section
   }
+  if(cel>.5&&color.a<.99&&stuff.w>.3&&stuff.w<.45){ // the globe of a space suit: clear in the middle, a soft sheen towards the rim, a soft light where the sun is
+    if(inner)discard;
+    float turn_=1.-max(dot(n,e),0.), rim_=pow(turn_,2.6), sun_=max(dot(n,normalize(sun_way+e)),0.), up_=max(dot(n,normalize(vec3(-.35,.8,.3)+e)),0.);
+    float a=clamp(.035+.42*rim_+(.55*pow(sun_,60.)+.12*pow(sun_,9.))*(.3+.7*lit())+.16*pow(up_,14.),0.,.85);
+    vec3 c=mix(vec3(.62,.80,.95),vec3(1.),clamp(pow(sun_,30.)+pow(up_,20.)*.5,0.,1.));
+    if(finish>.5)c=pow(c,vec3(1./2.2));
+    pixel=vec4(c,a); return;
+  }
   float rough=stuff.y, metal=stuff.x, dull=stuff.y;
   vec3 smooth_n=n; bool made=card>.5&&glow<.2&&color.a>.99;
   if(made){paper(base,n);metal=0.;dull=1.;}

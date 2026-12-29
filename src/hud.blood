@@ -14,7 +14,7 @@ fn room_name(id: str, ship: bool, en: bool) -> str {
     (match id {
         "bay" => say("W-03 hangár", "hangar W-03"), "lark" => say("Lark 4C", "Lark 4C"), "bar" => say("bár", "bar"), "lab" => say("UP Labor", "UP Lab"), "garden" => say("üvegház", "greenhouse"), "dock" => say("dokk", "dock"), "shop" => say("műhely", "workshop"),
         "gate" => if ship { say("zsilip", "airlock") } else { say("beszálló", "boarding") }, "tube" => say("dokkolófolyosó", "docking corridor"), "bridge" => say("híd", "bridge"), "hab" => say("lakótér", "quarters"),
-        "sample" => say("mintatár", "sample store"), "core" => say("gravitációs mag", "gravity core"), "hangar" => say("hangár", "hangar"), "engine" => say("géptér", "engine room"), "spine" => say("tengelyfolyosó", "main corridor"), _ => say("folyosó", "hall")
+        "sample" => say("mintatár", "sample store"), "core" => say("gravitációs mag", "gravity core"), "hangar" => say("hangár", "hangar"), "roof" => say("tetőparkoló", "the lot on the roof"), "engine" => say("géptér", "engine room"), "spine" => say("tengelyfolyosó", "main corridor"), _ => say("folyosó", "hall")
     }).of(en)
 }
 
@@ -24,7 +24,7 @@ fn draw_hud(mut g: Game, a: Assets, mut p: Page, f: Font, eye: Eye) {
     if g.over { end_sheet(mut g, mut p, f); return }
     if g.flight.is_some() {
         if g.finding { find_sheet(mut g, mut p, f) }
-        if !(g.touch && g.finding) { flight_sheet(mut g, mut p, f) }
+        if !(g.touch && g.finding) { flight_sheet(mut g, a, mut p, f) }
         if g.help { help_sheet(mut g, mut p, f) }
         toast_sheet(mut g, mut p, f)
         return
@@ -52,7 +52,7 @@ fn toast_sheet(mut g: Game, mut p: Page, f: Font) {
         let k = sat(g.toast_left * 2.0)
         // in a talk the middle of what is still free, over the captain
         let cx = if g.contact.is_some() { (p.wide - 454.0) / 2.0 } else { p.wide / 2.0 }
-        let ty = if g.contact.is_some() { p.tall - 158.0 } else if g.touch { 160.0 } else if g.flight.is_some() && !(g.inside && in_seat(g)) { 66.0 } else { 22.0 }
+        let ty = if g.contact.is_some() { p.tall - 158.0 } else if g.touch { 160.0 } else if g.flight.is_some() && (g.car || !(g.inside && in_seat(g))) { 66.0 } else { 22.0 }
         panel(mut p, cx - w / 2.0, ty, w, 40.0, ink(PAPER, 0.92 * k), ink(HOT, k))
         centred(mut p, f, g.toast, cx, ty + 7.0, 20.0, ink(WORDS, k), 0.02)
     }
@@ -112,12 +112,12 @@ fn goal_mark(g: Game, a: Assets, mut p: Page, f: Font, eye: Eye) {
     let .Some(goal) = goal_spot(g) else { return }
     // through the airlock first, if the goal is on the other side
     if aboard(goal) != aboard(me) && g.mission.step.kind != "gate" { return }
-    let high = 2.0
-    if g.mission.step.kind != "gate" && g.mission.step.kind != "flight" { if giver(g) is .Some(i) { high = crown(g, a, g.people[i].actor) } }
+    let high: f64 = if up_there(me) { 2.9 } else { 2.0 }
+    if !up_there(me) && g.mission.step.kind != "gate" && g.mission.step.kind != "flight" { if giver(g) is .Some(i) { high = crown(g, a, g.people[i].actor) } }
     let s = seen(eye, add(goal, v(0.0, high + 0.12, 0.0)))
     let x = s.x * p.wide
     let y = s.y * p.tall - 44.0 + 3.0 * std.f64.sin(g.time * 3.0) // (its name fits under it)
-    let mark = if g.mission.step.kind == "gate" { "→" } else if g.mission.step.kind == "flight" { "↑" } else { "?" }
+    let mark = if up_there(me) { "↓" } else if g.mission.step.kind == "gate" { "→" } else if g.mission.step.kind == "flight" { "↑" } else { "?" }
     if s.z > 0.3 && x > 30.0 && x < p.wide - 30.0 && y > 30.0 && y < p.tall - 30.0 && is_free(p, x - 17.0, y - 17.0, 34.0, 34.0) {
         p.taken.push(Area { x: x - 17.0, y: y - 17.0, w: 34.0, h: 34.0 })
         badge(mut p, f, x, y, mark, GOLD, 17.0)
@@ -221,6 +221,7 @@ fn radio_sheet(mut g: Game, mut p: Page, f: Font) {
     }
 }
 fn map_sheet(mut g: Game, mut p: Page, f: Font) {
+    if up_there(here(g)) { lot_map(g, mut p); return }
     let ship = aboard(here(g))
     let w = if ship || g.lark { 128.0 } else { 236.0 }
     let h = if g.lark { 200.0 } else if ship { 236.0 } else { 216.0 }
@@ -246,8 +247,27 @@ fn map_sheet(mut g: Game, mut p: Page, f: Font) {
     let (sn, cs) = std.f64.sin_cos(g.me.yaw)
     tri(mut p, (q.0 + sn * 8.0, q.1 + cs * 8.0), (q.0 + cs * 4.0 - sn * 4.0, q.1 - sn * 4.0 - cs * 4.0), (q.0 - cs * 4.0 - sn * 4.0, q.1 + sn * 4.0 - cs * 4.0), ink(HOT, 1.0))
 }
+/// The lot on the roof, the lift and the car.
+fn lot_map(g: Game, mut p: Page) {
+    let k = 5.6
+    let w = 128.0
+    let h = 170.0
+    let x = if g.touch { (p.wide - w) / 2.0 } else { p.wide - w - 18.0 }
+    let y = if g.touch { 18.0 } else { p.tall - h - 18.0 }
+    panel(mut p, x, y, w, h, ink(PAPER, 0.8), ink(LINE_C, 1.0))
+    let ox = x + w / 2.0 + 11.05 * k
+    let oy = y + h / 2.0 - 23.45 * k
+    for q in [(LOT, 0x3f6786u32), (LIFT_ROOM, GOLD), (Rect { x0: -12.4, z0: 20.0, x1: -9.6, z1: 28.0 }, 0x9fb2c0u32)] { quad(mut p, ox + q.0.x0 * k, oy + q.0.z0 * k, (q.0.x1 - q.0.x0) * k, (q.0.z1 - q.0.z0) * k, ink(q.1, 0.95)) }
+    let me = here(g)
+    let c = (ox + me.x * k, oy + me.z * k)
+    let (sn, cs) = std.f64.sin_cos(g.me.yaw)
+    tri(mut p, (c.0 + sn * 8.0, c.1 + cs * 8.0), (c.0 + cs * 4.0 - sn * 4.0, c.1 - sn * 4.0 - cs * 4.0), (c.0 - cs * 4.0 - sn * 4.0, c.1 + sn * 4.0 - cs * 4.0), ink(HOT, 1.0))
+}
 fn prompt(mut g: Game, mut p: Page, f: Font) {
-    let s = if seat_first(g) { (if g.run.is_some() { say("E · Vissza a kormányhoz", "E · Back to the wheel") } else if g.lark { say("E · A Lark kormánya: szabad repülés", "E · The wheel of the Lark: free flight") } else { say("E · A Lark kormánya: felszállás a hangárból", "E · The wheel of the Lark: take off from the hangar") }).of(g.en) }
+    if g.riding { return }
+    let s = if in_lift(g) && !breathes(g.book.actors[g.hero].id) { (if up_there(here(g)) { say("E · Lift le a hangárba", "E · Lift down to the hangar") } else { say("E · Lift a tetőparkolóba", "E · Lift to the lot on the roof") }).of(g.en) } else if in_lift(g) { (if up_there(here(g)) { say("E · Lift le a hangárba · szkafander le", "E · Lift down to the hangar · suit off") } else { say("E · Lift a tetőparkolóba · szkafander fel", "E · Lift to the lot on the roof · suit on") }).of(g.en) }
+        else if up_there(here(g)) { if !at_car(g) { return }; say("E · Beszállás az autóba: szabad repülés", "E · Get into the car: free flight").of(g.en) }
+        else if seat_first(g) { (if g.run.is_some() { say("E · Vissza a kormányhoz", "E · Back to the wheel") } else if g.lark { say("E · A Lark kormánya: szabad repülés", "E · The wheel of the Lark: free flight") } else { say("E · A Lark kormánya: felszállás a hangárból", "E · The wheel of the Lark: take off from the hangar") }).of(g.en) }
         else if g.run.is_some() && at_seat(g) { say("E · Vissza a kormányhoz", "E · Back to the wheel").of(g.en) }
         else if g.mission.step.kind == "flight" && at_seat(g) && !in_lark(g) { say("E · Parancsnoki állás: ${g.mission.step.title.hu}", "E · Command station: ${g.mission.step.title.en}").of(g.en) }
         else if nearest(g) is .Some(i) { "E · ${name_of(g, g.people[i].actor)}" }
@@ -255,7 +275,7 @@ fn prompt(mut g: Game, mut p: Page, f: Font) {
         else if at_seat(g) && g.mission.moored { say("E · Leválás a dokkról: szabad repülés", "E · Cast off: free flight").of(g.en) }
         else if at_seat(g) && !docked(g.mission) { say("E · Parancsnoki állás: szabad repülés", "E · Command station: free flight").of(g.en) } else { return }
     let w = measure(f, s, 19.0) + 40.0
-    let y = p.tall * (if g.inside && at_seat(g) { 0.50 } else { 0.72 }) // (not over the instrument board)
+    let y = p.tall * (if g.inside && at_seat(g) && !up_there(here(g)) { 0.50 } else { 0.72 }) // (not over the instrument board)
     panel(mut p, (p.wide - w) / 2.0, y, w, 36.0, ink(PAPER, 0.92), ink(GOLD, 1.0))
     centred(mut p, f, s, p.wide / 2.0, y + 5.0, 19.0, ink(WORDS, 1.0), 0.03)
     if hit(mut p, "prompt", (p.wide - w) / 2.0, y, w, 36.0) { act(mut g) }
@@ -267,7 +287,9 @@ fn seat_first(g: Game) -> bool {
 }
 /// E: talk to who is near, or take the command station.
 fn act(mut g: Game) {
-    if g.picking || g.flight.is_some() || g.contact.is_some() { return }
+    if g.picking || g.flight.is_some() || g.contact.is_some() || g.riding { return }
+    if in_lift(g) { ride(mut g); return }
+    if up_there(here(g)) { take_off(mut g); return }
     if seat_first(g) || ((g.mission.step.kind == "flight" || g.run.is_some()) && at_seat(g) && !in_lark(g)) { take_off(mut g); return }
     if nearest(g) is .Some(i) { open_talk(mut g, i); return }
     if at_seat(g) && !in_lark(g) && (!docked(g.mission) || g.mission.moored) { take_off(mut g) }
@@ -343,6 +365,7 @@ fn about_body(g: Game, i: u64) -> Vec<str> {
     let b = g.sky.bodies[i]
     let out: Vec<str> = []
     if b.k == PORT { return [say("Űrállomás · a Föld felett 2867 km-rel", "Space station · 2,867 km over the Earth").of(g.en)] }
+    if g.sky.moon_of.lookup(i) is .Some(j) { return about_moon(g, g.sky.moons[j]) }
     if b.exo is .Some(e) {
         out.push("${say("Exobolygó", "Exoplanet").of(g.en)} · ${e.host} · ${e.year}")
         let line = "${say("pálya", "orbit").of(g.en)} ${far_text(e.a / LY_AU, g.en)}"
@@ -357,8 +380,20 @@ fn about_body(g: Game, i: u64) -> Vec<str> {
     else { out.push("${say("sugara", "radius").of(g.en)} ${far_text(b.r, g.en)}") }
     out
 }
+/// `sure` is told in plain words: many of the small ones have only been seen as a point of light.
+fn about_moon(g: Game, m: MoonFile) -> Vec<str> {
+    let out: Vec<str> = []
+    let host = if body_named(g.sky, m.host) is .Some(i) { body_name(g, i) } else { m.host.clone() }
+    out.push("${say("Hold", "Moon").of(g.en)} · $host${if m.year > 0 { " · ${m.year}" } else { "" }}")
+    let size = "${digits(m.mean * 2.0, if m.mean < 5.0 { 1 } else { 0 }, g.en)} km"
+    let wide = if m.sure >= 2 { "${say("átmérője", "diameter").of(g.en)} $size" } else if m.sure == 1 { "${say("átmérője becsülve", "diameter estimated").of(g.en)} ≈ $size" } else { say("Mérete ismeretlen.", "Its size is not known.").of(g.en) }
+    let days = std.f64.abs(m.days)
+    let time = if days < 2.0 { "${digits(days * 24.0, 1, g.en)} ${say("óra", "hours").of(g.en)}" } else { "${digits(days, if days < 100.0 { 1 } else { 0 }, g.en)} ${say("nap", "days").of(g.en)}" }
+    out.push("$wide · ${say("keringés", "orbit").of(g.en)} $time${if m.days < 0.0 { say(", visszafelé", ", retrograde").of(g.en) } else { "" }}")
+    out
+}
 /// The names of what is in sight: the target, then what is near or big. A click makes one the target.
-fn sky_names(mut g: Game, mut p: Page, f: Font) {
+fn sky_names(mut g: Game, a: Assets, mut p: Page, f: Font) {
     let list: Vec<(f64, u64)> = []
     for i in 0..g.sky.at.len() {
         if g.helm.target == .Some(i) { continue }
@@ -366,18 +401,20 @@ fn sky_names(mut g: Game, mut p: Page, f: Font) {
         let l = long(q)
         if 0.0 - dot(q, g.gaze.back) < l * 0.3 { continue }
         let kind = g.sky.kind[i]
+        if kind == PLANET && g.sky.r[i] < l * 5e-6 && g.sky.moon_of.lookup(i).is_some() { continue } // a moon has its name when one is near enough
         // the bodies of the system one is in come first, then the brighter ones
         let score = if kind == PORT { if l > 1e-7 { continue }; 10.0 } else if kind == PLANET { if l > 0.002 { continue }; 8.0 - std.f64.log10(l / 1e-10) * 0.4 + std.f64.log10(std.f64.max(g.sky.r[i], 1e-11) / 1e-9) * 0.2 } else if kind == STAR { std.f64.log10(g.sky.bodies[i].glow / l) + 2.0 } else { std.f64.log10(g.sky.r[i] / l) + 1.6 }
         if score > 0.0 { list.push((0.0 - score, i)) }
     }
     list.sort_by { x, y => if x.0 < y.0 { .Less } else if x.0 > y.0 { .Greater } else { .Equal } }
     let left: u64 = if g.inside { 8 } else { 14 }
-    let high = if g.inside { 0.02 } else { 0.09 }
+    let high = if g.inside && !g.car { 0.02 } else { 0.09 }
     let to: Option<u64> = .None
+    let round = globes(g)
     for q in list {
         if left == 0 { break }
         let s = glimpse(g.sky, g.helm, g.gaze, q.1)
-        if s.x < 0.02 || s.x > 0.98 || s.y < high || s.y > 0.84 || !through_nose(g, q.1) { continue }
+        if s.x < 0.02 || s.x > 0.98 || s.y < high || s.y > 0.84 || !through_nose(g, q.1) || is_hidden(g, a, round, q.1) { continue }
         let name = body_name(g, q.1)
         let w = measure(f, name, 13.0)
         let x = std.f64.min(s.x * p.wide + 9.0, p.wide - w - 8.0)
@@ -395,7 +432,7 @@ fn sky_names(mut g: Game, mut p: Page, f: Font) {
 fn level_text(l: f64) -> str { if l > 0.0 { "+${l.to_i64()}" } else if l < 0.0 { "-${(0.0 - l).to_i64()}" } else { "0" } }
 /// Whether the captain at the wheel sees that way: over the board and out of the nose, or over the desks through a side window.
 fn through_nose(g: Game, i: u64) -> bool {
-    if !g.inside { return true }
+    if !g.inside || away(g) { return true } // (for the Lark and the car see is_hidden)
     let u = unit(sub(towards(g.sky, g.helm, i), g.gaze.from))
     let q = v(dot(u, g.helm.face.x), dot(u, g.helm.face.y), dot(u, g.helm.face.z))
     let o = v(g.eye.x - 37.0, g.eye.y, g.eye.z - 1.0)
@@ -409,29 +446,30 @@ fn through_nose(g: Game, i: u64) -> bool {
     z > 21.0 && z < 31.0 && y > 1.42 && y < 2.8
 }
 /// The target: four corners round it and how far it is; out of sight, an arrow at the edge.
-fn target_mark(g: Game, mut p: Page, f: Font) {
+fn target_mark(g: Game, a: Assets, mut p: Page, f: Font) {
     let .Some(i) = g.helm.target else { return }
     let s = glimpse(g.sky, g.helm, g.gaze, i)
     let far = far_text(std.f64.max(0.0, long(towards(g.sky, g.helm, i)) - g.sky.r[i]), g.en)
     let name = body_name(g, i)
     let x = s.x * p.wide
     let y = s.y * p.tall
-    let top = if g.inside { 20.0 } else { 64.0 }
-    let low = if g.inside { p.tall * 0.62 } else { p.tall - 104.0 }
-    if s.z > 0.0 && x > 20.0 && x < p.wide - 20.0 && y > top && y < p.tall - 104.0 && through_nose(g, i) {
+    let bare = g.inside && !g.car // (the car has no board of its own: its captain reads the bands)
+    let top = if bare { 20.0 } else { 64.0 }
+    let low = if bare { p.tall * 0.62 } else { p.tall - 104.0 }
+    if s.z > 0.0 && x > 20.0 && x < p.wide - 20.0 && y > top && y < p.tall - 104.0 && through_nose(g, i) && !(g.inside && away(g) && is_hidden(g, a, [], i)) {
         let r = std.f64.clamp(g.sky.r[i] / s.z / g.gaze.tall * p.tall / 2.0 + 7.0, 13.0, p.tall * 0.30)
-        if y + r < p.tall * 0.63 || !g.inside { for sx in [-1.0f64, 1.0] { for sy in [-1.0f64, 1.0] {
+        if y + r < p.tall * 0.63 || !bare { for sx in [-1.0f64, 1.0] { for sy in [-1.0f64, 1.0] {
             stroke(mut p, x + sx * r, y + sy * r, x + sx * (r - 8.0), y + sy * r, 2.0, ink(HOT, 1.0))
             stroke(mut p, x + sx * r, y + sy * r, x + sx * r, y + sy * (r - 8.0), 2.0, ink(HOT, 1.0))
         } } }
         p.taken.push(Area { x: x - r, y: y - r, w: 2.0 * r, h: 2.0 * r })
-        if g.inside && r > 40.0 { return } // (what fills the window needs no label; the board has its name)
+        if bare && r > 40.0 { return } // (what fills the window needs no label; the board has its name)
         let w = std.f64.max(measure(f, name, 16.0), measure(f, far, 15.0)) + 16.0
         let lx = std.f64.clamp(x + r + 8.0, 6.0, p.wide - w - 6.0)
         let ly = std.f64.clamp(y - 20.0, top, p.tall - 146.0)
         if g.sky.kind[i] == PORT && r > 30.0 { lx = std.f64.clamp(x - w / 2.0, 6.0, p.wide - w - 6.0); ly = std.f64.clamp(y + r + 6.0, top, p.tall - 146.0) } // (not over the station itself)
         p.taken.push(Area { x: lx, y: ly, w, h: 40.0 })
-        if !g.inside { quad(mut p, lx, ly, w, 40.0, ink(PAPER, 0.78)) }
+        if !bare { quad(mut p, lx, ly, w, 40.0, ink(PAPER, 0.78)) }
         let _ = words(mut p, f, name, lx + 8.0, ly + 1.0, 16.0, ink(WORDS, 1.0), 0.03)
         let _ = words(mut p, f, far, lx + 8.0, ly + 20.0, 15.0, ink(GOLD, 1.0), 0.02)
         return
@@ -516,11 +554,11 @@ fn board_of(g: Game, f: Font) -> Board {
     let k = 0.0038
     Board { data: move p.data, corner: v(37.0 + BOARD_WIDE * k / 2.0, 1.1346 + 0.0032, 30.97 - 0.0038), across: v(0.0 - k, 0.0, 0.0), down: scale(unit(v(0.0, -0.59, -0.5)), k) }
 }
-fn flight_sheet(mut g: Game, mut p: Page, f: Font) {
+fn flight_sheet(mut g: Game, a: Assets, mut p: Page, f: Font) {
     let .Some(q) = g.flight.clone() else { return }
     let h = g.helm.clone()
-    if g.inside && in_seat(g) { // nothing over the window but the names: the rest is on the board
-        if !g.finding { target_mark(g, mut p, f); sky_names(mut g, mut p, f) }
+    if g.inside && in_seat(g) && !g.car { // nothing over the window but the names: the rest is on the board
+        if !g.finding { target_mark(g, a, mut p, f); sky_names(mut g, a, mut p, f) }
         quad(mut p, p.wide / 2.0 - 1.0, p.tall / 2.0 - 1.0, 2.0, 2.0, ink(WORDS, 0.6))
         return
     }
@@ -538,13 +576,13 @@ fn flight_sheet(mut g: Game, mut p: Page, f: Font) {
     if g.drone && !match q.part { .Leave => true, _ => false } { let _ = words(mut p, f, say("DRÓNKAMERA · V: belső nézet", "DRONE CAMERA · V: first person").of(g.en), 24.0, 18.0, 15.0, ink(COOL, 1.0), 0.05) }
     let y = band + 8.0
     if !at_helm(g) {
-        let phase = match q.part { .Leave => if g.lark { say("Felszállás a W-03 hangárból", "Taking off from hangar W-03") } else { say("Leválás a dokkról · pajzs az orron", "Casting off · shield at the bow") }, _ => { let d = dock_phase(g, q.t); let m = "${far_text(long(h.off), g.en)} · ${speed_text(h.speed, g.en)}"; say("Dokkolás · ${d.hu} · $m", "Docking · ${d.en} · $m") } }
+        let phase = match q.part { .Leave => if g.car { say("Felszállás a tetőparkolóból", "Taking off from the roof") } else if g.lark { say("Felszállás a W-03 hangárból", "Taking off from hangar W-03") } else { say("Leválás a dokkról · pajzs az orron", "Casting off · shield at the bow") }, _ => { let d = dock_phase(g, q.t); let m = "${far_text(long(sub(scale(h.off, LY_M), way(g.sky.dock, g.approach.berth))) / LY_M, g.en)} · ${speed_text(h.speed, g.en)}"; say("Dokkolás · ${d.hu} · $m", "Docking · ${d.en} · $m") } }
         let share = match q.part { .Leave => q.t / LEAVE_TIME, _ => q.t / dock_time(g.approach) }
         centred(mut p, f, phase.of(g.en), p.wide / 2.0, y + 14.0, 19.0, ink(COOL, 1.0), 0.03)
         meter(mut p, p.wide * 0.2, y + 46.0, p.wide * 0.6, 4.0, share, ink(HOT, 1.0))
         return
     }
-    if !g.finding { target_mark(g, mut p, f); sky_names(mut g, mut p, f) }
+    if !g.finding { target_mark(g, a, mut p, f); sky_names(mut g, a, mut p, f) }
     // how fast, and where the shield is
     let x = 24.0
     let _ = words(mut p, f, say("Fokozat", "Level").of(g.en), x, y, 13.0, ink(QUIET, 1.0), 0.03)
@@ -575,6 +613,7 @@ fn flight_sheet(mut g: Game, mut p: Page, f: Font) {
         if hit(mut p, "dock", bx, by, w, 32.0) { dock_here(mut g); return }
     }
     if g.touch { return }
+    if g.car { centred(mut p, f, say("X hajtás a célhoz · W S fokozat · A D R F oldalra, fel, le · Szóköz állj · T Tab cél · Enter keresés · 0 keringés · V nézet · H súgó", "X drive to the target · W S level · A D R F sideways, up, down · Space stop · T Tab target · Enter find · 0 orbit · V view · H help").of(g.en), p.wide / 2.0, y + 60.0, 15.0, ink(QUIET, 1.0), 0.02); return }
     centred(mut p, f, say("X hajtás a célhoz · E felállás menet közben · W S fokozat · A D R F oldalra, fel, le · Szóköz állj · T Tab cél · Enter keresés · 0 keringés · V nézet · H súgó", "X drive to the target · E get up on the way · W S level · A D R F sideways, up, down · Space stop · T Tab target · Enter find · 0 orbit · V view · H help").of(g.en), p.wide / 2.0, p.tall - 27.0, 14.0, ink(QUIET, 0.9), 0.0)
 }
 /// Enter: a place by its name.
@@ -705,7 +744,7 @@ fn help_sheet(mut g: Game, mut p: Page, f: Font) {
     ]
     let walking: Vec<(str, Said)> = [
         ("WASD · ← ↑ ↓ →", say("járás", "walk")), ("Shift", say("futás", "run")), (say("egér húzása · Q", "drag the mouse · Q").of(g.en), say("kamera forgatása", "turn the camera")), (say("görgő", "wheel").of(g.en), say("közelítés", "zoom")),
-        ("E", say("beszélgetés, parancsnoki állás, a Lark kormánya", "talk, command station, the wheel of the Lark")), ("V", say("belső nézet / külső nézet", "first person / from above")), ("B", say("papír és karton / eredeti felületek", "paper and cardboard / the surfaces as they were")), ("I", say("pótfény a termekben: be / ki", "extra light in the rooms: on / off")), ("1 2 3", say("válasz beszélgetés közben", "answer in a talk")), ("R", say("fedélzeti rádió", "ship radio")), ("M", say("térkép", "map")),
+        ("E", say("beszélgetés, parancsnoki állás, a Lark kormánya, lift, autó", "talk, command station, the wheel of the Lark, lift, car")), ("V", say("belső nézet / külső nézet", "first person / from above")), ("B", say("papír és karton / eredeti felületek", "paper and cardboard / the surfaces as they were")), ("I", say("pótfény a termekben: be / ki", "extra light in the rooms: on / off")), ("1 2 3", say("válasz beszélgetés közben", "answer in a talk")), ("R", say("fedélzeti rádió", "ship radio")), ("M", say("térkép", "map")),
         ("P", say("fedélzeti politika részletei", "crew politics in detail")), ("C", say("csere: új kapitány", "another captain")), ("L", say("magyar / English", "magyar / English")), ("F11 · F12", say("teljes képernyő · képernyőkép", "full screen · screenshot")), ("Esc", say("vissza; kétszer: kilépés", "back; twice: quit"))
     ]
     let rows = if g.flight.is_some() { flying } else { walking }

@@ -259,3 +259,21 @@ end
 def lampbar x z w r
   lamp x 2.6 z 6
 end
+// the shaft of the lift to the roof, of $h metres from y: open to +z, where its two leaves slide (car.blood knows where it stands)
+def shaft y h
+  box cream2/dark -4.04 y 11.47 0.12 h 2.1
+  box cream2/dark -1.66 y 11.47 0.12 h 2.1
+  box cream2/dark -2.85 y 10.49 2.26 h 0.12
+  box cream2/dark -3.715 y 12.46 0.53 h 0.12
+  box cream2/dark -1.985 y 12.46 0.53 h 0.12
+  box cream2/dark -2.85 y+2.3 12.46 1.2 h-2.3 0.12
+  box orange -3.5 y 12.54 0.1 2.4 0.04
+  box orange -2.2 y 12.54 0.1 2.4 0.04
+  box orange -2.85 y+2.3 12.54 1.2 0.1 0.04
+  box steel -2.85 y+0.95 10.57 2.1 0.06 0.04
+  box lampw -3.6 y+0.4 10.58 0.08 1.7 0.06
+  box lampw -2.1 y+0.4 10.58 0.08 1.7 0.06
+  box dark -1.76 y+1.05 11.9 0.08 0.36 0.24
+  box amber -1.81 y+1.25 11.9 0.03 0.07 0.07
+  box green -1.81 y+1.12 11.9 0.03 0.07 0.07
+end
