@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Wyoming · 7Q",
+  "short_name": "Wyoming",
+  "description": "A Wyoming űrállomás és a 7-es Kvadráns útja, Blood nyelven.",
+  "lang": "hu",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#05070b",
+  "theme_color": "#05070b",
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"},
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

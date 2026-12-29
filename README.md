@@ -59,6 +59,9 @@ python3 -m http.server -d dist        # aztán http://localhost:8000
 A fordításhoz `wasm-ld` is kell (macOS: `brew install llvm lld`), a játékhoz WebGL2.
 A játék itt is ugyanaz a Blood kód, WebAssemblyre fordítva. A wasm nem éri el a lapot, ezért a `web/index.html` egy kis JavaScript-híddal felel a `src/gl.blood` SDL- és OpenGL-hívásaira.
 A modelleket egy loader worker olvassa be ugyanannak a wasm-nak egy második példányával (`src/web.blood`), és kész csúcspontokat ad át.
+Telefonon két joy és egy gombsor jelenik meg, a bloo3D-ray szerkesztőjének mintájára: a bal kar jár (a szélén fut) vagy repül, a jobb körbenéz, repülés közben emel és dönt. Írni a játék saját betűivel lehet. Álló telefonon a kép elfordul. Gépen a `?pwa` kapcsolja be.
+A hang alapból ki van kapcsolva: a ♪ gomb vagy az N kapcsolja.
+A `dist/` telepíthető alkalmazás (PWA, `web/manifest.webmanifest`, `web/sw.js`), és hálózat nélkül is indul. Ehhez HTTPS-ről kell kiszolgálni. Az ikon a bloo3D-ray ikonja.
 A `?ship` a cím végén az űrhajót jelöli be előre. Az F12 letölti a képet.
 
 ## Az égbolt

@@ -20,7 +20,8 @@ struct Game {
     toast: str, toast_left: f64, flight: Option<Flight>,
     run: Option<Flight>, burn: f64, // a flight that goes on while the captain walks about on board; how hard the engines burn
     sky: Sky, helm: Helm, gaze: Gaze, chase: f64, figures: bool, paths: bool, finding: bool, sought: str, choice: u64,
-    keys: Vec<bool>, gate: f64, time: f64, help: bool, politics_open: bool, map: bool, quit: bool, sounds: Vec<Sound>, portraits: Vec<Portrait>, steps: f64
+    keys: Vec<bool>, gate: f64, time: f64, help: bool, politics_open: bool, map: bool, quit: bool, sounds: Vec<Sound>, portraits: Vec<Portrait>, steps: f64,
+    touch: bool, stick: [f64; 4], pushed: bool // on a phone: two sticks under the thumbs (each to the right, up: -1..1), and whether they fly the ship just now
 }
 struct Sound { kind: u64, left: f64, long: f64 }
 
@@ -36,7 +37,7 @@ fn new_game(move book: Book, move world: World, move sky: Sky, seed: u64) -> Gam
         contact: .None, told: [], typed: "", swallow: false, talk: 0.0, radio: [], radio_open: false, unread: 0, ground_in: 65.0, ground: 0,
         toast: "", toast_left: 0.0, flight: .None, run: .None, burn: 0.0,
         sky: move sky, helm, gaze: Gaze { from: v(0.0, 0.0, 0.0), right: v(1.0, 0.0, 0.0), up: v(0.0, 1.0, 0.0), back: v(0.0, 0.0, 1.0), wide: 1.0, tall: 1.0 }, chase: 78.0, figures: false, paths: true, finding: false, sought: "", choice: 0,
-        keys: Vec.filled<bool>(512, false), gate: 0.0, time: 0.0, help: false, politics_open: false, map: true, quit: false, sounds: [], portraits: [], steps: 0.0
+        keys: Vec.filled<bool>(512, false), gate: 0.0, time: 0.0, help: false, politics_open: false, map: true, quit: false, sounds: [], portraits: [], steps: 0.0, touch: false, stick: [0.0, 0.0, 0.0, 0.0], pushed: false
     }
 }
 fn here(g: Game) -> V { g.me.at }
@@ -87,7 +88,7 @@ fn begin(mut g: Game) {
     g.picking = false
     g.focus = here(g)
     if fresh && g.on_ship { tell(mut g, say("E: a kormányhoz és leválás · WASD: járás · V: belső nézet · H: súgó", "E: take the wheel and cast off · WASD: walk · V: first person · H: help")) }
-    else { tell(mut g, say("WASD: járás · egér: körbenézés · V: belső nézet · E: beszélgetés · H: súgó", "WASD: walk · mouse: look round · V: first person · E: talk · H: help")) }
+    else { tell(mut g, (if g.touch { say("Bal kar: járás · jobb kar: körbenézés · V: belső nézet · E: beszélgetés · H: súgó", "Left stick: walk · right stick: look round · V: first person · E: talk · H: help") } else { say("WASD: járás · egér: körbenézés · V: belső nézet · E: beszélgetés · H: súgó", "WASD: walk · mouse: look round · V: first person · E: talk · H: help") })) }
 }
 /// A start aboard: the briefing, the boarding and the drive test are done, the captain stands by the command station of the moored ship.
 fn start_on_ship(mut g: Game) {
@@ -373,6 +374,18 @@ fn finds(g: Game) -> Vec<u64> {
     for n in FAMOUS { if body_named(g.sky, n) is .Some(i) { if out.len() < 12 && !out.contains(i) { out.push(i) } } }
     out
 }
+const STICK_LEVEL: f64 = 6.0 // the speed level at the rim
+/// The sticks at the wheel, as in Spider Paint: they set the levels as far as they are pushed, and let go they take them back to zero.
+fn steer_by_sticks(mut g: Game) {
+    let s = g.stick
+    let on = s[0] != 0.0 || s[1] != 0.0 || s[3] != 0.0
+    if !on && !g.pushed { return }
+    g.pushed = on
+    change_level(mut g.helm, 0.0, 0.0, 0.0)
+    g.helm.ahead = s[1] * STICK_LEVEL
+    g.helm.right = s[0] * STICK_LEVEL
+    g.helm.up = s[3] * STICK_LEVEL
+}
 fn fly(mut g: Game, dt: f64) {
     let .Some(f) = g.flight.clone() else { return }
     f.t += dt
@@ -381,14 +394,15 @@ fn fly(mut g: Game, dt: f64) {
             f.part = .Fly
             f.t = 0.0
             cast_off(mut g)
-            tell(mut g, say("X: SNP-hajtás a célhoz · W: kézi gyorsítás · E: felállás menet közben · H: súgó", "X: SNP drive to the target · W: speed up by hand · E: get up on the way · H: help"))
+            tell(mut g, (if g.touch { say("X: SNP-hajtás a célhoz · bal kar: kézi repülés · E: felállás menet közben · H: súgó", "X: SNP drive to the target · left stick: fly by hand · E: get up on the way · H: help") } else { say("X: SNP-hajtás a célhoz · W: kézi gyorsítás · E: felállás menet közben · H: súgó", "X: SNP drive to the target · W: speed up by hand · E: get up on the way · H: help") }))
         }
         .Fly => {
             if g.finding || g.help { return }
             if g.inside && !g.helm.auto { g.drag = scale(g.drag, std.f64.exp(-6.0 * dt)) } // (by hand one looks where the bow points)
             let side = key(g, 79, 79) - key(g, 80, 80)
             let up = key(g, 82, 82) - key(g, 81, 81)
-            let lean = key(g, 48, 48) - key(g, 47, 47)
+            let lean = key(g, 48, 48) - key(g, 47, 47) + g.stick[2]
+            steer_by_sticks(mut g)
             if side != 0.0 || up != 0.0 || lean != 0.0 { turn_ship(mut g.helm, side * 0.8 * dt, up * 0.8 * dt, lean * std.f64.PI / 3.0 * dt) }
             let was = g.helm.target
             if step_helm(g.sky, mut g.helm, dt) { ring(mut g, 5, 1.5) }
@@ -549,12 +563,18 @@ fn update(mut g: Game, dt: f64) {
     else if !docked(g.mission) { halt(mut g.helm); let _ = step_helm(g.sky, mut g.helm, dt); keep_clear(mut g) }
     let open = can_cross(g.mission)
     g.gate = follow(g.gate, if open && flat_distance(here(g), v(23.0, 0.0, 6.0)) < 11.0 { 1.0 } else { 0.0 }, 5.0, dt)
-    let side = key(g, 7, 79) - key(g, 4, 80)
-    let ahead = key(g, 26, 82) - key(g, 22, 81)
+    let side = key(g, 7, 79) - key(g, 4, 80) + g.stick[0]
+    let ahead = key(g, 26, 82) - key(g, 22, 81) + g.stick[1]
+    if g.stick[2] != 0.0 || g.stick[3] != 0.0 { // the right stick looks round
+        g.yaw -= g.stick[2] * 2.4 * dt
+        if g.inside { g.nod = std.f64.clamp(g.nod + g.stick[3] * 1.5 * dt, -1.35, 1.35) } else { g.pitch = std.f64.clamp(g.pitch - g.stick[3] * 1.2 * dt, 0.28, 1.35) }
+    }
     let free = g.contact.is_none() && !g.help
     let go = if free { v(side * std.f64.cos(g.yaw) - ahead * std.f64.sin(g.yaw), 0.0, 0.0 - side * std.f64.sin(g.yaw) - ahead * std.f64.cos(g.yaw)) } else { v(0.0, 0.0, 0.0) }
     let me = g.me.clone()
     let fast = if g.keys[225] || g.keys[229] { 5.6 } else { 3.3 }
+    // a stick a little pushed walks, at its rim it runs
+    if g.stick[0] != 0.0 || g.stick[1] != 0.0 { fast = 5.6 * std.f64.min(1.0, std.f64.hypot(g.stick[0], g.stick[1])) }
     let want = if long(go) > 0.01 { fast } else { 0.0 }
     me.speed = follow(me.speed, want, 12.0, dt)
     if want > 0.0 {

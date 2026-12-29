@@ -93,6 +93,23 @@ fn set_out(move made: Vec<Made>, font_: [u8], sky_: [u8], book_: [u8], ship: boo
         _ => { complain("a file in data/ is damaged"); 0 }
     }
 }
+/// The two sticks of a phone, each to the right and up, -1..1; `touch`: the sheets leave room for them.
+@export("web_sticks") pub fn web_sticks(box: u64, touch: u32, a: f64, b: f64, c: f64, d: f64) {
+    let q = std.hot.box_take<Run>(box)
+    q.g.touch = touch != 0
+    q.g.stick = [a, b, c, d]
+    std.hot.box_put<Run>(box, move q)
+}
+/// What the page has to know to show the right keys, a bit for each.
+@export("web_state") pub fn web_state(box: u64) -> u32 {
+    let q = std.hot.box_take<Run>(box)
+    let g = q.g
+    let out: u32 = 0
+    let bit: u32 = 1
+    for on in [g.picking, g.over, g.flight.is_some(), at_helm(g), g.contact.is_some(), g.finding, g.inside, can_dock(g), g.help, g.en] { if on { out |= bit }; bit *= 2 }
+    std.hot.box_put<Run>(box, move q)
+    out
+}
 /// One frame; 0 when the game is over and the page may stop.
 @target(os: "wasm") @export("web_frame") pub fn web_frame(box: u64) -> u32 needs { Sdl, Gl, Web } {
     let q = std.hot.box_take<Run>(box)

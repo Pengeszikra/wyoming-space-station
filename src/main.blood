@@ -163,7 +163,8 @@ fn portrait_eye(b: Body, wide: f64, tall: f64, figure: bool) -> Eye {
 /// One frame: the picture, the sheets over it, and the busts in the sheets.
 fn draw_frame(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, dt: f64) needs { Gl } fails { NoWindow } {
     resized(mut r, s.wide, s.tall)?
-    p.px = std.f64.max(0.5, std.f64.min(s.tall.to_f64() / 720.0, s.wide.to_f64() / 1180.0))
+    let lines = if g.touch { 560.0 } else { 720.0 } // (larger letters on a phone)
+    p.px = std.f64.max(0.5, std.f64.min(s.tall.to_f64() / lines, s.wide.to_f64() / 1180.0))
     p.wide = s.wide.to_f64() / p.px
     p.tall = s.tall.to_f64() / p.px
     p.data.clear()

@@ -1,6 +1,8 @@
 namespace wyoming
 
 // The sheets over the picture: the log of the mission, talks, the choice of the crew, politics, the radio, the map.
+// On a phone the lower edge belongs to the sticks and the keys of the page.
+fn foot(g: Game, p: Page) -> f64 { if g.touch { p.tall - 104.0 } else { p.tall } }
 fn title(mut p: Page, f: Font, s: str, x: f64, y: f64) { let _ = words(mut p, f, std.text.upper(s), x, y, 13.0, ink(HOT, 1.0), 0.05) }
 
 fn role_line(g: Game, actor: u64) -> str {
@@ -22,7 +24,7 @@ fn draw_hud(mut g: Game, a: Assets, mut p: Page, f: Font, eye: Eye) {
     if g.over { end_sheet(mut g, mut p, f); return }
     if g.flight.is_some() {
         if g.finding { find_sheet(mut g, mut p, f) }
-        flight_sheet(mut g, mut p, f)
+        if !(g.touch && g.finding) { flight_sheet(mut g, mut p, f) }
         if g.help { help_sheet(mut g, mut p, f) }
         toast_sheet(mut g, mut p, f)
         return
@@ -50,7 +52,7 @@ fn toast_sheet(mut g: Game, mut p: Page, f: Font) {
         let k = sat(g.toast_left * 2.0)
         // in a talk the middle of what is still free, over the captain
         let cx = if g.contact.is_some() { (p.wide - 454.0) / 2.0 } else { p.wide / 2.0 }
-        let ty = if g.contact.is_some() { p.tall - 158.0 } else if g.flight.is_some() && !(g.inside && at_helm(g)) { 66.0 } else { 22.0 }
+        let ty = if g.contact.is_some() { p.tall - 158.0 } else if g.touch { 160.0 } else if g.flight.is_some() && !(g.inside && at_helm(g)) { 66.0 } else { 22.0 }
         panel(mut p, cx - w / 2.0, ty, w, 40.0, ink(PAPER, 0.92 * k), ink(HOT, k))
         centred(mut p, f, g.toast, cx, ty + 7.0, 20.0, ink(WORDS, k), 0.02)
     }
@@ -150,6 +152,7 @@ fn mission_sheet(mut g: Game, mut p: Page, f: Font) {
 }
 /// Who is played: the captain.
 fn captain_sheet(mut g: Game, mut p: Page, f: Font) {
+    if g.touch { return }
     let x = 18.0
     let y = p.tall - 104.0
     panel(mut p, x, y, 236.0, 86.0, ink(PAPER, 0.88), ink(HOT, 1.0))
@@ -197,9 +200,10 @@ fn radio_sheet(mut g: Game, mut p: Page, f: Font) {
         if g.unread > 0 {
             let s = "R · ${say("Fedélzeti rádió", "Ship radio").of(g.en)} (${g.unread})"
             let w = measure(f, s, 15.0) + 26.0
-            panel(mut p, p.wide / 2.0 - w / 2.0, p.tall - 46.0, w, 28.0, ink(PAPER, 0.8), ink(LINE_C, 1.0))
-            centred(mut p, f, s, p.wide / 2.0, p.tall - 42.0, 15.0, ink(COOL, 1.0), 0.02)
-            if hit(mut p, "radio", p.wide / 2.0 - w / 2.0, p.tall - 46.0, w, 28.0) { g.radio_open = true; g.unread = 0 }
+            panel(mut p, p.wide / 2.0 - w / 2.0, foot(g, p) - 46.0, w, 28.0, ink(PAPER, 0.8), ink(LINE_C, 1.0))
+            centred(mut p, f, s, p.wide / 2.0, foot(g, p) - 42.0, 15.0, ink(COOL, 1.0), 0.02)
+            let low = foot(g, p) - 46.0
+            if hit(mut p, "radio", p.wide / 2.0 - w / 2.0, low,  w, 28.0) { g.radio_open = true; g.unread = 0 }
         }
         return
     }
@@ -208,7 +212,7 @@ fn radio_sheet(mut g: Game, mut p: Page, f: Font) {
     let from = if g.radio_open { if g.radio.len() > 5 { g.radio.len() - 5 } else { 0 } } else { g.radio.len() - 1 }
     let h = 18.0
     for i in from..g.radio.len() { h += 22.0 + wrap(f, g.radio[i].text, 16.0, w - 32.0).len().to_f64() * 19.9 }
-    let y = p.tall - h - 18.0
+    let y = foot(g, p) - h - 18.0
     panel(mut p, x, y, w, h, ink(PAPER, 0.9), ink(COOL, 0.8))
     let at = y + 8.0
     for i in from..g.radio.len() {
@@ -220,8 +224,8 @@ fn map_sheet(mut g: Game, mut p: Page, f: Font) {
     let ship = aboard(here(g))
     let w = if ship { 128.0 } else { 236.0 }
     let h = if ship { 236.0 } else { 132.0 }
-    let x = p.wide - w - 18.0
-    let y = p.tall - h - 18.0
+    let x = if g.touch { (p.wide - w) / 2.0 } else { p.wide - w - 18.0 }
+    let y = if g.touch { 18.0 } else { p.tall - h - 18.0 }
     panel(mut p, x, y, w, h, ink(PAPER, 0.8), ink(LINE_C, 1.0))
     let mid = if ship { v(37.0, 0.0, 0.8) } else { v(5.3, 0.0, 0.0) } // (the docking corridor is on the sheet too)
     let k = if ship { 3.4 } else { 4.7 }
@@ -502,16 +506,17 @@ fn flight_sheet(mut g: Game, mut p: Page, f: Font) {
         return
     }
     quad(mut p, 0.0, 0.0, p.wide, 54.0, ink(0x000000, 0.72))
-    quad(mut p, 0.0, p.tall - 92.0, p.wide, 92.0, ink(0x000000, 0.72))
+    let band = if g.touch { 54.0 } else { p.tall - 92.0 }
+    quad(mut p, 0.0, band, p.wide, 92.0, ink(0x000000, 0.72))
     p.taken.push(Area { x: 0.0, y: 0.0, w: p.wide, h: 54.0 })
-    p.taken.push(Area { x: 0.0, y: p.tall - 92.0, w: p.wide, h: 92.0 })
+    p.taken.push(Area { x: 0.0, y: band, w: p.wide, h: 92.0 })
     centred(mut p, f, if q.mission { g.mission.step.title.of(g.en) } else { say("Szabad repülés", "Free flight").of(g.en) }, p.wide / 2.0, 5.0, 23.0, ink(WORDS, 1.0), 0.05)
     let from = if g.en { place_name(q.from) } else { q.from.clone() }
     let to = if g.en { place_name(q.to) } else { q.to.clone() }
     let sub_ = if q.mission { "$from → $to" } else { realm(h.near).of(g.en) }
     if q.goal is .Some(i) { sub_ = "$sub_ · ${body_name(g, i)}" }
     centred(mut p, f, sub_, p.wide / 2.0, 32.0, 15.0, ink(QUIET, 1.0), 0.02)
-    let y = p.tall - 84.0
+    let y = band + 8.0
     if !at_helm(g) {
         let phase = match q.part { .Leave => say("Leválás a dokkról · pajzs az orron", "Casting off · shield at the bow"), _ => say("Dokkolás a Wyomingnál", "Docking at Wyoming") }
         let share = match q.part { .Leave => q.t / LEAVE_TIME, _ => q.t / DOCK_TIME }
@@ -543,10 +548,13 @@ fn flight_sheet(mut g: Game, mut p: Page, f: Font) {
     if dock_ { // (a button too, for the mouse)
         let s = say("G · Dokkolás a Wyomingnál", "G · Dock at Wyoming").of(g.en)
         let w = measure(f, s, 17.0) + 32.0
-        panel(mut p, p.wide - w - 18.0, p.tall - 134.0, w, 32.0, ink(PAPER, 0.92), ink(GOLD, 1.0))
-        centred(mut p, f, s, p.wide - w / 2.0 - 18.0, p.tall - 130.0, 17.0, ink(WORDS, 1.0), 0.03)
-        if hit(mut p, "dock", p.wide - w - 18.0, p.tall - 134.0, w, 32.0) { dock_here(mut g); return }
+        let bx = if g.touch { (p.wide - w) / 2.0 } else { p.wide - w - 18.0 }
+        let by = foot(g, p) - (if g.touch { 46.0 } else { 134.0 })
+        panel(mut p, bx, by, w, 32.0, ink(PAPER, 0.92), ink(GOLD, 1.0))
+        centred(mut p, f, s, bx + w / 2.0, by + 4.0, 17.0, ink(WORDS, 1.0), 0.03)
+        if hit(mut p, "dock", bx, by, w, 32.0) { dock_here(mut g); return }
     }
+    if g.touch { return }
     centred(mut p, f, say("X hajtás a célhoz · E felállás menet közben · W S fokozat · A D R F oldalra, fel, le · Szóköz állj · T Tab cél · Enter keresés · 0 keringés · V nézet · H súgó", "X drive to the target · E get up on the way · W S level · A D R F sideways, up, down · Space stop · T Tab target · Enter find · 0 orbit · V view · H help").of(g.en), p.wide / 2.0, p.tall - 27.0, 14.0, ink(QUIET, 0.9), 0.0)
 }
 /// Enter: a place by its name.
@@ -555,7 +563,7 @@ fn find_sheet(mut g: Game, mut p: Page, f: Font) {
     if g.choice >= list.len() { g.choice = 0 }
     let w = 560.0
     let h = 84.0 + 27.0 * 12.0
-    let x = (p.wide - w) / 2.0
+    let x = if g.touch { p.wide - w - 18.0 } else { (p.wide - w) / 2.0 } // (the letters have their place on the left)
     let y = (p.tall - h) / 2.0 - 10.0
     panel(mut p, x, y, w, h, ink(PAPER, 0.96), ink(HOT, 1.0))
     title(mut p, f, say("Úti cél keresése · 5150 égitest", "Find a place · 5,150 bodies").of(g.en), x + 20.0, y + 10.0)
