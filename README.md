@@ -62,6 +62,7 @@ A modelleket egy loader worker olvassa be ugyanannak a wasm-nak egy második pé
 Telefonon két joy és egy gombsor jelenik meg, a bloo3D-ray szerkesztőjének mintájára: a bal kar jár (a szélén fut) vagy repül, a jobb körbenéz, repülés közben emel és dönt. Írni a játék saját betűivel lehet. Álló telefonon a kép elfordul. Gépen a `?pwa` kapcsolja be.
 A hang alapból ki van kapcsolva: a ♪ gomb vagy az N kapcsolja.
 A `dist/` telepíthető alkalmazás (PWA, `web/manifest.webmanifest`, `web/sw.js`), és hálózat nélkül is indul. Ehhez HTTPS-ről kell kiszolgálni. Az ikon a bloo3D-ray ikonja.
+A `sh web/pages.sh` a kész `dist/` mappát a `gh-pages` ágra teszi, onnan megy ki ide: https://pengeszikra.github.io/wyoming-space-station/
 A `?ship` a cím végén az űrhajót jelöli be előre. Az F12 letölti a képet.
 
 ## Az égbolt
