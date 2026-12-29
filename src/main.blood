@@ -59,7 +59,7 @@ fn pressed(mut g: Game, code: u64, mut wish: Wish) {
         11 => g.help = !g.help
         5 => { g.paper = !g.paper; tell(mut g, if g.paper { say("Papírból és kartonból", "Of paper and cardboard") } else { say("Eredeti felületek", "The surfaces as they were") }) }
         12 => { g.extra = !g.extra; tell(mut g, if g.extra { say("Pótfény be", "Extra light on") } else { say("Pótfény ki: csak a lámpák világítanak", "Extra light off: only the lamps are lit") }) }
-        6 => if g.started && g.flight.is_none() { g.picking = true; g.pick = g.hero; g.filter = g.book.actors[g.hero].sheet; g.eye = v(8.0, 22.0, 74.0) }
+        6 => if g.started && g.flight.is_none() { g.picking = true; g.pick = g.face; g.filter = g.book.actors[g.face].sheet; g.eye = v(8.0, 22.0, 74.0) }
         _ => {}
     }
 }
@@ -287,7 +287,6 @@ fn run(args: Vec<str>) -> u8 needs { Sdl, Gl, std.sys.Fs, std.sys.Stdio, std.tas
     put_signs(mut r, a, font)
     let g = new_game(move book, new_world(a.marks, a.ship_marks), move sky, Sdl.counter())
     let p = new_page()
-    g.on_ship = args.any({ q => q == "--ship" })
     if car_only { return take_car(mut g, a, mut r, mut p, font, s, tour)? }
     if sky_only { return take_sky(mut g, a, mut r, mut p, font, s, tour)? }
     if !tour.is_empty() { return take_tour(mut g, a, mut r, mut p, font, s, tour)? }

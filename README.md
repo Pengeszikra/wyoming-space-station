@@ -123,8 +123,8 @@ A Wyoming is ott van a helyén, valódi méretben, 2867 km-rel a Föld felett: b
 A távolságok pontosak. A fekete lyukak mérete jelképes, felnagyított.
 
 Egyetlen szereplővel játszol: akit a 64 közül választasz, az a kinevezett kapitány.
-A kezdőképernyőn a Kezdés sorban választhatsz: a Wyomingon indulsz, vagy egyből az űrhajóban, a parancsnoki állás mellett, leválásra készen.
-Az utóbbit a `./wyoming --ship` előre be is jelöli.
+Ilyenkor az eredeti kapitány veszi át a választott szereplő helyét, nevét és munkáját.
+A játék angolul indul, a kezdőképernyő **HU** gombja magyarra váltja.
 Ha a legénység leváltja, vége a játéknak, és új kapitánnyal kezdheted elölről.
 
 ## A hajótest textúrája

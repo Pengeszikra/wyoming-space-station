@@ -69,7 +69,7 @@ struct Parcels { made: Vec<Made> }
     try { p.made.push(unpack(data)?) } catch { BadScene { why } => complain(why) }
     std.hot.box_put<Parcels>(box, move p)
 }
-fn set_out(move made: Vec<Made>, font_: [u8], sky_: [u8], book_: [u8], ship: bool) -> Run needs { Sdl, Gl } fails { std.Malformed, std.json.Bad, BadFont, BadScene, NoWindow } {
+fn set_out(move made: Vec<Made>, font_: [u8], sky_: [u8], book_: [u8]) -> Run needs { Sdl, Gl } fails { std.Malformed, std.json.Bad, BadFont, BadScene, NoWindow } {
     let s = Screen { win: 1, wide: 1280, tall: 720, points: 1.0, full: false }
     read_screen(mut s)
     let raw: Vec<u8> = []
@@ -81,13 +81,12 @@ fn set_out(move made: Vec<Made>, font_: [u8], sky_: [u8], book_: [u8], ship: boo
     let a = gather(made)?
     put_signs(mut r, a, font)
     let g = new_game(move book, new_world(a.marks, a.ship_marks), move sky, Sdl.counter())
-    g.on_ship = ship
     new_run(move g, move a, move r, new_page(), move font, move s)
 }
 /// The game itself, once everything is here; 0 if it cannot start.
-@target(os: "wasm") @export("web_begin") pub fn web_begin(box: u64, font: [u8], sky: [u8], book: [u8], ship: u32) -> u64 needs { Sdl, Gl, Web } {
+@target(os: "wasm") @export("web_begin") pub fn web_begin(box: u64, font: [u8], sky: [u8], book: [u8]) -> u64 needs { Sdl, Gl, Web } {
     let p = std.hot.box_into_inner<Parcels>(box)
-    try { std.hot.box_new<Run>(set_out(move p.made, font, sky, book, ship != 0)?) } catch {
+    try { std.hot.box_new<Run>(set_out(move p.made, font, sky, book)?) } catch {
         NoWindow { why } => { complain(why); 0 }
         BadScene { why } => { complain(why); 0 }
         _ => { complain("a file in data/ is damaged"); 0 }

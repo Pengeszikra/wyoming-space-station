@@ -67,7 +67,7 @@ fn badge(mut p: Page, f: Font, x: f64, y: f64, mark: str, c: u32, size: f64) {
     centred(mut p, f, mark, x, y - size * 0.76, size * 1.3, ink(0x0b0d12, 1.0), 0.08)
 }
 /// How high the head of somebody is: a drone and a tug are no man's height.
-fn crown(g: Game, a: Assets, actor: u64) -> f64 { a.bodies[body_of(a, g.book.actors[actor].id)].hi.y + hover(g, actor) }
+fn crown(g: Game, a: Assets, actor: u64) -> f64 { a.bodies[body_of(a, body_name_of(g, actor))].hi.y + hover(g, actor) }
 /// Names over heads, the marks of the mission and of the crew's affairs, and the way to the goal.
 /// They come after the sheets and keep off them and off each other.
 fn markers(mut g: Game, a: Assets, mut p: Page, f: Font, eye: Eye) {
@@ -156,7 +156,7 @@ fn captain_sheet(mut g: Game, mut p: Page, f: Font) {
     let x = 18.0
     let y = p.tall - 104.0
     panel(mut p, x, y, 236.0, 86.0, ink(PAPER, 0.88), ink(HOT, 1.0))
-    g.portraits.push(Portrait { actor: g.hero, x: x + 3.0, y: y + 3.0, w: 76.0, h: 80.0, talk: false })
+    g.portraits.push(Portrait { actor: g.face, x: x + 3.0, y: y + 3.0, w: 76.0, h: 80.0, talk: false })
     title(mut p, f, say("Kapitány", "Captain").of(g.en), x + 90.0, y + 9.0)
     // a long name takes two lines, and the room stands under it
     let size = if wrap(f, name_of(g, g.hero), 18.0, 138.0).len() > 1 { 15.0 } else { 18.0 }
@@ -265,7 +265,7 @@ fn lot_map(g: Game, mut p: Page) {
 }
 fn prompt(mut g: Game, mut p: Page, f: Font) {
     if g.riding { return }
-    let s = if in_lift(g) && !breathes(g.book.actors[g.hero].id) { (if up_there(here(g)) { say("E · Lift le a hangárba", "E · Lift down to the hangar") } else { say("E · Lift a tetőparkolóba", "E · Lift to the lot on the roof") }).of(g.en) } else if in_lift(g) { (if up_there(here(g)) { say("E · Lift le a hangárba · szkafander le", "E · Lift down to the hangar · suit off") } else { say("E · Lift a tetőparkolóba · szkafander fel", "E · Lift to the lot on the roof · suit on") }).of(g.en) }
+    let s = if in_lift(g) && !breathes(looks(g, g.hero)) { (if up_there(here(g)) { say("E · Lift le a hangárba", "E · Lift down to the hangar") } else { say("E · Lift a tetőparkolóba", "E · Lift to the lot on the roof") }).of(g.en) } else if in_lift(g) { (if up_there(here(g)) { say("E · Lift le a hangárba · szkafander le", "E · Lift down to the hangar · suit off") } else { say("E · Lift a tetőparkolóba · szkafander fel", "E · Lift to the lot on the roof · suit on") }).of(g.en) }
         else if up_there(here(g)) { if !at_car(g) { return }; say("E · Beszállás az autóba: szabad repülés", "E · Get into the car: free flight").of(g.en) }
         else if seat_first(g) { (if g.run.is_some() { say("E · Vissza a kormányhoz", "E · Back to the wheel") } else if g.lark { say("E · A Lark kormánya: szabad repülés", "E · The wheel of the Lark: free flight") } else { say("E · A Lark kormánya: felszállás a hangárból", "E · The wheel of the Lark: take off from the hangar") }).of(g.en) }
         else if g.run.is_some() && at_seat(g) { say("E · Vissza a kormányhoz", "E · Back to the wheel").of(g.en) }
@@ -303,7 +303,7 @@ fn talk_sheet(mut g: Game, mut p: Page, f: Font) {
     let h = p.tall - 36.0
     panel(mut p, x, 18.0, w, h, ink(PAPER, 0.93), ink(LINE_C, 1.0))
     quad(mut p, x + 14.0, 32.0, 104.0, 112.0, ink(0x24405a, 1.0))
-    g.portraits.push(Portrait { actor, x: x + 14.0, y: 32.0, w: 104.0, h: 112.0, talk: true })
+    g.portraits.push(Portrait { actor: look_of(g, actor), x: x + 14.0, y: 32.0, w: 104.0, h: 112.0, talk: true })
     let _ = words(mut p, f, name_of(g, actor), x + 132.0, 30.0, 28.0, ink(WORDS, 1.0), 0.05)
     let _ = words(mut p, f, role_line(g, actor), x + 132.0, 64.0, 14.0, ink(HOT, 1.0), 0.03)
     let r = relation(g.politics, actor, g.politics.captain)
@@ -682,23 +682,12 @@ fn pick_sheet(mut g: Game, mut p: Page, f: Font) {
     }
     // the start
     let bx = p.wide - 330.0
-    let by = p.tall - (if g.started { 214.0 } else { 270.0 })
-    panel(mut p, bx, by, 304.0, if g.started { 188.0 } else { 244.0 }, ink(PAPER, 0.92), ink(LINE_C, 1.0))
+    let by = p.tall - (214.0)
+    panel(mut p, bx, by, 304.0, 188.0, ink(PAPER, 0.92), ink(LINE_C, 1.0))
     title(mut p, f, say("Ki legyen a kapitány?", "Who shall be captain?").of(g.en), bx + 16.0, by + 10.0)
     let _ = column(mut p, f, say("Válassz egyet a 64 szereplő közül. Vele játszol, és ő lesz a kinevezett kapitány.", "Pick one of the 64. You play that character, who is appointed captain.").of(g.en), bx + 16.0, by + 28.0, 272.0, 16.0, ink(WORDS, 1.0))
     let _ = words(mut p, f, "${say("Kapitány", "Captain").of(g.en)}: ${name_of(g, g.pick)}", bx + 16.0, by + 100.0, 17.0, ink(GOLD, 1.0), 0.04)
-    if !g.started { // where the game starts
-        let _ = words(mut p, f, say("Kezdés", "Start").of(g.en), bx + 16.0, by + 136.0, 16.0, ink(QUIET, 1.0), 0.0)
-        for i in 0..2u64 {
-            let s = if i == 0 { "Wyoming" } else { say("Űrhajó", "The ship").of(g.en) }
-            let on = g.on_ship == (i == 1)
-            let sx = bx + 78.0 + i.to_f64() * 108.0
-            panel(mut p, sx, by + 130.0, 104.0, 32.0, ink(if on { HOT } else { PAPER }, if on { 1.0 } else { 0.85 }), ink(if on { HOT } else { LINE_C }, 1.0))
-            centred(mut p, f, s, sx + 52.0, by + 135.0, 17.0, ink(if on { 0x14100cu32 } else { WORDS }, 1.0), 0.04)
-            if hit(mut p, "from$i", sx, by + 130.0, 104.0, 32.0) { g.on_ship = i == 1; ring(mut g, 1, 0.1) }
-        }
-    }
-    let low = if g.started { by + 132.0 } else { by + 188.0 }
+    let low = by + 132.0
     let (go, _) = button(mut p, f, "start", if g.started { say("Vissza a játékba  →", "Back to the game  →").of(g.en) } else { say("Belépés  →", "Enter  →").of(g.en) }, bx + 14.0, low, 206.0, true)
     let (lang, _) = button(mut p, f, "language", if g.en { "HU" } else { "EN" }, bx + 230.0, low, 60.0, false)
     if lang { g.en = !g.en }
@@ -711,7 +700,7 @@ fn end_sheet(mut g: Game, mut p: Page, f: Font) {
     let x = (p.wide - w) / 2.0
     let y = (p.tall - h) / 2.0
     panel(mut p, x, y, w, h, ink(PAPER, 0.97), ink(HOT, 1.0))
-    g.portraits.push(Portrait { actor: g.hero, x: x + 20.0, y: y + 20.0, w: 130.0, h: 200.0, talk: false })
+    g.portraits.push(Portrait { actor: g.face, x: x + 20.0, y: y + 20.0, w: 130.0, h: 200.0, talk: false })
     title(mut p, f, say("Vége a játéknak", "The game is over").of(g.en), x + 170.0, y + 20.0)
     let _ = words(mut p, f, say("Leváltottak", "You were replaced").of(g.en), x + 170.0, y + 38.0, 34.0, ink(WORDS, 1.0), 0.05)
     let why = g.politics.history[g.politics.history.len() - 1].of(g.en)

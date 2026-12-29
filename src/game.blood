@@ -18,7 +18,8 @@ struct Portrait { actor: u64, x: f64, y: f64, w: f64, h: f64, talk: bool }
 
 struct Game {
     book: Book, world: World, people: Vec<Npc>, politics: Politics, mission: Mission,
-    en: bool, on_ship: bool, picking: bool, started: bool, over: bool, filter: u64, pick: u64, hero: u64, me: Walker,
+    en: bool, picking: bool, started: bool, over: bool, filter: u64, pick: u64, hero: u64, face: u64, // (hero: the part of the captain; face: who plays it)
+    me: Walker,
     inside: bool, nod: f64, brow: f64, // the first person view: on, up or down, how high the eyes are
     yaw: f64, pitch: f64, far: f64, focus: V, eye: V, drag: V,
     contact: Option<u64>, told: Vec<Told>, typed: str, swallow: bool, talk: f64,
@@ -43,7 +44,7 @@ fn new_game(move book: Book, move world: World, move sky: Sky, seed: u64) -> Gam
     let captain = actor_index(book, "crew.captain")
     let helm = docked_helm(sky)
     Game {
-        book: move book, world: move world, people: move people, politics: move politics, mission: move mission, en: false, on_ship: false, picking: true, started: false, over: false, filter: 0, pick: captain, hero: captain,
+        book: move book, world: move world, people: move people, politics: move politics, mission: move mission, en: true, picking: true, started: false, over: false, filter: 0, pick: captain, hero: captain, face: captain,
         me: Walker { actor: captain, at: START, yaw: 0.0, step: 0.0, speed: 0.0 }, inside: false, nod: 0.0, brow: 1.6, yaw: 0.35, pitch: 0.82, far: 12.5, focus: START, eye: v(8.0, 22.0, 74.0), drag: v(0.0, 0.0, 0.0),
         contact: .None, told: [], typed: "", swallow: false, talk: 0.0, radio: [], radio_open: false, unread: 0, ground_in: 65.0, ground: 0,
         toast: "", toast_left: 0.0, flight: .None, run: .None, burn: 0.0,
@@ -54,6 +55,9 @@ fn new_game(move book: Book, move world: World, move sky: Sky, seed: u64) -> Gam
     }
 }
 fn here(g: Game) -> V { g.me.at }
+/// Whose body somebody of the story is seen in: the player's own as the captain, the old captain's in the place left empty.
+fn look_of(g: Game, actor: u64) -> u64 { if actor == g.hero { g.face } else if actor == g.face { g.hero } else { actor } }
+fn looks(g: Game, actor: u64) -> str { g.book.actors[look_of(g, actor)].id.clone() }
 fn name_of(g: Game, actor: u64) -> str { g.book.actors[actor].name.of(g.en) }
 fn tell(mut g: Game, s: Said) { g.toast = s.of(g.en); g.toast_left = 5.0 }
 fn ring(mut g: Game, kind: u64, long: f64) { g.sounds.push(Sound { kind, left: long, long }) }
@@ -90,27 +94,19 @@ fn goal_place(g: Game) -> Option<V> {
 }
 
 /// Who is picked is played, and is the captain: from the start, and again after every change.
+/// (The part changes hands: whoever was the captain does the work of the one picked, at their place and under their name.)
 fn begin(mut g: Game) {
     let fresh = !g.started
-    if fresh || g.pick != g.hero {
-        g.hero = g.pick
-        appoint(mut g.politics, g.book.actors, g.hero)
+    if fresh || g.pick != g.face {
+        g.face = g.pick
+        appoint(mut g.politics, g.book.actors, g.hero, g.face)
         first_issues(mut g.politics, [g.hero])
         g.me = Walker { actor: g.hero, yaw: g.me.yaw, at: g.me.at, step: 0.0, speed: 0.0 }
     }
-    if fresh && g.on_ship { start_on_ship(mut g) }
     g.started = true
     g.picking = false
     g.focus = here(g)
-    if fresh && g.on_ship { tell(mut g, say("E: a kormányhoz és leválás · WASD: járás · V: belső nézet · H: súgó", "E: take the wheel and cast off · WASD: walk · V: first person · H: help")) }
-    else { tell(mut g, (if g.touch { say("Bal kar: járás · jobb kar: körbenézés · V: belső nézet · E: beszélgetés · H: súgó", "Left stick: walk · right stick: look round · V: first person · E: talk · H: help") } else { say("WASD: járás · egér: körbenézés · V: belső nézet · E: beszélgetés · H: súgó", "WASD: walk · mouse: look round · V: first person · E: talk · H: help") })) }
-}
-/// A start aboard: the briefing, the boarding and the drive test are done, the captain stands by the command station of the moored ship.
-fn start_on_ship(mut g: Game) {
-    for i in 0..g.book.steps.len() { if g.book.steps[i].id == "launch" { g.mission.index = i; g.mission.step = g.book.steps[i].clone() } }
-    g.mission.boarded = true
-    g.me.at = add(seat_of(g.world), v(1.2, 0.0, 0.0))
-    g.me.yaw = 0.0
+    tell(mut g, (if g.touch { say("Bal kar: járás · jobb kar: körbenézés · V: belső nézet · E: beszélgetés · H: súgó", "Left stick: walk · right stick: look round · V: first person · E: talk · H: help") } else { say("WASD: járás · egér: körbenézés · V: belső nézet · E: beszélgetés · H: súgó", "WASD: walk · mouse: look round · V: first person · E: talk · H: help") }))
 }
 /// The captain fell and the game with them: everything from the start, and somebody else to pick.
 fn restart(mut g: Game) {
@@ -118,7 +114,6 @@ fn restart(mut g: Game) {
     next.en = g.en
     next.world.sealed = false
     next.world.top = false
-    next.on_ship = g.on_ship
     next.map = g.map
     g = move next
 }
@@ -857,12 +852,12 @@ fn person(g: Game, a: Assets, actor: u64, p: Place, pose: Vec<V>, mut out: Vec<D
     out.push(Draw { body: b, range: 0, bones, ghost: 0.0, shadow: true, whole: true, ink: 0.0, unseen: false, plated: false, craft: if g.paper { 1.0 } else { 0.0 } })
 }
 fn actor_pose(g: Game, a: Assets, actor: u64, talk: f64) -> Vec<V> {
-    let id = g.book.actors[actor].id
+    let id = looks(g, actor)
     if id.starts_with("robot.") { return robot_pose(a.bodies[body_of(a, id)].joints, g.time, actor.to_f64(), talk) }
     stand_pose(g.time, positive(person_hash(id)).to_u64(), talk)
 }
 fn hover(g: Game, actor: u64) -> f64 {
-    let id = g.book.actors[actor].id
+    let id = looks(g, actor)
     if id.ends_with("drone") { 0.12 * std.f64.sin(g.time * 1.6 + actor.to_f64()) } else { 0.0 }
 }
 /// How high the eyes of a body are.
@@ -882,7 +877,7 @@ fn crew_on_bridge(g: Game, a: Assets, mut draws: Vec<Draw>) {
     // the captain: in the chair while flying, else wherever the walk ended
     let walks = match g.flight { .Some(f) => match f.part { .Dock => g.approach.alone, _ => false }, _ => true }
     if walks { if on_bridge(here(g)) { person(g, a, g.hero, stand(here(g), g.me.yaw), actor_pose(g, a, g.hero, 0.0), mut draws) }; return }
-    if g.book.actors[g.hero].id.starts_with("robot.") { person(g, a, g.hero, stand(add(seat_of(g.world), v(0.0, 0.1 + hover(g, g.hero), 0.0)), 0.0), actor_pose(g, a, g.hero, 0.0), mut draws) }
+    if robotic(g, g.hero) { person(g, a, g.hero, stand(add(seat_of(g.world), v(0.0, 0.1 + hover(g, g.hero), 0.0)), 0.0), actor_pose(g, a, g.hero, 0.0), mut draws) }
     else { person(g, a, g.hero, stand(CHAIR, 0.0), sit_pose(g.time), mut draws) }
 }
 const CHAIR: V = V { x: 37.0, y: 0.1, z: 26.74 } // (ship.kit)
@@ -945,7 +940,6 @@ fn picture_of(mut g: Game, a: Assets, aspect: f64, dt: f64) -> Picture {
             figure(g, a, n, talk, mut draws)
         }
         let w = g.me
-        let id = g.book.actors[g.hero].id
         let k = sat(w.speed / 1.6)
         let pose = actor_pose(g, a, g.hero, 0.0)
         if !robotic(g, g.hero) { if pose.len() != 16 { pose = stand_pose(g.time, 4, 0.0) }; let step = walk_pose(w.step, std.f64.min(0.75, 0.2 + w.speed * 0.1)); for j in 0..pose.len() { pose[j] = mix(pose[j], step[j], k) } }
@@ -1080,12 +1074,15 @@ test "one is played, and that one is the captain; the first person view looks ah
         let g = new_game(b, new_world(station.marks, station.marks.len()), read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?, 7)
         g.pick = actor_index(g.book, "wyoming.bar-owner")
         begin(mut g)
-        assert g.politics.captain == g.pick && g.hero == g.pick && !g.politics.issues.any({ e => e.actor == g.hero })
+        let left = g.people.find_index({ n => n.actor == g.pick }) ?? 99
+        assert g.politics.captain == g.hero && looks(g, g.hero) == "wyoming.bar-owner" && looks(g, g.people[left].actor) == "crew.captain" && name_of(g, g.people[left].actor) == g.book.actors[g.pick].name.en
+        for n in g.people { assert n.actor == g.hero || looks(g, n.actor) != "wyoming.bar-owner" }
+        assert !g.politics.issues.any({ e => e.actor == g.hero })
         // another one takes over where the first stood
         g.me.at = v(5.0, 0.0, 0.5)
         g.pick = actor_index(g.book, "crew.pilot")
         begin(mut g)
-        assert g.politics.captain == g.pick && g.hero == g.pick && here(g).x == 5.0
+        assert g.politics.captain == g.hero && looks(g, g.hero) == "crew.pilot" && looks(g, g.pick) == "crew.captain" && looks(g, actor_index(g.book, "wyoming.bar-owner")) == "wyoming.bar-owner" && here(g).x == 5.0
         // the same one again changes nothing
         g.politics.authority = 71
         begin(mut g)
@@ -1141,7 +1138,7 @@ test "a captain who is voted out ends the game, and the next one starts afresh" 
         assert !g.over && g.picking && !g.started && g.en && g.mission.index == 0 && !g.politics.replaced && !g.keys[26]
         g.pick = who
         begin(mut g)
-        assert g.politics.captain == who && g.hero == who && !g.over
+        assert g.politics.captain == g.hero && g.face == who && looks(g, who) == "crew.captain" && !g.over
     }
 }
 
@@ -1192,37 +1189,6 @@ test "Wyoming stands where it is in space: behind the ship after casting off, an
     }
 }
 
-test "a game may start aboard: by the wheel of the moored ship, ready to cast off, and the station can still be reached" {
-    provide { std.sys.Host } {
-        let b = read_book()?
-        let station = read_shape(std.sys.Fs.read_text("models/station.3draft")?, false, true)?
-        let ship = read_shape(std.sys.Fs.read_text("models/ship.3draft")?, false, true)?
-        let marks = station.marks.clone()
-        for m in ship.marks { marks.push(m.clone()) }
-        for m in read_shape(std.sys.Fs.read_text("models/lark.3draft")?, false, true)?.marks { marks.push(m.clone()) }
-        let g = new_game(b, new_world(marks, station.marks.len()), read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?, 7)
-        g.on_ship = true
-        begin(mut g)
-        let p = here(g)
-        assert aboard(p) && at_seat(g) && g.mission.step.id == "launch"
-        assert docked(g.mission) && can_cross(g.mission)
-        assert legal(g.world, p.x, p.z, true) && legal(g.world, p.x + 0.5, p.z, true)
-        // another captain on the way: nobody is put back to the start
-        g.me.at = v(22.0, 0.0, 6.0)
-        g.pick = if g.hero == 0 { 1 } else { 0 }
-        begin(mut g)
-        assert here(g).x == 22.0
-        g.me.at = p
-        take_off(mut g)
-        assert g.flight.is_some() && g.mission.flying
-        // a new game keeps the choice, and the other one starts on Wyoming
-        restart(mut g)
-        assert g.on_ship && g.mission.index == 0
-        g.on_ship = false
-        begin(mut g)
-        assert !aboard(here(g)) && g.mission.index == 0
-    }
-}
 
 test "a free flight ends at the dock too: over to the station, back, and off again, and the mission waits" {
     provide { std.sys.Host } {

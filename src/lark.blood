@@ -140,7 +140,7 @@ fn crew_in_lark(g: Game, a: Assets, mut draws: Vec<Draw>) {
     for n in g.people { if place_at(n.at) == 2 && n.actor != g.hero { figure(g, a, n, 0.0, mut draws) } }
     let walks = match g.flight { .Some(f) => match f.part { .Dock => g.approach.alone, _ => false }, _ => true }
     if walks { person(g, a, g.hero, stand(here(g), g.me.yaw), actor_pose(g, a, g.hero, 0.0), mut draws); return }
-    if g.book.actors[g.hero].id.starts_with("robot.") { person(g, a, g.hero, stand(add(LARK_CHAIR, v(0.0, hover(g, g.hero), 0.5)), 0.0), actor_pose(g, a, g.hero, 0.0), mut draws) }
+    if robotic(g, g.hero) { person(g, a, g.hero, stand(add(LARK_CHAIR, v(0.0, hover(g, g.hero), 0.5)), 0.0), actor_pose(g, a, g.hero, 0.0), mut draws) }
     else { person(g, a, g.hero, stand(LARK_CHAIR, 0.0), sit_pose(g.time), mut draws) }
 }
 /// Somebody of the 64 where they are: standing about, or in the seat beside the captain.

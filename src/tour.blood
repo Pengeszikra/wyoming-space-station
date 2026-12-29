@@ -244,6 +244,18 @@ fn car_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Sc
     rest(mut g, 6.0)
     if g.suited || up_there(here(g)) { fail Lost { why: "the suit is still on" } }
     picture(mut g, a, mut r, mut p, f, s, mut album, "car-lift-down")?
+    // the old captain in the place of the one who took over
+    for q in ["wyoming.bar-owner", "robot.cargo"] {
+        g.pick = actor_index(g.book, q)
+        begin(mut g)
+        let i = g.people.find_index({ n => n.actor == g.pick }) ?? 0
+        g.me.at = add(g.people[i].at, v(1.3, 0.0, 1.3))
+        rest(mut g, 0.5)
+        picture(mut g, a, mut r, mut p, f, s, mut album, "swap-$q")?
+        open_talk(mut g, i)
+        picture(mut g, a, mut r, mut p, f, s, mut album, "swap-talk-$q")?
+        close_talk(mut g)
+    }
 }
 fn take_car(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, folder: str) -> u8 needs { Gl, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, NoWindow, Lost } {
     let album = Album { folder: folder.clone(), n: 0 }
@@ -260,18 +272,6 @@ fn take_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: S
     p.mouse = v(300.0, 220.0, 0.0)
     picture(mut g, a, mut r, mut p, f, s, mut album, "pick")?
     p.mouse = v(-1.0, -1.0, 0.0)
-    // a start aboard, then the whole game from the station
-    let whole_ = new_game(g.book.clone(), g.world.clone(), g.sky.clone(), g.mission.seed)
-    whole_.pick = g.pick
-    whole_.time = 3.0
-    g.on_ship = true
-    picture(mut g, a, mut r, mut p, f, s, mut album, "pick-ship")?
-    begin(mut g)
-    rest(mut g, 1.0)
-    picture(mut g, a, mut r, mut p, f, s, mut album, "start-ship")?
-    act(mut g)
-    if g.flight.is_none() { fail Lost { why: "no way off from the start aboard" } }
-    g = move whole_
     begin(mut g)
     rest(mut g, 6.0)
     picture(mut g, a, mut r, mut p, f, s, mut album, "hall")?
@@ -400,7 +400,6 @@ fn take_tour(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: S
     let cases = g.mission.total
     let voyages = g.mission.voyage
     for en in [false, true] { g.en = en; picture(mut g, a, mut r, mut p, f, s, mut album, if en { "over-en" } else { "over" })? }
-    g.en = false
     restart(mut g)
     picture(mut g, a, mut r, mut p, f, s, mut album, "pick-again")?
     let e = Gl.error()

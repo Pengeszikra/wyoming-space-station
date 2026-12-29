@@ -192,13 +192,14 @@ fn raise_issue(mut p: Politics, actor: u64, kind: str, title: Said, text: Said, 
     p.turn += 1
     p.issues.push(Issue { id: p.turn, actor, kind: kind.clone(), title: title.clone(), text: text.clone(), options: move options })
 }
-fn appoint(mut p: Politics, actors: Vec<Actor>, who: u64) {
+/// `face`: who plays the part, and is named in the log.
+fn appoint(mut p: Politics, actors: Vec<Actor>, who: u64, face: u64) {
     p.captain = who
     p.authority = 55
     p.crisis = 0
     p.challenged = false
     p.issues = []
-    note(mut p, say("${actors[who].name.hu} kapta a kapitányi kinevezést. Nem mindenki fogadta örömmel.", "${actors[who].name.en} was appointed captain. Not everybody was pleased."))
+    note(mut p, say("${actors[face].name.hu} kapta a kapitányi kinevezést. Nem mindenki fogadta örömmel.", "${actors[face].name.en} was appointed captain. Not everybody was pleased."))
 }
 fn least_loyal(p: Politics, skip: Vec<u64>) -> Option<u64> {
     let best: Option<u64> = .None
@@ -283,7 +284,7 @@ fn settle(mut p: Politics, actors: Vec<Actor>, issue: u64, option: str) -> bool 
     if mutiny {
         if option == "resign" || (option == "vote" && p.authority + supporters(p).to_i64() * 3 < 45) {
             if least_loyal(p, []) is .Some(next) {
-                appoint(mut p, actors, next)
+                appoint(mut p, actors, next, next)
                 p.replaced = true
                 note(mut p, if option == "vote" { say("A bizalmi szavazáson megbukott a kapitány. ${actors[next].name.hu} az új parancsnok.", "The captain lost the vote. ${actors[next].name.en} is in command now.") }
                     else { say("A kapitányt leváltották. ${actors[next].name.hu} átvette a parancsnokságot. A küldetés folytatódik.", "The captain stepped down. ${actors[next].name.en} took command. The mission goes on.") })
@@ -389,7 +390,7 @@ test "politics: an appointment is contested, decisions move trust, a captain can
         let b = read_book()?
         let p = new_politics(b.actors)
         let who = actor_index(b, "wyoming.bar-owner")
-        appoint(mut p, b.actors, who)
+        appoint(mut p, b.actors, who, who)
         first_issues(mut p, [who])
         assert p.issues.len() == 2 && p.issues[0].actor != p.issues[1].actor && p.captain == who
         let first = p.issues[0].id

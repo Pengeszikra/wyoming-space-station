@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -60,13 +60,13 @@
 <body>
 <div id="all">
 <canvas id="view" tabindex="0" aria-label="Wyoming · 7Q"></canvas>
-<div id="wait" role="status"><h1>Wyoming · 7Q</h1><div id="bar"><i></i></div><p id="news">Betöltés…</p><button id="again" type="button" hidden>Újra</button></div>
+<div id="wait" role="status"><h1>Wyoming · 7Q</h1><div id="bar"><i></i></div><p id="news">Loading…</p><button id="again" type="button" hidden>Again</button></div>
 <div id="hud" class="picking" hidden>
   <div class="stick l"><i></i><b></b></div>
   <div class="mid"></div>
   <div class="stick r"><i></i><b></b></div>
   <div id="keys" hidden></div>
-  <button id="sound" type="button" aria-pressed="false" title="Hang (N)">♪</button>
+  <button id="sound" type="button" aria-pressed="false" title="Sound (N)">♪</button>
 </div>
 </div>
 
@@ -320,9 +320,9 @@ const cap = (t, act, title) => {
 };
 const row = text => text.split(' ').map(t => {
   if (t === '|') { const i = document.createElement('i'); i.className = 'sep'; return i; }
-  if (t === '♪') { const b = cap(t, () => hear(!sound), 'Hang'); b.dataset.sound = ''; b.classList.toggle('on', !!sound); return b; }
-  if (t === '⌨') { const b = cap('abc', () => { letters = !letters; board(); }, 'Billentyűzet'); b.classList.toggle('on', letters); return b; }
-  if (t === '⛶') return cap(t, () => env.SDL_SetWindowFullscreen(), 'Teljes képernyő');
+  if (t === '♪') { const b = cap(t, () => hear(!sound), 'Sound'); b.dataset.sound = ''; b.classList.toggle('on', !!sound); return b; }
+  if (t === '⌨') { const b = cap('abc', () => { letters = !letters; board(); }, 'Keyboard'); b.classList.toggle('on', letters); return b; }
+  if (t === '⛶') return cap(t, () => env.SDL_SetWindowFullscreen(), 'Full screen');
   return cap(t, () => press(code_of(t)));
 });
 // the letters: the game draws what is written, so the phone's own keyboard is not needed
@@ -333,10 +333,10 @@ const caps = () => {
   fill($('keys'), ROWS.map((r, i) => {
     const d = document.createElement('div');
     d.append(...[...r].map(t => cap(high ? t.toUpperCase() : t, () => type(t))));
-    if (i === 3) { const b = cap('⌫', () => press(42), 'Törlés'); b.className = 'wide'; d.append(b); }
+    if (i === 3) { const b = cap('⌫', () => press(42), 'Delete'); b.className = 'wide'; d.append(b); }
     return d;
   }).concat((() => {
-    const d = document.createElement('div'), up = cap('⇧', () => { high = !high; caps(); }, 'Nagybetű'), gap = cap(' ', () => type(' '), 'Szóköz'), go = cap('⏎', () => press(40), 'Enter');
+    const d = document.createElement('div'), up = cap('⇧', () => { high = !high; caps(); }, 'Capitals'), gap = cap(' ', () => type(' '), 'Space'), go = cap('⏎', () => press(40), 'Enter');
     up.classList.toggle('on', high); up.className += ' wide'; gap.className = 'space'; go.className = 'wide';
     d.append(up, cap('-', () => type('-')), gap, cap(',', () => type(',')), cap('.', () => type('.')), cap('?', () => type('?')), go);
     return d;
@@ -414,30 +414,30 @@ const give = (f, before, parts, ...rest) => {
 const step = now => {
   if (stopped) return;
   pace(now);
-  try { if (!x.web_frame(box)) { if (!stopped) stop('Vége. Új játék?'); return; } }
-  catch (e) { console.error(e); stop(`A játék megállt: ${e.message}`); return; }
+  try { if (!x.web_frame(box)) { if (!stopped) stop('The end. A new game?'); return; } }
+  catch (e) { console.error(e); stop(`The game stopped: ${e.message}`); return; }
   look();
   requestAnimationFrame(step);
 };
 const start = async () => {
-  if (!gl) return stop('Ehhez a játékhoz WebGL2 kell, ez a böngésző nem adja.');
-  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return stop('Ez a videokártya nem tud lebegőpontos képbe rajzolni (EXT_color_buffer_float).');
+  if (!gl) return stop('This game needs WebGL2, which this browser does not offer.');
+  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return stop('This graphics card cannot draw into floating-point images (EXT_color_buffer_float).');
   gl.getExtension('EXT_texture_filter_anisotropic');
-  canvas.addEventListener('webglcontextlost', () => stop('A videokártya elengedte a képet. Töltsd újra az oldalt.'));
+  canvas.addEventListener('webglcontextlost', () => stop('The graphics card let go of the picture. Reload the page.'));
   const base = new URL('.', location.href).href, began = performance.now();
   const r = await fetch('wyoming.wasm');
   if (!r.ok) throw Error(`wyoming.wasm: ${r.status}`);
   const module = await WebAssembly.compile(await r.arrayBuffer());
   const lacks = WebAssembly.Module.imports(module).filter(i => !env[i.name]).map(i => i.name);
-  if (lacks.length) throw Error(`a híd nem ismeri: ${lacks.join(', ')}`);
+  if (lacks.length) throw Error(`the bridge does not know: ${lacks.join(', ')}`);
   x = (await WebAssembly.instantiate(module, {env})).exports;
   x.__wasm_call_ctors?.();
   const parcels = x.web_parcels();
   const worker = new Worker(URL.createObjectURL(new Blob([$('loader').textContent], {type: 'text/javascript'})));
-  worker.onerror = e => stop(`A betöltő megállt: ${e.message}`);
+  worker.onerror = e => stop(`The loader stopped: ${e.message}`);
   worker.onmessage = ({data: d}) => {
     if (stopped) return;
-    if (d.trouble) return stop(`Nem sikerült betölteni: ${d.trouble}`);
+    if (d.trouble) return stop(`Could not load: ${d.trouble}`);
     try {
       if (d.shape) {
         give(x.web_arrived, [parcels], [d.shape]);
@@ -447,7 +447,7 @@ const start = async () => {
       }
       worker.terminate();
       const t = performance.now();
-      box = give(x.web_begin, [parcels], [d.font, d.sky, d.book], +new URLSearchParams(location.search).has('ship'));
+      box = give(x.web_begin, [parcels], [d.font, d.sky, d.book]);
       if (!box || stopped) return;
       console.info(`wyoming: loader ${Math.round(d.work)} ms, start ${Math.round(performance.now() - t)} ms, in all ${Math.round(performance.now() - began)} ms`);
       push();
@@ -455,13 +455,13 @@ const start = async () => {
       $('wait').hidden = true;
       canvas.focus();
       requestAnimationFrame(step);
-    } catch (e) { console.error(e); stop(`A játék nem indult el: ${e.message}`); }
+    } catch (e) { console.error(e); stop(`The game did not start: ${e.message}`); }
   };
   worker.postMessage({module, base});
 };
 // installed, it starts without a network too
 if ('serviceWorker' in navigator && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});
-start().catch(e => { console.error(e); stop(`Nem sikerült betölteni: ${e.message}`); });
+start().catch(e => { console.error(e); stop(`Could not load: ${e.message}`); });
 </script>
 </body>
 </html>

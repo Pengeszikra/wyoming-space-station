@@ -57,8 +57,8 @@ fn breathes(id: str) -> bool { !id.starts_with("robot.") && !id.starts_with("and
 fn suit_of(id: str) -> str { "suit.$id" }
 fn suited(g: Game, actor: u64) -> bool { g.suited && actor == g.hero }
 /// The body somebody is seen in.
-fn body_name_of(g: Game, actor: u64) -> str { let id = g.book.actors[actor].id; if suited(g, actor) { suit_of(id) } else { id.clone() } }
-fn robotic(g: Game, actor: u64) -> bool { g.book.actors[actor].id.starts_with("robot.") }
+fn body_name_of(g: Game, actor: u64) -> str { let id = looks(g, actor); if suited(g, actor) { suit_of(id) } else { id.clone() } }
+fn robotic(g: Game, actor: u64) -> bool { looks(g, actor).starts_with("robot.") }
 /// E in the lift: up in a suit, or down and out of it.
 fn ride(mut g: Game) {
     if g.riding || g.flight.is_some() { return }
@@ -67,7 +67,7 @@ fn ride(mut g: Game) {
     g.rises = !up_there(here(g))
     g.me.speed = 0.0
     ring(mut g, 1, 0.15)
-    tell(mut g, if !breathes(g.book.actors[g.hero].id) { if g.rises { say("Fel a tetőre. Neked nem kell levegő.", "Up to the roof. You need no air.") } else { say("Le a hangárba.", "Down to the hangar.") } } else if g.rises { say("Szkafander fel: odakint nincs levegő.", "Suit on: there is no air out there.") } else { say("Lefelé: odalent leveheted a szkafandert.", "Going down: the suit comes off below.") })
+    tell(mut g, if !breathes(looks(g, g.hero)) { if g.rises { say("Fel a tetőre. Neked nem kell levegő.", "Up to the roof. You need no air.") } else { say("Le a hangárba.", "Down to the hangar.") } } else if g.rises { say("Szkafander fel: odakint nincs levegő.", "Suit on: there is no air out there.") } else { say("Lefelé: odalent leveheted a szkafandert.", "Going down: the suit comes off below.") })
 }
 fn passed(was: f64, now: f64, q: f64) -> bool { was < q && now >= q }
 fn ride_step(mut g: Game, dt: f64) {
@@ -80,7 +80,7 @@ fn ride_step(mut g: Game, dt: f64) {
     if !g.inside { me.yaw = turn_towards(me.yaw, 0.0, 6.0, dt) } else { g.yaw = turn_towards(g.yaw, std.f64.PI, 3.0, dt); me.yaw = g.yaw + std.f64.PI }
     let change = if g.rises { 1.2 } else { 3.2 }
     let half = if g.rises { 2.7 } else { 1.7 }
-    let dressed = breathes(g.book.actors[g.hero].id)
+    let dressed = breathes(looks(g, g.hero))
     if dressed && passed(was, t, change) { g.suited = g.rises; ring(mut g, 0, 0.5) }
     if dressed && passed(was, t, change + 0.35) { ring(mut g, 4, 0.4) }
     let top = (t < half) != g.rises
