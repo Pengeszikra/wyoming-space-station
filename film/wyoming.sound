@@ -1,0 +1,31 @@
+# The sound of the film: FILE FROM TO SHOT OFFSET LEVEL(dB) [voice]
+# FROM and TO cut a piece out of the file (seconds), OFFSET is counted from the start of the shot.
+# "game" is the sound the game itself made while it was filmed; the music gives way to the voice.
+music.mp3    0     200   galaxy           0     -11
+game         0     400   galaxy           0     -4
+voice-1.mp3  0     7.4   approach         0.8    0   voice
+voice-2.mp3  0     9.75  hull             0.4    0   voice
+voice-3.mp3  0     6.6   bar              1.2    0   voice
+voice-3.mp3  6.85  11.0  workshop         4.7    0   voice
+voice-3.mp3  11.25 14.45 choose           4.4    0   voice
+voice-3.mp3  14.6  16.64 captain-geologist 0.8   0   voice
+voice-4.mp3  0     5.68  talk             1.4    0   voice
+voice-5.mp3  0     5.0   accelerate       3.6    0   voice
+voice-5.mp3  5.2   8.8   windows          1.0    0   voice
+voice-6.mp3  0     5.0   lark-out         1.6    0   voice
+voice-6.mp3  5.15  8.08  lark-by          0.7    0   voice
+voice-7.mp3  0     2.65  lift             2.6    0   voice
+voice-7.mp3  2.75  5.05  suit             0.4    0   voice
+voice-7.mp3  5.2   8.3   car-fast         0.5    0   voice
+voice-7.mp3  8.45  9.44  car-fast         4.2    0   voice
+voice-8.mp3  0     3.2   io               0.8    0   voice
+voice-8.mp3  3.4   5.92  earth            0.4    0   voice
+voice-9.mp3  0     4.16  end              7.6    0   voice
+canteen.mp3  0     10.8  bar              0      14
+robot1.mp3   0     5     captain-cleaner  0      18
+undock.mp3   0     10    cast-off         0.6   -6
+lark1.mp3    0     7     lark-out         1.5    4
+lift1.mp3    0     4     lift             0.2    14
+car.mp3      0     11    car-off          0.2    2
+fast.mp3     0     6     car-fast         0      0
+land.mp3     0     6     car-home         0      18

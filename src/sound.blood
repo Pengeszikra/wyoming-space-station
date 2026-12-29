@@ -19,8 +19,9 @@ fn open_sound() -> Synth needs { Sdl } {
     spec.push_u64_le(0)
     let device = Sdl.audio(0, 0, spec.view_of(), 0, 0)
     if device > 0 { Sdl.audio_go(device, 0) }
-    Synth { device, t: 0.0, low: 0.0, seed: 77, thrust: 0.0, voices: [] }
+    Synth { device, ..new_synth() }
 }
+fn new_synth() -> Synth { Synth { device: 0, t: 0.0, low: 0.0, seed: 77, thrust: 0.0, voices: [] } }
 fn voice(v: Voice) -> f64 {
     let t = v.t
     let fall = std.f64.exp(0.0 - t * 5.0 / v.long)
@@ -33,14 +34,13 @@ fn voice(v: Voice) -> f64 {
         _ => std.f64.sin(t * 6.2832 * (48.0 + 9.0 * t)) * std.f64.exp(0.0 - t / v.long) * sat(t * 4.0) * 0.22
     }
 }
-fn play(mut s: Synth, mut g: Game) needs { Sdl } {
-    for q in g.sounds { if q.left == q.long { s.voices.push(Voice { kind: q.kind, t: 0.0, long: q.long }) } }
-    if s.device == 0 { return }
-    let waiting = Sdl.audio_waiting(s.device).to_u64() / 4
-    if waiting > 2600 { return }
+/// The bells and clicks that begin just now.
+fn hear(mut s: Synth, g: Game) { for q in g.sounds { if q.left == q.long { s.voices.push(Voice { kind: q.kind, t: 0.0, long: q.long }) } } }
+/// The next so many samples of all one hears.
+fn samples(mut s: Synth, g: Game, n: u64) -> Vec<f32> {
     let out: Vec<f32> = []
     let goal = engine_sound(g) // (only while the ship speeds up or slows down)
-    for _ in 0..1024u64 {
+    for _ in 0..n {
         s.t += 1.0 / RATE
         s.thrust += (goal - s.thrust) * (if goal > s.thrust { 0.00025 } else { 0.0001 })
         let white = (chance(mut s.seed) % 2000).to_f64() / 1000.0 - 1.0
@@ -50,5 +50,12 @@ fn play(mut s: Synth, mut g: Game) needs { Sdl } {
         out.push(std.f64.clamp(x, -0.9, 0.9).to_f32())
     }
     s.voices.retain { q => q.t < q.long }
-    let _ = Sdl.audio_put(s.device, out.view_of(), 4096)
+    out
+}
+fn play(mut s: Synth, mut g: Game) needs { Sdl } {
+    hear(mut s, g)
+    if s.device == 0 { return }
+    let waiting = Sdl.audio_waiting(s.device).to_u64() / 4
+    if waiting > 2600 { return }
+    let _ = Sdl.audio_put(s.device, samples(mut s, g, 1024).view_of(), 4096)
 }

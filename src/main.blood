@@ -181,7 +181,8 @@ fn draw_frame(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: 
     if on_bridge { pic.board = .Some(board_of(g, f)) }
     draw_deep(mut r.deep, g.sky, g.helm, Backdrop { gaze: g.gaze, time: g.time, figures: g.figures && g.flight.is_some(), paths: g.paths && g.flight.is_some(), target: g.helm.target })
     draw_picture(mut r, a.bodies, pic)
-    draw_hud(mut g, a, mut p, f, pic.eye)
+    if if g.shot is .Some(s_) { s_.hud } else { true } { draw_hud(mut g, a, mut p, f, pic.eye) } else { g.portraits = [] }
+    draw_titles(g, mut p, f)
     draw_flat(mut r, p.data, s.wide.to_f64(), s.tall.to_f64())
     let light = Light { sun: unit(v(0.5, 0.75, 0.75)), color: v(1.9, 1.75, 1.55), sky: v(0.42, 0.48, 0.58), ground: v(0.26, 0.24, 0.24) }
     for q in g.portraits {
@@ -265,16 +266,17 @@ fn frame(mut q: Run) -> f64 needs { Sdl, Gl } fails { NoWindow } {
 
 fn run(args: Vec<str>) -> u8 needs { Sdl, Gl, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, std.json.Bad, BadFont, BadScene, NoWindow, Lost } {
     let car_only = args.len() > 1 && args[0] == "--car"
+    let film = args.len() > 1 && args[0] == "--film" // (at two pixels a point the window fits any screen)
     let sky_only = args.len() > 1 && args[0] == "--sky"
     let tour = if args.len() > 1 && (args[0] == "--tour" || sky_only || car_only) { args[1].clone() } else { "" }
-    if Sdl.init(if tour.is_empty() { 48 } else { 32 }) != 0 && Sdl.init(32) != 0 { fail NoWindow { why: "SDL found no display" } }
+    if Sdl.init(if tour.is_empty() && !film { 48 } else { 32 }) != 0 && Sdl.init(32) != 0 { fail NoWindow { why: "SDL found no display" } }
     // OpenGL 3.3 core, forward compatible (macOS gives no other), double buffered, 24 bits of depth
     for q in [(17i32, 3i32), (18, 3), (21, 1), (20, 2), (5, 1), (6, 24)] { let _ = Sdl.gl_attr(q.0, q.1) }
     let middle: i32 = 0x2FFF0000
-    let win = Sdl.window(c"Wyoming · 7Q", middle, middle, 1280, 720, if tour.is_empty() { 0x2022u32 } else { 2 })
+    let win = Sdl.window(c"Wyoming · 7Q", middle, middle, if film { 960 } else { 1280 }, if film { 540 } else { 720 }, if film { 0x2002u32 } else if tour.is_empty() { 0x2022u32 } else { 2 })
     if win == 0 { fail NoWindow { why: "SDL opened no window" } }
     if Sdl.context(win) == 0 { fail NoWindow { why: "OpenGL 3.3 is not available" } }
-    let _ = Sdl.vsync(1)
+    let _ = Sdl.vsync(if film { 0 } else { 1 })
     Sdl.text_off()
     let s = Screen { win, wide: 1280, tall: 720, points: 1.0, full: false }
     read_screen(mut s)
@@ -287,6 +289,7 @@ fn run(args: Vec<str>) -> u8 needs { Sdl, Gl, std.sys.Fs, std.sys.Stdio, std.tas
     put_signs(mut r, a, font)
     let g = new_game(move book, new_world(a.marks, a.ship_marks), move sky, Sdl.counter())
     let p = new_page()
+    if film { return take_film(mut g, a, mut r, mut p, font, s, args)? }
     if car_only { return take_car(mut g, a, mut r, mut p, font, s, tour)? }
     if sky_only { return take_sky(mut g, a, mut r, mut p, font, s, tour)? }
     if !tour.is_empty() { return take_tour(mut g, a, mut r, mut p, font, s, tour)? }

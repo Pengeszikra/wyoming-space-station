@@ -1,0 +1,319 @@
+# Zero Learning Curve, Zero Gravity: the film of the Wyoming Space Station.
+# Every picture is the running game; the verbs are explained in src/film.blood. film/record.sh makes the film.
+
+# ---- 1. a little fresh Blood
+shot galaxy 7
+  new crew.field-geologist
+  lark-seat
+  off
+  wait 9
+  over Andromeda (M31)
+  back 0.7
+  cam 0 -12 6 60 -14 8 200 50
+  cam 7 -12 3 60 -11 -4 200 42
+  fade 2.5 0.6
+  text 2.2 6.4 58 0.5 0.74 centre white ZERO LEARNING CURVE
+  text 3.2 6.4 58 0.5 0.83 centre gold ZERO GRAVITY
+
+shot approach 9
+  new crew.field-geologist
+  picking on
+  cam 0 -210 120 230 -10 -20 0 34
+  cam 5 -130 80 150 -6 -8 2 36
+  cam 9 -80 44 98 -2 0 6 40
+  fade 0.8 0
+  text 1 5 26 0.5 0.12 centre quiet WYOMING SPACE STATION
+
+# ---- 2. day one, day two
+shot hull 4.5
+  picking on
+  cam 0 -50 1 36 -16 4 6 40
+  cam 4.5 -34 0 46 -10 3.5 8 40
+
+shot under 4
+  picking on
+  cam 0 -66 -8 26 -26 0 2 42
+  cam 4 -58 -3 38 -22 2 4 42
+
+shot drones 3.5
+  picking on
+  cam 0 62 14 46 20 2 8 36
+  cam 4 52 10 58 24 2 14 36
+
+# ---- 3. the crew
+shot bar 4.2
+  picking off
+  put 23 0 6 0
+  view eyes
+  cam 0 -6.2 2.3 -2.7 -12 1.1 -7.0 58
+  cam 4.2 -7.0 2.2 -2.8 -12 1.1 -6.9 56
+
+shot workshop 3.4
+  cam 0 8.6 2.6 2.8 2 0.9 7.4 60
+  cam 3.4 7.4 2.4 2.9 1 0.9 7.6 56
+
+shot lab 3.2
+  cam 0 -0.6 2.1 -2.7 5 1.1 -7 58
+  cam 3.2 1.6 1.7 -3.0 6 1.1 -7.4 54
+
+shot choose 7
+  fresh
+  hud on
+  choose crew.captain
+  at 0.9 choose crew.chief-engineer
+  at 1.6 choose crew.flight-medic
+  at 2.3 choose wyoming.bar-owner
+  at 2.9 choose wyoming.scrap-dealer
+  at 3.5 choose up.black-hole-researcher
+  at 4.2 choose robot.cargo
+  at 5.0 choose robot.cleaning
+
+shot captain-cleaner 4.6
+  new robot.cleaning
+  put -12 0 0 90
+  view eyes
+  walk -3 0 1.6
+  cam 0 -3.6 0.9 0.9 -12 0.9 0 40
+  cam 5 -3.2 0.9 0.8 -6 0.9 0 40
+
+shot captain-geologist 4
+  new crew.field-geologist
+  put -12 0 0 90
+  view eyes
+  walk 0 0 2.4
+  cam 0 -5.4 1.3 1.0 -12 1.3 0 40
+  cam 4.4 1.6 1.5 0.9 -3 1.35 0 42
+
+# ---- 4. the politics of an office in space
+shot talk 7
+  hud on
+  put -8.2 0 1.2 180
+  view above
+  above 0 47 11
+  walk -7 -4.6 3
+  at 2.4 talk giver
+  at 5.2 answer 0
+
+shot trust 3
+  hud on
+  leave-talk
+  view above
+  politics on
+  cam 0 -3.4 9.6 5.4 -8.0 0.6 -4.6 42
+  cam 3 -4.6 8.6 4.6 -8.0 0.8 -4.6 40
+
+shot airlock 5
+  politics off
+  step board
+  hud on
+  view eyes
+  put 15.4 0 6 90
+  walk 33 6 3.4
+
+# ---- 5. the Seventh Quadrant
+shot bridge 5
+  step launch
+  boarded on
+  put 37 0 10 0
+  view eyes
+  cam 0 37 1.64 17.2 37 1.55 24 62
+  cam 1.8 37 1.66 20.8 36.8 1.5 28 62
+  cam 3.4 36.0 1.64 23.8 37.2 1.5 31 62
+  cam 5 36.5 1.64 26.0 37.4 1.6 34 60
+
+shot bridge-crew 3.5
+  put 36.2 0 26 15
+  cam 0 37.5 2.1 31.0 37 1.2 24 54
+  cam 3.5 36.8 1.8 30.2 36.8 1.3 24 48
+
+shot cast-off 6
+  seat
+  off
+  wait 0.4
+  view behind
+  cam 0 78 14 62 40 1 6 42
+  cam 6.6 88 8 40 37 1 2 40
+
+shot accelerate 4.5
+  wait 2
+  view drone
+  aim Saturn
+  wait 1.5
+  go
+  cam 0 74 9 -14 37 1 4 46
+  cam 4.5 58 15 -84 36 0 -8 46
+
+shot seat 4.5
+  view eyes
+  look 0 0
+  wait 1
+
+shot windows 6
+  arrive
+  orbit 0.6
+  cam 0 53 6.5 58 37 1.6 29 30
+  cam 6 33 4.6 50 37 1.5 28 26
+
+# ---- 6. the Lark
+shot lark-out 7
+  new crew.field-geologist
+  lark-seat
+  off
+  view behind
+  space station
+  cam 0 -30 5 62 -12 2 30 46
+  cam 7 -24 6 70 -12 3 62 44
+
+shot lark-by 4
+  wait 3
+  level 3
+  cam 0 -19 3.2 42 -12 1.4 27 40
+  cam 5 -24 3.0 12 -12 1.2 20 44
+
+shot lark-dock 4.5
+  aim Wyoming
+  go
+  arrive
+  dock
+  dock-left 9
+  space station
+  cam 0 -26 7 60 -12 2 40 44
+  cam 5 -22 5 52 -12 1.6 30 44
+
+# ---- 7. the company car
+shot lift 4.2
+  new crew.field-geologist
+  put -2.85 0 12.6 180
+  view eyes
+  lift
+  act
+  wait 3.2
+  at 1.2 walk -4.4 19 1.7
+  cam 0 -5.0 9.6 18.6 -2.85 9.5 11.6 40
+  cam 4.2 -6.4 9.7 19.6 -3.4 9.6 14 42
+
+shot car-lights 3.4
+  put -3.2 8.32 20 -90
+  suit on
+  cam 0 -14.4 9.0 33.4 -11 9.3 26 36
+  cam 3.4 -10.2 9.1 31.6 -10.9 9.2 26 36
+
+shot car-wheel 2.5
+  cam 0 -7.6 9.0 28.4 -9.6 8.9 26 32
+  cam 3 -7.4 9.4 25.0 -9.8 9.2 24.6 34
+
+shot car-plate 2.5
+  cam 0 -12.4 9.2 16.6 -11 9.0 21 30
+  cam 3 -10.4 9.2 16.4 -11 9.0 21 26
+
+shot car-inside 2.6
+  cam 0 -8.2 10.4 22.6 -11.2 9.5 24.2 40
+  cam 3 -8.0 10.2 24.6 -11.2 9.5 24.2 38
+
+shot suit 3.2
+  put -5.2 8.32 21 -40
+  cam 0 -8.4 10.0 25.8 -5.4 9.7 21.6 32
+  cam 3.2 -7.6 9.9 24.6 -5.4 9.8 21.4 26
+
+shot car-off 5.5
+  car-door
+  act
+  view behind
+  wait 0.8
+  space station
+  cam 0 -3.6 10.0 33.0 -11 9.8 24 44
+  cam 1.8 -3.0 10.2 34 -11 12 24.6 44
+  cam 3.4 -2.6 10.4 35 -11 13.6 42 46
+  cam 5.5 -2.4 10.6 36 -10 18 100 40
+
+shot car-thrust 5.5
+  wait 4
+  level 4
+  at 2.8 level -4
+  cam 0 -4.5 10.6 18.5 -11 9.4 24 40
+  cam 5.5 -4.0 10.2 29.5 -11 9.4 24 40
+
+shot car-saturn 5
+  over Saturn
+  orbit 0.8 0.3
+  cam 0 -6 10.4 15.6 -11 9.8 26 46
+  cam 5 -14.5 10.8 15.2 -11 10 26 46
+
+shot car-fast 5.5
+  hud on
+  figures on
+  over Sun
+  turn 160 12 0
+  view drone
+  round 205 62
+  level 9
+  wait 3.4
+
+# ---- 8. a universe in progress
+shot io 2
+  over Io
+  orbit 1
+  cam 0 4 12 60 4 12 200 50
+  cam 2 2 12 60 2 12 200 44
+
+shot europa 2
+  over Europa
+  orbit 1 0.4
+  cam 0 -7 10.6 15 -11 10 26 48
+  cam 2 -14 10.8 15.4 -11 10 26 48
+
+shot enceladus 2
+  over Enceladus
+  orbit -1
+  cam 0 4 12 60 0 12 200 50
+  cam 2 2 12 60 0 12 200 44
+
+shot earth 3.2
+  over Earth
+  orbit 0.8
+  cam 0 4 12 60 4 12 200 50
+  cam 3.2 0 12 60 2 12 200 44
+
+shot hole 2.6
+  over Gaia BH1
+  orbit 0.5 0.3
+  cam 0 4 12 60 4 12 200 50
+  cam 2.6 0 12 60 2 12 200 38
+
+shot car-home 5
+  figures off
+  paths off
+  over Mars
+  aim Wyoming
+  go
+  arrive
+  dock
+  dock-left 6
+  space station
+  cam 0 -3.4 9.8 34.5 -11 12 24 46
+  cam 5 -4.4 9.6 33.4 -11 9.4 24 42
+
+# ---- 9. under the hood
+shot end 14
+  home
+  put -5.4 8.32 27.4 -60
+  suit on
+  cam 0 -3.6 9.7 32.6 -11 9.5 24 40
+  cam 14 3.4 14.5 47 -12 8.4 23 38
+  fade 0.6 2.5
+  text 0.8 12.6 26 0.06 0.20 left gold Written in Blood.
+  text 1.8 12.6 26 0.06 0.26 left white Native on macOS.
+  text 2.8 12.6 26 0.06 0.32 left white Web browsers and mobile devices.
+  text 3.8 12.6 26 0.06 0.38 left white Custom rendering engine.
+  text 4.8 12.6 26 0.06 0.44 left white Procedural materials.
+  text 5.8 12.6 26 0.06 0.50 left white Developed on an M1 MacBook Pro.
+
+shot title 6
+  picking on
+  cam 0 -600 200 300 -300 260 700 40
+  cam 6 -600 200 300 -290 262 700 40
+  fade 0.8 1.6
+  text 0.6 5.6 52 0.5 0.36 centre white ZERO LEARNING CURVE
+  text 1.0 5.6 52 0.5 0.45 centre gold ZERO GRAVITY
+  text 2.0 5.6 21 0.5 0.62 centre quiet No pixels were generated by an AI video model.
+  text 2.6 5.6 21 0.5 0.67 centre quiet Claude was behind the camera.

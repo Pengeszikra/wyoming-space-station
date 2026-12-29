@@ -646,8 +646,9 @@ fn find_sheet(mut g: Game, mut p: Page, f: Font) {
 fn pick_sheet(mut g: Game, mut p: Page, f: Font) {
     let x = 26.0
     let w = 700.0
-    let _ = words(mut p, f, "WYOMING · 7Q", x, 16.0, 50.0, ink(WORDS, 1.0), 0.06)
-    let _ = words(mut p, f, say("Five Percent Quest · a Wyoming állomás legénysége és a 7-es Kvadráns utazása", "Five Percent Quest · the crew of Wyoming station and the voyage of the 7th Quadrant").of(g.en), x, 74.0, 18.0, ink(QUIET, 1.0), 0.0)
+    let filmed = g.shot.is_some() // (the film goes by the name of the station)
+    let _ = words(mut p, f, if filmed { "WYOMING SPACE STATION" } else { "WYOMING · 7Q" }, x, 16.0, 50.0, ink(WORDS, 1.0), 0.06)
+    if !filmed { let _ = words(mut p, f, say("Five Percent Quest · a Wyoming állomás legénysége és a 7-es Kvadráns utazása", "Five Percent Quest · the crew of Wyoming station and the voyage of the 7th Quadrant").of(g.en), x, 74.0, 18.0, ink(QUIET, 1.0), 0.0) }
     let names = [say("A hajó", "The ship"), say("Wyoming", "Wyoming"), say("UP Labor", "UP Lab"), say("Robotok", "Robots")]
     let tx = x
     for i in 0..4u64 {

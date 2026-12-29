@@ -173,6 +173,17 @@ blood test                    # küldetéslánc, politika, minden hely gyalog el
 ./wyoming --tour kepek        # végigjátssza a küldetést és két kört, közben képeket ment
 ```
 
+## A film
+
+`film/wyoming.film` egy angol nyelvű bemutatófilm forgatókönyve: 41 jelenet, kameraállásokkal, cselekvésekkel és feliratokkal. A játék maga játssza le, valódi mozgással és repüléssel, képkockánként.
+
+```sh
+sh film/record.sh             # felvétel és hangkeverés: film/out/wyoming-space-station.mp4
+sh film/record.sh ki.mp4 mix  # csak a hangot keveri újra
+```
+
+A hang beosztása a `film/wyoming.sound`, a hangfájlok a `film/sound/` mappában vannak (narráció, zene és hanghatások: ElevenLabs). Kell hozzá ffmpeg, valamint Python a numpy csomaggal. Próbaképek egy-egy jelenetről: `./wyoming --film film/wyoming.film --stills 3 --into kepek --only bridge,windows`.
+
 ## English
 
 A walkable 3D version of Five Percent Quest, written in Blood with SDL2 and OpenGL called directly, without JavaScript or C. Build with `blood build --release -o wyoming` and run `./wyoming` in this folder. You play one of the 64 characters, who is appointed captain; if the crew replaces them, the game is over and you pick a new one. Press L for English, V for the first person view, H for help.
