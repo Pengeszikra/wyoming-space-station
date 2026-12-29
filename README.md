@@ -3,7 +3,7 @@
 5% adventures started on. Wyoming space station and fare beyond. Powered by Blood 🩸 programming language
 
 A [Five Percent Quest](https://github.com/Pengeszikra/five-p-quest) térbeli változata: a Wyoming WU–3463 űrállomás legénysége és a 7-es Kvadráns útja.
-A program Blood nyelven íródott. Az ablakot (SDL2) és a videokártyát (OpenGL 3.3) közvetlenül Bloodból hívja, nincs benne JavaScript és C sem. A kártyán futó árnyalók GLSL-ben vannak (`src/shaders.blood`, `src/deepshaders.blood`).
+A program Blood nyelven íródott. Az ablakot (SDL2) és a videokártyát (OpenGL 3.3) közvetlenül Bloodból hívja, nincs benne JavaScript és C sem (a böngészős változat hídján kívül). A kártyán futó árnyalók GLSL-ben vannak (`src/shaders.blood`, `src/deepshaders.blood`).
 
 ![A 7Q leválik a Wyomingról](docs/launch.jpg)
 
@@ -49,6 +49,18 @@ A parancsnoki állásnál (E) te vezeted a hajót:
 | Szóköz | Állj; leválás és dokkolás átugrása |
 | Esc | A cél elengedése, aztán vissza a hídra |
 
+## Böngészőben
+
+```sh
+sh web/build.sh                       # a dist/ mappába: egy oldal, a wasm, a modellek és az adatok
+python3 -m http.server -d dist        # aztán http://localhost:8000
+```
+
+A fordításhoz `wasm-ld` is kell (macOS: `brew install llvm lld`), a játékhoz WebGL2.
+A játék itt is ugyanaz a Blood kód, WebAssemblyre fordítva. A wasm nem éri el a lapot, ezért a `web/index.html` egy kis JavaScript-híddal felel a `src/gl.blood` SDL- és OpenGL-hívásaira.
+A modelleket egy loader worker olvassa be ugyanannak a wasm-nak egy második példányával (`src/web.blood`), és kész csúcspontokat ad át.
+A `?ship` a cím végén az űrhajót jelöli be előre. Az F12 letölti a képet.
+
 ## Az égbolt
 
 5149 égitest a Spider Paint `deepsky` modelljéből, a valódi helyén: 3239 csillag, 510 bolygó, hold és exobolygó, 1000 galaxis és 400 fekete lyuk, a Holdtól 33,8 milliárd fényévig.
@@ -85,6 +97,7 @@ A Groq-párbeszéd kimaradt, a beszélgetés a helyi válaszokkal megy. Az áll�
 | Hely | Mi van benne |
 | --- | --- |
 | `src/` | A játék: motor, világ, történet, felület, hang |
+| `web/` | A böngészős változat hídja és építése |
 | `models/*.3draft` | A modellek, 3Draft 3-as formátum |
 | `models/recipes/*.kit` | Amiből az állomás, a hajó és a robotok készülnek |
 | `models/cast.json`, `models/cast/` | A 48 ember és a 8 android, a Spider Paint karaktergenerátorának szavaival, csontvázzal |

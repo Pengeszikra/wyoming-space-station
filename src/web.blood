@@ -1,0 +1,116 @@
+namespace wyoming
+
+// The game in a browser. WebAssembly cannot reach the page, so web/index.html answers every SDL and OpenGL call of src/gl.blood,
+// and calls the functions below. The loader worker runs a second copy of the same module: it reads the .3draft files and hands over
+// finished shapes, while the page stays free.
+extern service Web {
+    fn take(@ptr data: [u8], n: u32) = "web_take";       // here is what you asked for
+    fn trouble(@ptr why: [u8], n: u32) = "web_trouble";  // it cannot go on
+    fn save() = "web_save";                              // keep this frame as a picture
+}
+fn hand_over(b: std.bytes.Bytes) needs { Web } { Web.take(b.view_of(), b.len().to_u32()) }
+fn complain(why: str) needs { Web } { let b = std.bytes.Bytes.new(); b.push_str(why); Web.trouble(b.view_of(), b.len().to_u32()) }
+
+/// What of a shape is not raw vertices.
+@derive(std.Json)
+struct Label { name: str, ranges: Vec<Range>, joints: Vec<Joint>, marks: Vec<Mark>, lo: V, hi: V, verts: u64, lines: u64 }
+
+fn pack(name: str, s: Shape) -> std.bytes.Bytes {
+    let head = std.json.encode(Label { name: name.clone(), ranges: s.ranges.clone(), joints: s.joints.clone(), marks: s.marks.clone(), lo: s.lo, hi: s.hi, verts: s.verts.len(), lines: s.lines.len() })
+    let out = std.bytes.Bytes.new()
+    out.push_u32_le(head.len().to_u32())
+    out.push_str(head)
+    out.push_bytes(s.verts.view_of())
+    out.push_bytes(s.lines.view_of())
+    out
+}
+fn unpack(b: [u8]) -> Made fails { BadScene } {
+    if b.len() < 4 { fail BadScene { why: "an empty parcel" } }
+    let n = b[0].to_u64() | (b[1].to_u64() << 8) | (b[2].to_u64() << 16) | (b[3].to_u64() << 24)
+    if b.len() < 4 + n { fail BadScene { why: "a parcel cut short" } }
+    let text = std.text.from_utf8_slice(b[4..4 + n]) catch { _ => fail BadScene { why: "a damaged parcel" } }
+    let h = std.json.decode<Label>(text) catch { _ => fail BadScene { why: "a damaged parcel" } }
+    let at = 4 + n
+    if b.len() != at + h.verts + h.lines { fail BadScene { why: "${h.name}: a parcel cut short" } }
+    let s = Shape { verts: std.bytes.Bytes.new(), lines: std.bytes.Bytes.new(), ranges: h.ranges.clone(), joints: h.joints.clone(), marks: h.marks.clone(), lo: h.lo, hi: h.hi }
+    s.verts.push_bytes(b[at..at + h.verts])
+    s.lines.push_bytes(b[at + h.verts..b.len()])
+    Made { name: h.name.clone(), shape: .Some(move s), why: "" }
+}
+
+// ---- in the loader worker
+
+/// The files the game needs, one on a line: ink, roofs, name.
+@target(os: "wasm") @export("web_orders") pub fn web_orders(book: [u8]) needs { Web } {
+    try {
+        let out = std.bytes.Bytes.new()
+        for q in orders(book_of(std.text.from_utf8_slice(book)?)?) { out.push_str("${if q.ink { "1" } else { "0" }} ${if q.roofs { "1" } else { "0" }} ${q.name}\n") }
+        hand_over(out)
+    } catch { _ => complain("data/story.json is damaged") }
+}
+@target(os: "wasm") @export("web_shape") pub fn web_shape(name: [u8], text: [u8], ink: u32, roofs: u32) needs { Web } {
+    try {
+        let who = std.text.from_utf8_slice(name)?
+        let s = read_shape(std.text.from_utf8_slice(text)?, ink != 0, roofs != 0)?
+        hand_over(pack(who.replace("cast/", ""), s))
+    } catch {
+        BadScene { why } => complain(why)
+        _ => complain("a model is not text")
+    }
+}
+
+// ---- on the page
+
+/// What has arrived so far.
+struct Parcels { made: Vec<Made> }
+@target(os: "wasm") @export("web_parcels") pub fn web_parcels() -> u64 { std.hot.box_new<Parcels>(Parcels { made: [] }) }
+@target(os: "wasm") @export("web_arrived") pub fn web_arrived(box: u64, data: [u8]) needs { Web } {
+    let p = std.hot.box_take<Parcels>(box)
+    try { p.made.push(unpack(data)?) } catch { BadScene { why } => complain(why) }
+    std.hot.box_put<Parcels>(box, move p)
+}
+fn set_out(move made: Vec<Made>, font_: [u8], sky_: [u8], book_: [u8], ship: bool) -> Run needs { Sdl, Gl } fails { std.Malformed, std.json.Bad, BadFont, BadScene, NoWindow } {
+    let s = Screen { win: 1, wide: 1280, tall: 720, points: 1.0, full: false }
+    read_screen(mut s)
+    let raw: Vec<u8> = []
+    for x in font_ { raw.push(x) }
+    let font = read_font(raw)?
+    let book = book_of(std.text.from_utf8_slice(book_)?)?
+    let sky = read_sky(std.text.from_utf8_slice(sky_)?)?
+    let r = new_renderer(s.wide, s.tall, font, sky, 4, HULL_SEED)?
+    let a = gather(made)?
+    put_signs(mut r, a, font)
+    let g = new_game(move book, new_world(a.marks, a.ship_marks), move sky, Sdl.counter())
+    g.on_ship = ship
+    new_run(move g, move a, move r, new_page(), move font, move s)
+}
+/// The game itself, once everything is here; 0 if it cannot start.
+@target(os: "wasm") @export("web_begin") pub fn web_begin(box: u64, font: [u8], sky: [u8], book: [u8], ship: u32) -> u64 needs { Sdl, Gl, Web } {
+    let p = std.hot.box_into_inner<Parcels>(box)
+    try { std.hot.box_new<Run>(set_out(move p.made, font, sky, book, ship != 0)?) } catch {
+        NoWindow { why } => { complain(why); 0 }
+        BadScene { why } => { complain(why); 0 }
+        _ => { complain("a file in data/ is damaged"); 0 }
+    }
+}
+/// One frame; 0 when the game is over and the page may stop.
+@target(os: "wasm") @export("web_frame") pub fn web_frame(box: u64) -> u32 needs { Sdl, Gl, Web } {
+    let q = std.hot.box_take<Run>(box)
+    let on: u32 = 1
+    try { let _ = frame(mut q)? } catch { NoWindow { why } => { complain(why); on = 0 } }
+    if q.wish.shot { q.wish.shot = false; Web.save(); tell(mut q.g, say("Mentve: wyoming.png", "Saved: wyoming.png")) }
+    if q.g.quit { on = 0 }
+    std.hot.box_put<Run>(box, move q)
+    on
+}
+
+test "a shape comes out of its parcel as it went in" {
+    provide { std.sys.Host } {
+        let s = read_shape(std.sys.Fs.read_text("models/robot.cargo.3draft")?, true, false)?
+        let m = unpack(pack("robot.cargo", s).view_of())?
+        let .Some(t) = m.shape else { assert false; return }
+        assert m.name == "robot.cargo" && t.verts.view_of() == s.verts.view_of() && t.lines.view_of() == s.lines.view_of()
+        assert t.ranges.len() == s.ranges.len() && t.ranges[0].count == s.ranges[0].count && t.joints.len() == s.joints.len()
+        assert t.lo.x == s.lo.x && t.hi.y == s.hi.y
+    }
+}

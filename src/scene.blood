@@ -22,8 +22,10 @@ struct FileScene { format: str, version: u64, palette: Vec<FilePaint>, objects: 
 
 struct BadScene { why: str }
 
+@derive(std.Json)
 struct Joint { name: str, parent: i64, at: V }
 /// One drawable group of a file: its solid faces, its see-through ones and its lines, as ranges of the buffers.
+@derive(std.Json)
 struct Range { name: str, first: u64, count: u64, glass: u64, glass_count: u64, line: u64, line_count: u64 }
 struct Shape {
     verts: std.bytes.Bytes, lines: std.bytes.Bytes, ranges: Vec<Range>, joints: Vec<Joint>, marks: Vec<Mark>, lo: V, hi: V

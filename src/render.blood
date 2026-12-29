@@ -89,7 +89,7 @@ fn drop_target(t: Target) needs { Gl } {
 fn new_renderer(wide: i32, tall: i32, font: Font, sky: Sky, samples: i32, hull_seed: u64) -> Renderer needs { Gl } fails { NoWindow, std.Malformed } {
     let shadow = new_texture()
     smooth_texture(shadow)
-    Gl.image(0x0DE1, 0, 0x81A6, SHADOW_SIZE, SHADOW_SIZE, 0, 0x1902, FLOAT, 0)
+    Gl.image(0x0DE1, 0, 0x81A6, SHADOW_SIZE, SHADOW_SIZE, 0, 0x1902, 0x1405, 0) // (24 bits go with whole numbers; WebGL takes nothing else)
     Gl.texture_set(0x0DE1, 0x884C, 0x884E)
     Gl.texture_set(0x0DE1, 0x884D, 0x0203)
     let shadow_frame = new_frame()
@@ -100,7 +100,8 @@ fn new_renderer(wide: i32, tall: i32, font: Font, sky: Sky, samples: i32, hull_s
     let letters = new_texture()
     smooth_texture(letters)
     Gl.unpack(0x0CF5, 1)
-    Gl.image_from(0x0DE1, 0, 0x8229, font.wide.to_i32(), font.tall.to_i32(), 0, 0x1903, BYTE, font.pixels.view_of())
+    Gl.image(0x0DE1, 0, 0x8229, font.wide.to_i32(), font.tall.to_i32(), 0, 0x1903, BYTE, 0)
+    Gl.image_part(0x0DE1, 0, 0, 0, font.wide.to_i32(), font.tall.to_i32(), 0x1903, BYTE, font.pixels.view_of())
     let flat_array = new_array()
     let flat_buffer = new_buffer()
     Gl.bind_array(flat_array)

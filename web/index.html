@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wyoming · 7Q</title>
+<meta name="claude:search" content="Wyoming · 7Q: a walkable 3D space station and starship adventure in the browser, written in Blood and compiled to WebAssembly with WebGL2. Pick a captain, walk the Wyoming station, talk to the crew and fly the 7th Quadrant ship among real stars. In Hungarian and English.">
+<style>
+  html,body{margin:0;height:100%;background:#05070b;overflow:hidden}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none;display:block}
+  #wait{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;padding:24px;background:#05070b;color:#d9e6ee;font:16px/1.45 "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+  #wait h1{margin:0;font-size:34px;font-weight:600;letter-spacing:.04em}
+  #wait p{margin:0;color:#8fa6b4;max-width:44ch;overflow-wrap:anywhere}
+  #bar{width:min(320px,70vw);height:3px;margin:0 auto;background:#1b2731}
+  #bar i{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:#ffb547}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Wyoming · 7Q"></canvas>
+<div id="wait" role="status"><h1>Wyoming · 7Q</h1><div id="bar"><i></i></div><p id="news">Betöltés…</p></div>
+
+<!-- The loader worker: a second copy of the same module reads the .3draft files, and the page gets finished shapes. -->
+<script id="loader" type="text/plain">
+onmessage = async ({data: {module, base}}) => {
+  let mem, taken, why = '';
+  const bytes = (p, n) => new Uint8Array(mem.buffer, p >>> 0, n >>> 0);
+  const own = {
+    web_take: (p, n) => { taken = bytes(p, n).slice(); },
+    web_trouble: (p, n) => { why = new TextDecoder().decode(bytes(p, n)); },
+  };
+  // (what draws or plays is never called here)
+  const env = new Proxy(own, {get: (t, k) => t[k] ?? (() => { throw Error(`${String(k)} in the loader`); })});
+  const get = async path => {
+    const r = await fetch(new URL(path, base));
+    if (!r.ok) throw Error(`${path}: ${r.status}`);
+    return new Uint8Array(await r.arrayBuffer());
+  };
+  try {
+    const x = (await WebAssembly.instantiate(module, {env: Object.fromEntries(WebAssembly.Module.imports(module).map(i => [i.name, env[i.name]]))})).exports;
+    mem = x.memory;
+    x.__wasm_call_ctors?.();
+    const call = (f, parts, ...rest) => {
+      const at = parts.map(b => { const p = x.blood_alloc(b.length, 16) >>> 0; if (!p) throw Error('out of memory'); bytes(p, b.length).set(b); return p; });
+      taken = undefined; why = '';
+      f(...parts.flatMap((b, i) => [at[i], b.length]), ...rest);
+      parts.forEach((b, i) => x.blood_free(at[i], b.length));
+      if (why || !taken) throw Error(why || 'nothing came back');
+      return taken;
+    };
+    const plain = ['data/font.sdf', 'data/deepsky.json', 'data/story.json'].map(get);
+    plain.forEach(p => p.catch(() => {}));
+    const book = await plain[2];
+    const list = new TextDecoder().decode(call(x.web_orders, [book])).trim().split('\n').map(l => {
+      const [ink, roofs, name] = l.split(' ');
+      const file = get(`models/${name}.3draft`);
+      file.catch(() => {});
+      return {ink: +ink, roofs: +roofs, name, file};
+    });
+    let work = 0;
+    for (const [i, q] of list.entries()) { // (in order: the walls of the station come before those of the ship)
+      const text = await q.file, t = performance.now();
+      const shape = call(x.web_shape, [new TextEncoder().encode(q.name), text], q.ink, q.roofs);
+      work += performance.now() - t;
+      postMessage({shape, name: q.name, done: i + 1, of: list.length}, [shape.buffer]);
+    }
+    const [font, sky] = await Promise.all(plain);
+    postMessage({ready: true, font, sky, book, work});
+  } catch (e) { postMessage({trouble: e.message}); }
+};
+</script>
+
+<script type="module">
+// The bridge: WebAssembly cannot reach the page, so here every SDL and OpenGL call of src/gl.blood gets its answer. The game is in Blood.
+const $ = id => document.getElementById(id);
+const canvas = $('view');
+const say = text => { $('news').textContent = text; };
+let stopped = false;
+const stop = text => { stopped = true; $('bar').hidden = true; $('wait').hidden = false; say(text); document.exitPointerLock?.(); };
+
+const gl = canvas.getContext('webgl2', {alpha: false, antialias: false, depth: true, powerPreference: 'high-performance'});
+let x, box = 0n;
+const u8 = (p, n) => new Uint8Array(x.memory.buffer, p >>> 0, n);
+const view = () => new DataView(x.memory.buffer);
+const text_at = (p, n) => new TextDecoder().decode(u8(p, n));
+const c_text = p => { const m = new Uint8Array(x.memory.buffer); p = Number(p); return new TextDecoder().decode(m.subarray(p, m.indexOf(0, p))); };
+const f32 = (p, n) => new Float32Array(x.memory.buffer, p >>> 0, n);
+
+// ---- OpenGL: numbers on that side, objects on this one
+const things = [null];
+const keep = o => things.push(o) - 1;
+const make = f => (n, p) => { for (let i = 0; i < n; i++) view().setUint32((p >>> 0) + 4 * i, keep(gl[f]()), true); };
+const drop = f => (n, p) => { for (let i = 0; i < n; i++) { const k = view().getUint32((p >>> 0) + 4 * i, true); gl[f](things[k]); things[k] = null; } };
+const write_log = (s, most, p) => { const b = new TextEncoder().encode(s ?? '').subarray(0, most - 1); u8(p, b.length).set(b); };
+const PIXEL = {0x1908: 4, 0x1903: 1}, SIZE = {0x1401: 1, 0x1406: 4};
+const POINT_SIZE = 0x8642; // always on here
+const card = {
+  glEnable: k => { if (k !== POINT_SIZE) gl.enable(k); },
+  glDisable: k => { if (k !== POINT_SIZE) gl.disable(k); },
+  glDepthMask: on => gl.depthMask(!!on),
+  glCreateShader: k => keep(gl.createShader(k)),
+  glShaderSource: (s, n, list) => {
+    let t = '';
+    for (let i = 0; i < n; i++) t += c_text(view().getBigUint64((list >>> 0) + 8 * i, true));
+    gl.shaderSource(things[s], t.replace('#version 330 core', '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DShadow;'));
+  },
+  glCompileShader: s => gl.compileShader(things[s]),
+  glGetShaderiv: (s, k, p) => view().setInt32(p >>> 0, +gl.getShaderParameter(things[s], k), true),
+  glGetShaderInfoLog: (s, most, _, p) => write_log(gl.getShaderInfoLog(things[s]), most, p),
+  glCreateProgram: () => keep(gl.createProgram()),
+  glAttachShader: (p, s) => gl.attachShader(things[p], things[s]),
+  glLinkProgram: p => gl.linkProgram(things[p]),
+  glGetProgramiv: (s, k, p) => view().setInt32(p >>> 0, +gl.getProgramParameter(things[s], k), true),
+  glGetProgramInfoLog: (s, most, _, p) => write_log(gl.getProgramInfoLog(things[s]), most, p),
+  glUseProgram: p => gl.useProgram(things[p]),
+  glGetUniformLocation: (p, name) => { const at = gl.getUniformLocation(things[p], c_text(name)); return at ? keep(at) : 0; },
+  glUniform1i: (at, a) => gl.uniform1i(things[at], a),
+  glUniform1f: (at, a) => gl.uniform1f(things[at], a),
+  glUniform2f: (at, a, b) => gl.uniform2f(things[at], a, b),
+  glUniform3f: (at, a, b, c) => gl.uniform3f(things[at], a, b, c),
+  glUniform4f: (at, a, b, c, d) => gl.uniform4f(things[at], a, b, c, d),
+  glUniform4fv: (at, n, p) => gl.uniform4fv(things[at], f32(p, 4 * n)),
+  glUniformMatrix4fv: (at, n, flip, p) => gl.uniformMatrix4fv(things[at], !!flip, f32(p, 16 * n)),
+  glGenBuffers: make('createBuffer'), glGenVertexArrays: make('createVertexArray'), glGenTextures: make('createTexture'),
+  glGenFramebuffers: make('createFramebuffer'), glGenRenderbuffers: make('createRenderbuffer'),
+  glDeleteTextures: drop('deleteTexture'), glDeleteFramebuffers: drop('deleteFramebuffer'), glDeleteRenderbuffers: drop('deleteRenderbuffer'),
+  glDeleteBuffers: drop('deleteBuffer'), glDeleteVertexArrays: drop('deleteVertexArray'),
+  glBindBuffer: (k, b) => gl.bindBuffer(k, things[b]),
+  glBufferData: (k, n, p, use) => gl.bufferData(k, u8(p, Number(n)), use),
+  glBindVertexArray: a => gl.bindVertexArray(things[a]),
+  glVertexAttribPointer: (i, n, k, unit, stride, from) => gl.vertexAttribPointer(i, n, k, !!unit, stride, Number(from)),
+  glEnableVertexAttribArray: i => gl.enableVertexAttribArray(i),
+  glBindTexture: (k, t) => gl.bindTexture(k, things[t]),
+  glTexImage2D: (k, level, inside, w, h, border, format, type) => gl.texImage2D(k, level, inside, w, h, border, format, type, null),
+  glTexSubImage2D: (k, level, a, b, w, h, format, type, p) => { const n = w * h * PIXEL[format]; gl.texSubImage2D(k, level, a, b, w, h, format, type, SIZE[type] === 4 ? f32(p, n) : u8(p, n)); },
+  glBindFramebuffer: (k, f) => gl.bindFramebuffer(k, things[f]),
+  glFramebufferTexture2D: (k, slot, tex, t, level) => gl.framebufferTexture2D(k, slot, tex, things[t], level),
+  glBindRenderbuffer: (k, r) => gl.bindRenderbuffer(k, things[r]),
+  glFramebufferRenderbuffer: (k, slot, kind, r) => gl.framebufferRenderbuffer(k, slot, kind, things[r]),
+  glDrawBuffer: k => gl.drawBuffers([k]),
+};
+const same = {glActiveTexture: 'activeTexture', glBlendFunc: 'blendFunc', glCheckFramebufferStatus: 'checkFramebufferStatus', glClear: 'clear', glClearColor: 'clearColor', glDrawArrays: 'drawArrays', glGenerateMipmap: 'generateMipmap', glTexParameteri: 'texParameteri', glViewport: 'viewport', glScissor: 'scissor', glVertexAttribDivisor: 'vertexAttribDivisor', glPixelStorei: 'pixelStorei', glReadBuffer: 'readBuffer', glBlitFramebuffer: 'blitFramebuffer', glDepthFunc: 'depthFunc', glPolygonOffset: 'polygonOffset', glDrawArraysInstanced: 'drawArraysInstanced', glRenderbufferStorageMultisample: 'renderbufferStorageMultisample'};
+for (const [k, f] of Object.entries(same)) card[k] = (...a) => gl[f](...a);
+
+// ---- events, laid out as SDL_Event
+const queue = [];
+const event = (kind, fill) => { const e = new DataView(new ArrayBuffer(56)); e.setUint32(0, kind, true); fill?.(e); queue.push(new Uint8Array(e.buffer)); };
+const KEYS = {Enter: 40, Escape: 41, Backspace: 42, Tab: 43, Space: 44, Minus: 45, Equal: 46, BracketLeft: 47, BracketRight: 48, Backquote: 53, Digit0: 39, ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, NumpadEnter: 88, Numpad0: 98, ControlLeft: 224, ShiftLeft: 225, ShiftRight: 229};
+for (let i = 0; i < 26; i++) KEYS['Key' + String.fromCharCode(65 + i)] = 4 + i;
+for (let i = 1; i < 10; i++) { KEYS['Digit' + i] = 29 + i; KEYS['Numpad' + i] = 88 + i; }
+for (let i = 1; i < 13; i++) KEYS['F' + i] = 57 + i;
+const key = (down, code, again) => event(down ? 0x300 : 0x301, e => { e.setUint8(12, +down); e.setUint8(13, +again); e.setUint32(16, code, true); });
+let typing = false;
+addEventListener('keydown', e => {
+  wake();
+  if (e.ctrlKey || e.metaKey) { if (!e.getModifierState('AltGraph')) return; }
+  const code = KEYS[e.code];
+  if (code) { key(true, code, e.repeat); e.preventDefault(); }
+  if (typing && [...e.key].length === 1) { event(0x303, q => new Uint8Array(q.buffer).set(new TextEncoder().encode(e.key), 12)); e.preventDefault(); }
+});
+addEventListener('keyup', e => { if (KEYS[e.code]) key(false, KEYS[e.code], false); });
+addEventListener('blur', () => event(0x200, e => e.setUint8(12, 13)));
+
+// a page may hold the mouse only after a click, and Esc always lets it go
+let want = false, lockable = !!canvas.requestPointerLock && matchMedia('(pointer: fine)').matches, swallowed = false;
+const locked = () => document.pointerLockElement === canvas;
+const grab = () => { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch {} };
+document.addEventListener('pointerlockerror', () => {});
+document.addEventListener('pointerlockchange', () => {
+  if (!locked() && want && document.hasFocus()) { key(true, 41, false); key(false, 41, false); }
+});
+let tries = 0, last = [0, 0];
+canvas.addEventListener('pointerdown', e => {
+  wake(); canvas.focus(); last = [e.clientX, e.clientY];
+  if (want && lockable && !locked() && tries < 3) { tries++; swallowed = true; grab(); return; }
+  if (!locked()) canvas.setPointerCapture(e.pointerId);
+  motion(e); button(0x401, e);
+});
+canvas.addEventListener('pointerup', e => { if (swallowed) { swallowed = false; return; } button(0x402, e); });
+canvas.addEventListener('pointermove', e => motion(e));
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+const button = (kind, e) => event(kind, q => q.setUint8(16, [1, 2, 3][e.button] ?? 1));
+const motion = e => {
+  const dx = locked() ? e.movementX : e.clientX - last[0], dy = locked() ? e.movementY : e.clientY - last[1];
+  last = [e.clientX, e.clientY];
+  event(0x400, q => { q.setInt32(20, e.clientX, true); q.setInt32(24, e.clientY, true); q.setInt32(28, dx, true); q.setInt32(32, dy, true); });
+};
+let rolled = 0;
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  rolled -= e.deltaY * (e.deltaMode ? 33 : 1) / 100;
+  const n = Math.trunc(rolled);
+  if (n) { rolled -= n; event(0x403, q => q.setInt32(20, n, true)); }
+}, {passive: false});
+
+// ---- sound: pieces of 22050 Hz, one after the other
+let sound, until = 0;
+const clock = () => sound?.state === 'running' ? sound.currentTime : performance.now() / 1000;
+const wake = () => { if (!sound) { try { sound = new AudioContext(); sound.onstatechange = () => { until = 0; }; } catch {} } if (sound?.state === 'suspended') sound.resume(); };
+
+const size = () => [Math.max(1, innerWidth), Math.max(1, innerHeight)];
+const put2 = (p, q, a, b) => { view().setInt32(p >>> 0, a, true); view().setInt32(q >>> 0, b, true); };
+const born = Date.now() * 1000;
+const env = {
+  ...card,
+  SDL_PollEvent: p => { const e = queue.shift(); if (!e) return 0; u8(p, 56).set(e); return 1; },
+  SDL_GetWindowSize: (_, p, q) => put2(p, q, ...size()),
+  SDL_GL_GetDrawableSize: (_, p, q) => {
+    const k = Math.min(devicePixelRatio || 1, 2), [w, h] = size().map(n => Math.round(n * k));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    put2(p, q, w, h);
+  },
+  SDL_SetWindowFullscreen: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => {}); return 0; },
+  SDL_GetPerformanceCounter: () => BigInt(Math.floor(born + performance.now() * 1000)),
+  SDL_GetPerformanceFrequency: () => 1000000n,
+  SDL_SetRelativeMouseMode: on => { want = !!on; tries = 0; if (want && lockable) grab(); if (!want && locked()) document.exitPointerLock(); return 0; },
+  SDL_StartTextInput: () => { typing = true; },
+  SDL_StopTextInput: () => { typing = false; },
+  SDL_OpenAudioDevice: () => 1,
+  SDL_PauseAudioDevice: () => {},
+  SDL_GetQueuedAudioSize: () => Math.max(0, Math.round((until - clock()) * 22050)) * 4,
+  SDL_QueueAudio: (_, p, n) => {
+    const now = clock();
+    if (until < now) until = now + 0.02;
+    if (sound?.state === 'running') {
+      const piece = sound.createBuffer(1, n / 4, 22050), from = sound.createBufferSource();
+      piece.copyToChannel(f32(p, n / 4), 0);
+      from.buffer = piece; from.connect(sound.destination); from.start(until);
+    }
+    until += n / 4 / 22050;
+    return 0;
+  },
+  web_take: () => {},
+  web_trouble: (p, n) => stop(text_at(p, n)),
+  web_save: () => canvas.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'wyoming.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9999); }),
+};
+
+const give = (f, before, parts, ...rest) => {
+  const at = parts.map(b => { const p = x.blood_alloc(b.length, 16) >>> 0; if (!p) throw Error('out of memory'); u8(p, b.length).set(b); return p; });
+  const out = f(...before, ...parts.flatMap((b, i) => [at[i], b.length]), ...rest);
+  parts.forEach((b, i) => x.blood_free(at[i], b.length));
+  return out;
+};
+const step = () => {
+  if (stopped) return;
+  try { if (!x.web_frame(box)) { if (!stopped) stop('Vége. Új játékhoz töltsd újra az oldalt.'); return; } }
+  catch (e) { console.error(e); stop(`A játék megállt: ${e.message}`); return; }
+  requestAnimationFrame(step);
+};
+const start = async () => {
+  if (!gl) return stop('Ehhez a játékhoz WebGL2 kell, ez a böngésző nem adja.');
+  if (!gl.getExtension('EXT_color_buffer_float')) return stop('Ez a videokártya nem tud lebegőpontos képbe rajzolni (EXT_color_buffer_float).');
+  gl.getExtension('EXT_texture_filter_anisotropic');
+  canvas.addEventListener('webglcontextlost', () => stop('A videokártya elengedte a képet. Töltsd újra az oldalt.'));
+  const base = new URL('.', location.href).href, began = performance.now();
+  const r = await fetch('wyoming.wasm');
+  if (!r.ok) throw Error(`wyoming.wasm: ${r.status}`);
+  const module = await WebAssembly.compile(await r.arrayBuffer());
+  const lacks = WebAssembly.Module.imports(module).filter(i => !env[i.name]).map(i => i.name);
+  if (lacks.length) throw Error(`a híd nem ismeri: ${lacks.join(', ')}`);
+  x = (await WebAssembly.instantiate(module, {env})).exports;
+  x.__wasm_call_ctors?.();
+  const parcels = x.web_parcels();
+  const worker = new Worker(URL.createObjectURL(new Blob([$('loader').textContent], {type: 'text/javascript'})));
+  worker.onerror = e => stop(`A betöltő megállt: ${e.message}`);
+  worker.onmessage = ({data: d}) => {
+    if (stopped) return;
+    if (d.trouble) return stop(`Nem sikerült betölteni: ${d.trouble}`);
+    try {
+      if (d.shape) {
+        give(x.web_arrived, [parcels], [d.shape]);
+        $('bar').firstChild.style.transform = `scaleX(${d.done / d.of})`;
+        say(`Modellek: ${d.done} / ${d.of}`);
+        return;
+      }
+      worker.terminate();
+      const t = performance.now();
+      box = give(x.web_begin, [parcels], [d.font, d.sky, d.book], +new URLSearchParams(location.search).has('ship'));
+      if (!box || stopped) return;
+      console.info(`wyoming: loader ${Math.round(d.work)} ms, start ${Math.round(performance.now() - t)} ms, in all ${Math.round(performance.now() - began)} ms`);
+      $('wait').hidden = true;
+      canvas.focus();
+      step();
+    } catch (e) { console.error(e); stop(`A játék nem indult el: ${e.message}`); }
+  };
+  worker.postMessage({module, base});
+};
+start().catch(e => { console.error(e); stop(`Nem sikerült betölteni: ${e.message}`); });
+</script>
+</body>
+</html>

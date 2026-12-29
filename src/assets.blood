@@ -112,10 +112,23 @@ fn boulder(size: u64) -> Shape {
     s
 }
 
-fn load_assets(folder: str, cast: Vec<str>) -> Assets needs { std.sys.Fs, Gl, std.tasks.Tasks } fails { BadScene } {
-    let list: Vec<Wanted> = [wanted(folder, "station", true, true)?, wanted(folder, "ship", true, true)?, wanted(folder, "drone", true, false)?, wanted(folder, "lander", true, false)?, wanted(folder, "miner", true, false)?, wanted(folder, "door", true, false)?, wanted(folder, "chip", false, false)?]
-    for id in cast { list.push(wanted(folder, if id.starts_with("robot.") { id } else { "cast/$id" }, true, false)?) }
-    let made = std.tasks.par_map_dynamic(list.view_of(), 1) { w => make(w) }
+/// Which files the game needs, and how each is read; both the program and the browser's loader go by this.
+struct Order { name: str, ink: bool, roofs: bool }
+fn orders(b: Book) -> Vec<Order> {
+    let out: Vec<Order> = []
+    for n in ["station", "ship"] { out.push(Order { name: n.clone(), ink: true, roofs: true }) }
+    for n in ["drone", "lander", "miner", "door"] { out.push(Order { name: n.clone(), ink: true, roofs: false }) }
+    out.push(Order { name: "chip", ink: false, roofs: false })
+    for a in b.actors { out.push(Order { name: if a.id.starts_with("robot.") { a.id.clone() } else { "cast/${a.id}" }, ink: true, roofs: false }) }
+    out
+}
+fn load_assets(folder: str, list_: Vec<Order>) -> Assets needs { std.sys.Fs, Gl, std.tasks.Tasks } fails { BadScene } {
+    let list: Vec<Wanted> = []
+    for q in list_ { list.push(wanted(folder, q.name, q.ink, q.roofs)?) }
+    gather(std.tasks.par_map_dynamic(list.view_of(), 1) { w => make(w) })?
+}
+/// The shapes, onto the graphics card.
+fn gather(made: Vec<Made>) -> Assets needs { Gl } fails { BadScene } {
     let a = Assets { bodies: [], index: Map.new(), marks: [], ship_marks: 0 }
     for m in made {
         let .Some(s) = m.shape else { fail BadScene { why: "${m.name}: ${m.why}" } }

@@ -1,6 +1,6 @@
 namespace wyoming
 
-@derive(Copy)
+@derive(Copy, std.Json)
 struct V { x: f64, y: f64, z: f64 }
 @inline
 fn v(x: f64, y: f64, z: f64) -> V { V { x, y, z } }

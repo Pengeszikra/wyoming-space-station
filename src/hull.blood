@@ -177,7 +177,8 @@ fn new_hull(seed: u64) -> Hull needs { Gl } fails { NoWindow, std.Malformed } {
     Gl.active(0x84C0)
     Gl.bind_texture(0x0DE1, plan)
     for w in [0x2801u32, 0x2800] { Gl.texture_set(0x0DE1, w, 0x2600) }
-    Gl.image_from(0x0DE1, 0, 0x8814, PLAN.to_i32(), PLAN.to_i32() * 2, 0, 0x1908, FLOAT, data.view_of())
+    Gl.image(0x0DE1, 0, 0x8814, PLAN.to_i32(), PLAN.to_i32() * 2, 0, 0x1908, FLOAT, 0)
+    Gl.image_part(0x0DE1, 0, 0, 0, PLAN.to_i32(), PLAN.to_i32() * 2, 0x1908, FLOAT, data.view_of())
     let paint = sheet_texture()
     let form = sheet_texture()
     let frame = new_frame()

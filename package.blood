@@ -3,7 +3,7 @@ Package {
     version: "26.12.28001"
     entry: "wyoming.main"
     ffi: .Some { value: Ffi {
-      symbols: ["SDL_*", "gl*"]
+      symbols: ["SDL_*", "gl*", "web_*"]
       macos: Link {
         ld_flags: ["-L/opt/homebrew/lib", "-L/usr/local/lib"]
         libs: ["SDL2"]

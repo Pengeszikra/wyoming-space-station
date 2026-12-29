@@ -212,6 +212,52 @@ fn number_after(args: Vec<str>, name: str) -> Option<u64> {
     .None
 }
 
+/// The letters on the walls of the station, then on those of the ship.
+fn put_signs(mut r: Renderer, a: Assets, font: Font) needs { Gl } {
+    let letters = std.bytes.Bytes.new()
+    sign_letters(font, a.marks.view_of()[0..a.ship_marks], mut letters)
+    r.ship_signs = (letters.len() / 24).to_i32()
+    sign_letters(font, a.marks.view_of()[a.ship_marks..], mut letters)
+    upload(r.sign_buffer, letters, false)
+    r.signs = (letters.len() / 24).to_i32()
+}
+fn new_page() -> Page {
+    Page { data: std.bytes.Bytes.new(), over: std.bytes.Bytes.new(), on_top: false, wide: 1280.0, tall: 720.0, px: 1.0, mouse: v(-1.0, -1.0, 0.0), click: false, hits: [], hot: "", taken: [] }
+}
+
+/// Everything that lives from one frame to the next. The program's own loop and the browser (src/web.blood) both step it.
+struct Run { g: Game, a: Assets, r: Renderer, p: Page, font: Font, s: Screen, synth: Synth, wish: Wish, last: u64, talking: bool }
+fn new_run(move g: Game, move a: Assets, move r: Renderer, move p: Page, move font: Font, move s: Screen) -> Run needs { Sdl } {
+    let synth = open_sound()
+    let wish = Wish { full: false, shot: false, leaving: 0.0, dragging: false, moved: 0.0, held: false, right: false }
+    Run { g, a, r, p, font, s, synth, wish, last: Sdl.counter(), talking: false }
+}
+/// One step of the game and its picture; gives back how long the step was.
+fn frame(mut q: Run) -> f64 needs { Sdl, Gl } fails { NoWindow } {
+    events(mut q.g, mut q.p, mut q.wish, q.s)
+    if q.wish.full { q.s.full = !q.s.full; let _ = Sdl.fullscreen(q.s.win, if q.s.full { 0x1001 } else { 0 }); q.wish.full = false }
+    let hold = q.g.inside && !q.g.over && q.g.contact.is_none() && !q.g.help && !q.g.picking && !q.g.finding && (q.g.flight.is_none() || at_helm(q.g))
+    if hold != q.wish.held {
+        q.wish.held = hold
+        q.wish.dragging = false
+        q.p.mouse = v(-1.0, -1.0, 0.0)
+        let _ = Sdl.hold_mouse(if hold { 1 } else { 0 })
+    }
+    if (q.g.contact.is_some() || q.g.finding) != q.talking {
+        q.talking = !q.talking
+        if q.talking { Sdl.text_on() } else { Sdl.text_off() }
+    }
+    let now = Sdl.counter()
+    let dt = std.f64.min(0.05, (now - q.last).to_f64() / Sdl.frequency().to_f64())
+    q.last = now
+    q.wish.leaving -= dt
+    update(mut q.g, dt)
+    play(mut q.synth, mut q.g)
+    read_screen(mut q.s)
+    draw_frame(mut q.g, q.a, mut q.r, mut q.p, q.font, q.s, dt)?
+    dt
+}
+
 fn run(args: Vec<str>) -> u8 needs { Sdl, Gl, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, std.json.Bad, BadFont, BadScene, NoWindow, Lost } {
     let sky_only = args.len() > 1 && args[0] == "--sky"
     let tour = if args.len() > 1 && (args[0] == "--tour" || sky_only) { args[1].clone() } else { "" }
@@ -228,55 +274,25 @@ fn run(args: Vec<str>) -> u8 needs { Sdl, Gl, std.sys.Fs, std.sys.Stdio, std.tas
     read_screen(mut s)
     let font = read_font(std.sys.Fs.read("data/font.sdf")?)?
     let book = read_book()?
-    let cast: Vec<str> = []
-    for a in book.actors { cast.push(a.id.clone()) }
     let sky = read_sky(std.sys.Fs.read_text("data/deepsky.json")?)?
     let r = new_renderer(s.wide, s.tall, font, sky, 4, number_after(args, "--hull") ?? HULL_SEED)?
     if args.len() > 1 && args[0] == "--sheet" { return save_sheet(r.hull, args[1])? }
-    let a = load_assets("models", cast)?
-    let letters = std.bytes.Bytes.new()
-    sign_letters(font, a.marks.view_of()[0..a.ship_marks], mut letters)
-    r.ship_signs = (letters.len() / 24).to_i32()
-    sign_letters(font, a.marks.view_of()[a.ship_marks..], mut letters)
-    upload(r.sign_buffer, letters, false)
-    r.signs = (letters.len() / 24).to_i32()
+    let a = load_assets("models", orders(book))?
+    put_signs(mut r, a, font)
     let g = new_game(move book, new_world(a.marks, a.ship_marks), move sky, Sdl.counter())
-    let p = Page { data: std.bytes.Bytes.new(), over: std.bytes.Bytes.new(), on_top: false, wide: 1280.0, tall: 720.0, px: 1.0, mouse: v(-1.0, -1.0, 0.0), click: false, hits: [], hot: "", taken: [] }
+    let p = new_page()
     g.on_ship = args.any({ q => q == "--ship" })
     if sky_only { return take_sky(mut g, a, mut r, mut p, font, s, tour)? }
     if !tour.is_empty() { return take_tour(mut g, a, mut r, mut p, font, s, tour)? }
-    let synth = open_sound()
-    let wish = Wish { full: false, shot: false, leaving: 0.0, dragging: false, moved: 0.0, held: false, right: false }
-    let last = Sdl.counter()
-    let talking = false
-    while !g.quit {
-        events(mut g, mut p, mut wish, s)
-        if wish.full { s.full = !s.full; let _ = Sdl.fullscreen(win, if s.full { 0x1001 } else { 0 }); wish.full = false }
-        let hold = g.inside && !g.over && g.contact.is_none() && !g.help && !g.picking && !g.finding && (g.flight.is_none() || at_helm(g))
-        if hold != wish.held {
-            wish.held = hold
-            wish.dragging = false
-            p.mouse = v(-1.0, -1.0, 0.0)
-            let _ = Sdl.hold_mouse(if hold { 1 } else { 0 })
-        }
-        if (g.contact.is_some() || g.finding) != talking {
-            talking = !talking
-            if talking { Sdl.text_on() } else { Sdl.text_off() }
-        }
-        let now = Sdl.counter()
-        let dt = std.f64.min(0.05, (now - last).to_f64() / Sdl.frequency().to_f64())
-        last = now
-        wish.leaving -= dt
-        update(mut g, dt)
-        play(mut synth, mut g)
-        read_screen(mut s)
-        draw_frame(mut g, a, mut r, mut p, font, s, dt)?
-        if wish.shot {
+    let q = new_run(move g, move a, move r, move p, move font, move s)
+    while !q.g.quit {
+        let dt = frame(mut q)?
+        if q.wish.shot {
             let n: u64 = 1
             while std.sys.Fs.exists("wyoming-$n.png")? { n += 1 }
-            save_picture(s, "wyoming-$n.png")?
-            tell(mut g, say("Mentve: wyoming-$n.png", "Saved: wyoming-$n.png"))
-            wish.shot = false
+            save_picture(q.s, "wyoming-$n.png")?
+            tell(mut q.g, say("Mentve: wyoming-$n.png", "Saved: wyoming-$n.png"))
+            q.wish.shot = false
         }
         Sdl.swap(win)
         if dt < 0.004 { Sdl.delay(4) }

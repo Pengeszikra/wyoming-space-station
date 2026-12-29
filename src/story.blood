@@ -348,7 +348,8 @@ fn reply(b: Book, i: u64, question: str, ship: bool, en: bool) -> str {
     }
 }
 
-fn read_book() -> Book needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } { std.json.decode<Book>(std.sys.Fs.read_text("data/story.json")?)? }
+fn book_of(text: str) -> Book fails { std.json.Bad } { std.json.decode<Book>(text)? }
+fn read_book() -> Book needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } { book_of(std.sys.Fs.read_text("data/story.json")?)? }
 
 test "the mission runs from the briefing to the report, then in voyages of three cases" {
     provide { std.sys.Host } {
