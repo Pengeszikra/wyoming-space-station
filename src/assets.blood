@@ -119,7 +119,7 @@ fn orders(b: Book) -> Vec<Order> {
     for n in ["station", "ship", "lark"] { out.push(Order { name: n.clone(), ink: true, roofs: true }) }
     for n in ["drone", "lander", "miner", "door", "lark.door", "lark.slide", "lark.ramp", "lark.leg", "hangar.gate", "hangar.bridge", "lift.leaf", "lift.floor"] { out.push(Order { name: n.clone(), ink: true, roofs: false }) }
     out.push(Order { name: "lot", ink: true, roofs: true })
-    for n in ["chip", "car"] { out.push(Order { name: n.clone(), ink: false, roofs: false }) }
+    for n in ["chip", "car"] { out.push(Order { name: n.clone(), ink: n == "car", roofs: false }) }
     for a in b.actors { out.push(Order { name: if a.id.starts_with("robot.") { a.id.clone() } else { "cast/${a.id}" }, ink: a.id.starts_with("robot."), roofs: false }) } // (people have no lines)
     for a in b.actors { if breathes(a.id) { out.push(Order { name: "cast/${suit_of(a.id)}", ink: false, roofs: false }) } }
     out

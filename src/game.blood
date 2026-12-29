@@ -983,8 +983,8 @@ fn picture_of(mut g: Game, a: Assets, aspect: f64, dt: f64) -> Picture {
             if draws[i].body == body_of(a, "lark.slide") { draws[i].plated = false; draws[i].craft = 2.0 }
         }
     }
-    let own_car = body_of(a, "car") // it looks as its model does, inside and out
-    for i in 0..draws.len() { if draws[i].body == own_car { draws[i].plated = false; draws[i].craft = 0.0; draws[i].core = 0.0; draws[i].ink = 0.0; draws[i].whole = true } }
+    let own_car = body_of(a, "car") // it looks as it does in Bloo3D-Ray, inside and out
+    for i in 0..draws.len() { if draws[i].body == own_car { draws[i].plated = false; draws[i].craft = 0.0; draws[i].core = 0.0; draws[i].whole = true } }
     let lamps: Vec<Lamp> = if up { lot_lamps() } else { [] }
     if !outside && !up && !g.car {
         let near: Vec<(f64, u64)> = []

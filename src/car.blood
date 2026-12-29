@@ -186,7 +186,7 @@ fn driver(g: Game, a: Assets, mut out: Vec<Draw>) {
     let k = std.f64.min(1.0, std.f64.min(0.43 / wide, std.f64.min(0.55 / b.hi.z, 1.45 / (b.hi.y - b.lo.y))))
     person(g, a, g.hero, join(moved(v(CAR_CHAIR.x, CAR_TOP - k * b.hi.y, CAR_CHAIR.z)), sized(k)), actor_pose(g, a, g.hero, 0.0), mut out)
 }
-fn draw_car(a: Assets, o: Place, mut out: Vec<Draw>) { out.push(Draw { ink: 0.0, ..whole(a, "car", 0, join(o, join(moved(CAR_AT), sized(CAR_SCALE)))) }) }
+fn draw_car(a: Assets, o: Place, mut out: Vec<Draw>) { out.push(Draw { ink: 0.85, studio: true, ..whole(a, "car", 0, join(o, join(moved(CAR_AT), sized(CAR_SCALE)))) }) }
 /// The lot, the car on it, and the lift on both floors.
 fn draw_lot(g: Game, a: Assets, o: Place, roofs: bool, outside: bool, mut out: Vec<Draw>) {
     let up = up_there(here(g)) && !outside

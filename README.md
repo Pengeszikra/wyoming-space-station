@@ -100,7 +100,7 @@ Melyik felület mikor milyen (a **B** gomb a papírt és a kartont kikapcsolja):
 | a Lark burkolata | mindenhonnan | kopott hajótest-textúra |
 | a Wyoming és a 7Q burkolata | mindenhonnan | kopott hajótest-textúra |
 | a tetőparkoló | mindenhonnan | kopott hajótest-textúra |
-| a repülő autó, kívül és belül | mindenhonnan | a saját felületei |
+| a repülő autó, kívül és belül | mindenhonnan | a saját felületei a bloo3D-ray stúdiófényében: tükröződő króm, lekerekített lakk, vékony élvonalak |
 | szereplők | belső terekben | papír |
 | világűr, bolygók, sziklák | bárhonnan | se papír, se karton |
 

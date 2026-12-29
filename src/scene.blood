@@ -2,7 +2,9 @@ namespace wyoming
 
 // .3draft files (version 3) as they are: triangles, ink lines, and what the recipe wrote down about the place.
 @derive(std.Json)
-struct FilePaint { name: str, color: str, metal: f64 = 0.0, rough: f64 = 0.5, alpha: f64 = 1.0, emit: f64 = 0.0 }
+struct FilePaint { name: str, color: str, metal: f64 = 0.0, rough: f64 = 0.5, alpha: f64 = 1.0, emit: f64 = 0.0, soft: f64 = 0.5 }
+@derive(std.Json)
+struct FileView { studio: bool = false }
 @derive(std.Json)
 struct FileMesh { pos: Vec<f64>, faces: Vec<Vec<u64>>, mats: Vec<str> = [], faceMats: Vec<i64> = [] }
 @derive(std.Json)
@@ -18,7 +20,7 @@ struct Mark { kind: str, id: str, color: str, at: Vec<f64> }
 @derive(std.Json)
 struct FileMeta { rig: FileRig = FileRig {}, marks: Vec<Mark> = [] }
 @derive(std.Json)
-struct FileScene { format: str, version: u64, palette: Vec<FilePaint>, objects: Vec<FileItem>, metadata: FileMeta = FileMeta {} }
+struct FileScene { format: str, version: u64, palette: Vec<FilePaint>, objects: Vec<FileItem>, metadata: FileMeta = FileMeta {}, view: FileView = FileView {} }
 
 struct BadScene { why: str }
 
@@ -98,6 +100,7 @@ fn layer_shift(name: str) -> V {
     if name.starts_with("sleeve") { return v(if name.ends_with(".L") { -0.002 } else { 0.002 }, 0.0, 0.0) }
     v(0.0, 0.0, 0.0)
 }
+/// A model made for the studio (the car) is read as Bloo3D-Ray reads it: round where its paint is soft, with a line where it turns by 20 degrees.
 /// `group` says which range an object belongs to; `ink`: with the lines of its folds.
 fn read_shape(text: str, ink: bool, roofs: bool) -> Shape fails { BadScene } {
     let file = std.json.decode<FileScene>(text) catch { _ => fail BadScene { why: "not a scene" } }
@@ -105,6 +108,9 @@ fn read_shape(text: str, ink: bool, roofs: bool) -> Shape fails { BadScene } {
     let paints: Vec<Paint> = []
     let slots: Map<str, u64> = Map.new()
     for p in file.palette { slots.insert(p.name.clone(), paints.len()); paints.push(paint_of(p)?) }
+    let polished = file.view.studio
+    let limits: Vec<f64> = []
+    for p in file.palette { limits.push(std.f64.min(std.f64.cos(40.0 * std.f64.PI / 180.0), 1.0 - 0.36 * p.soft)) }
     let joints: Vec<Joint> = []
     for j in file.metadata.rig.joints { joints.push(Joint { name: j.name.clone(), parent: j.parent, at: v(j.at[0], j.at[1], j.at[2]) }) }
     let rigged = joints.len() > 0
@@ -179,7 +185,7 @@ fn read_shape(text: str, ink: bool, roofs: bool) -> Shape fails { BadScene } {
                     if known.lookup(key) is .Some(j) {
                         let e = folds[j]
                         e.times += 1
-                        if dot(e.n, n) < 0.87 || paint_step(paints[e.paint], paints[of_face[i]]) { e.ink = true }
+                        if polished { if dot(e.n, n) < 0.94 { e.ink = true } } else if dot(e.n, n) < 0.87 || paint_step(paints[e.paint], paints[of_face[i]]) { e.ink = true }
                         folds[j] = e
                     } else {
                         known.insert(key, folds.len())
@@ -188,13 +194,22 @@ fn read_shape(text: str, ink: bool, roofs: bool) -> Shape fails { BadScene } {
                 }
             }
             for e in folds {
-                if !(e.ink || e.times == 1) || long(sub(pts[e.a], pts[e.b])) < 0.02 || paints[e.paint].emit > 60 { continue }
+                if !(e.ink || e.times == 1) || !polished && (long(sub(pts[e.a], pts[e.b])) < 0.02 || paints[e.paint].emit > 60) { continue }
                 push_v(mut lines[set], pts[e.a])
                 push_v(mut lines[set], pts[e.b])
                 for q in [e.a, e.b] {
                     lines[set].push_bytes(holds[q].joints)
                     lines[set].push_bytes(holds[q].weights)
                 }
+            }
+        }
+        let ways: Vec<V> = []
+        let around: Vec<Vec<u64>> = []
+        if polished {
+            for _ in pts { around.push([]) }
+            for i in 0..o.mesh.faces.len() {
+                ways.push(face_way(pts, o.mesh.faces[i]))
+                for q in o.mesh.faces[i] { around[q].push(i) }
             }
         }
         for i in 0..o.mesh.faces.len() {
@@ -212,8 +227,15 @@ fn read_shape(text: str, ink: bool, roofs: bool) -> Shape fails { BadScene } {
             for t in triangles(pts, f, n) {
                 for q in t {
                     if c.a < 255 && rigged && o.name == "helmet" { push_corner(mut glass[set], pts[q], unit(sub(pts[q], scale(add(low, high), 0.5))), c, GLOBE, holds[q]) } // (soft: round, not faceted)
-                    else if c.a < 255 { push_corner(mut glass[set], pts[q], n, c, kind, holds[q]) }
-                    else { push_corner(mut solid[set], pts[q], n, c, kind, holds[q]) }
+                    else {
+                        let w = n
+                        if polished {
+                            w = v(0.0, 0.0, 0.0)
+                            for j in around[q] { if dot(ways[j], n) > limits[of_face[i]] { w = add(w, ways[j]) } }
+                            w = if long(w) > 1e-9 { unit(w) } else { n }
+                        }
+                        if c.a < 255 { push_corner(mut glass[set], pts[q], w, c, kind, holds[q]) } else { push_corner(mut solid[set], pts[q], w, c, kind, holds[q]) }
+                    }
                 }
             }
         }
@@ -254,4 +276,24 @@ test "a hollow face is cut into triangles that lie inside it" {
         sum += a
     }
     assert t.len() == 4 && std.f64.abs(sum - 3.0) < 1e-9
+}
+
+test "the car is read as in the studio: round metal, thin lines, and nothing else is" {
+    provide { std.sys.Host } {
+        for n in ["car", "lark.door"] {
+            let s = read_shape(std.sys.Fs.read_text("models/$n.3draft")?, true, false)?
+            assert s.ranges[0].line_count > 0
+            let round: u64 = 0
+            let flat: u64 = 0
+            for t in 0..(s.ranges[0].count / 3) {
+                let w: Vec<V> = []
+                for k in 0..3u64 { let i = (3 * t + k) * VERTEX + 12; w.push(v(float_at(s.verts, i), float_at(s.verts, i + 4), float_at(s.verts, i + 8))) }
+                if long(w[0]) < 0.5 { flat += 1; continue } // (a face without any area: nothing of it is seen)
+                for q in w { assert std.f64.abs(long(q) - 1.0) < 1e-3 }
+                if dot(w[0], w[1]) < 0.9999 || dot(w[0], w[2]) < 0.9999 { round += 1 }
+            }
+            assert flat <= 52 // (26 folded quads of the car, two triangles each)
+            assert if n == "car" { round > 2000 } else { round == 0 }
+        }
+    }
 }

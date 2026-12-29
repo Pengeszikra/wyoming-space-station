@@ -159,7 +159,7 @@ fn resized(mut r: Renderer, wide: i32, tall: i32) needs { Gl } fails { NoWindow 
 
 /// One thing to draw: a body, the range of it, and where its joints are.
 struct Draw { craft: f64 = 0.0, body: u64, // craft: 1 a figure of paper, 2 a room of cardboard, 0 neither
-    range: u64, bones: Vec<f32>, ghost: f64, shadow: bool, whole: bool, ink: f64, unseen: bool, plated: bool, core: f64 = 0.0 } // core: which of the three has rooms in it, see GLSL_CORE
+    range: u64, bones: Vec<f32>, ghost: f64, shadow: bool, whole: bool, ink: f64, unseen: bool, plated: bool, studio: bool = false, core: f64 = 0.0 } // core: which of the three has rooms in it, see GLSL_CORE
 struct Light { sun: V, color: V, sky: V, ground: V }
 struct Shield { at: Vec<f32>, strength: f64, age: f64 }
 struct Flame { at: Vec<f32>, strength: f64, halo: bool, seed: f64 }
@@ -288,6 +288,7 @@ fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
         put1(mut r.mesh, "plated", if d.plated { 1.0 } else { 0.0 })
         put1(mut r.mesh, "cel", if bodies[d.body].cel { 1.0 } else { 0.0 })
         put1(mut r.mesh, "craft", d.craft)
+        put1(mut r.mesh, "studio", if d.studio { 1.0 } else { 0.0 })
         put1(mut r.mesh, "core", d.core)
         put_matrices(mut r.mesh, "bones", d.bones)
         draw_range(bodies[d.body], d.range, false)
@@ -349,6 +350,7 @@ fn draw_picture(mut r: Renderer, bodies: Vec<Body>, p: Picture) needs { Gl } {
         put1(mut r.mesh, "ghost", d.ghost)
         put1(mut r.mesh, "cel", if bodies[d.body].cel { 1.0 } else { 0.0 })
         put1(mut r.mesh, "craft", d.craft)
+        put1(mut r.mesh, "studio", if d.studio { 1.0 } else { 0.0 })
         put1(mut r.mesh, "core", d.core)
         put_matrices(mut r.mesh, "bones", d.bones)
         draw_range(bodies[d.body], d.range, true)
@@ -474,6 +476,7 @@ fn draw_portrait(mut r: Renderer, b: Body, bones: Vec<f32>, x: f64, y: f64, wide
     put1(mut r.mesh, "plated", 0.0)
     put1(mut r.mesh, "cel", if b.cel { 1.0 } else { 0.0 })
     put1(mut r.mesh, "craft", if paper { 1.0 } else { 0.0 })
+    put1(mut r.mesh, "studio", 0.0)
     put1(mut r.mesh, "core", 0.0)
     put_matrices(mut r.mesh, "view", view)
     put_matrices(mut r.mesh, "bones", bones)
