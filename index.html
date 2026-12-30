@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Wyoming · 7Q</title>
+<meta name="claude:search" content="Wyoming · 7Q: a walkable 3D space station and starship adventure in the browser, written in Blood and compiled to WebAssembly with WebGL2. Pick a captain, walk the Wyoming station, talk to the crew and fly the 7th Quadrant ship among real stars. In Hungarian and English.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#05070b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wyoming">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  html,body{margin:0;height:100%;background:#05070b;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:none}
+  #all{position:fixed;left:0;top:0;width:100vw;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  /* a phone held upright: the game lies down, so it works with the turning of the screen locked too */
+  body.turned #all{width:100dvh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}
+  canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none;display:block}
+  #wait{position:absolute;z-index:9;inset:0;display:grid;place-content:center;gap:14px;text-align:center;padding:24px;background:#05070b;color:#d9e6ee;font:16px/1.45 "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+  #wait h1{margin:0;font-size:34px;font-weight:600;letter-spacing:.04em}
+  #wait p{margin:0;color:#8fa6b4;max-width:44ch;overflow-wrap:anywhere}
+  #bar{width:min(320px,70vw);height:3px;margin:0 auto;background:#1b2731}
+  #bar i{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:#ffb547}
+  #wait button{justify-self:center;height:44px;padding:0 22px;border:1.5px solid currentColor;border-radius:10px;background:none;color:#ffb547;font:inherit}
+  /* the sticks and the keys of Spider Paint (bloo3D-ray, editor/spider/page.html) */
+  #hud{--ink:#f2ead3;--teal:#2fb8c0;--bar:rgba(11,11,10,.62);--stick:clamp(104px,30vmin,160px);--l:max(14px,env(safe-area-inset-left,0px));--r:max(14px,env(safe-area-inset-right,0px));--b:max(12px,env(safe-area-inset-bottom,0px));
+    position:absolute;inset:0;z-index:6;pointer-events:none;color:var(--ink);font:600 13px ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.04em}
+  body.turned #hud{--l:max(14px,env(safe-area-inset-top,0px));--r:max(14px,env(safe-area-inset-bottom,0px));--b:12px}
+  #hud button{pointer-events:auto;box-sizing:border-box;flex:none;min-width:38px;height:40px;padding:0 9px;border:0;border-radius:7px;background:none;color:inherit;font:inherit;letter-spacing:inherit;touch-action:none;-webkit-tap-highlight-color:transparent}
+  #hud button:active,#hud button.held{background:color-mix(in srgb,currentColor 18%,transparent)}
+  #hud button.on{color:var(--teal);box-shadow:inset 0 -2px 0 var(--teal)}
+  #hud button:focus-visible{outline:2px solid var(--teal)}
+  .stick{position:absolute;bottom:var(--b);width:var(--stick);aspect-ratio:1;box-sizing:border-box;border:1.5px solid currentColor;border-radius:50%;background:rgba(11,11,10,.2);box-shadow:0 0 0 1.5px rgba(11,11,10,.4);pointer-events:auto;touch-action:none}
+  .stick.l{left:var(--l)}.stick.r{right:var(--r)}
+  .stick i{position:absolute;left:50%;top:50%;width:38%;aspect-ratio:1;box-sizing:border-box;margin:-19% 0 0 -19%;border:1.5px solid currentColor;border-radius:50%}
+  .stick i{box-shadow:0 0 0 1.5px rgba(11,11,10,.4)}.stick b{text-shadow:0 0 3px #000,0 0 3px #000}
+  .stick.held i{background:color-mix(in srgb,currentColor 18%,transparent)}
+  .stick b{position:absolute;inset:-1.6em 0 auto;text-align:center;font-size:10px;opacity:.8}
+  .mid{position:absolute;left:50%;bottom:var(--b);transform:translateX(-50%);box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:4px 6px;max-width:calc(100% - 2*var(--stick) - 60px);overflow-x:auto;scrollbar-width:none;border-radius:10px;background:var(--bar);pointer-events:auto;touch-action:pan-x}
+  .mid::-webkit-scrollbar{display:none}
+  #hud .mid button{touch-action:pan-x;min-width:32px;padding:0 6px}
+  .sep{flex:none;width:1px;height:18px;margin:0 4px;background:currentColor;opacity:.35}
+  .picking .mid{left:auto;right:var(--r);top:12px;bottom:auto;transform:none}
+  .talking .mid{left:var(--l);transform:none;max-width:60%}
+  .talking .stick,.picking .stick,.still .stick{display:none}
+  #keys{position:absolute;left:var(--l);bottom:calc(var(--b) + 56px);width:calc(52% - var(--l));display:grid;gap:4px;padding:6px;box-sizing:border-box;border-radius:10px;background:rgba(11,11,10,.82);pointer-events:auto;touch-action:none}
+  .talk #keys{width:calc(62% - var(--l))}
+  #keys div{display:flex;gap:3px}
+  #keys button{flex:1 1 0;min-width:0;height:38px;padding:0;background:color-mix(in srgb,currentColor 9%,transparent);font-size:15px;letter-spacing:0}
+  #keys .wide{flex-grow:1.7}#keys .space{flex-grow:7}
+  #sound{position:absolute;left:10px;top:50%;background:var(--bar)!important}
+  body:not(.touch) :is(.stick,.mid,#keys){display:none}
+  body.touch #sound{display:none}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="all">
+<canvas id="view" tabindex="0" aria-label="Wyoming · 7Q"></canvas>
+<div id="wait" role="status"><h1>Wyoming · 7Q</h1><div id="bar"><i></i></div><p id="news">Loading…</p><button id="again" type="button" hidden>Again</button></div>
+<div id="hud" class="picking" hidden>
+  <div class="stick l"><i></i><b></b></div>
+  <div class="mid"></div>
+  <div class="stick r"><i></i><b></b></div>
+  <div id="keys" hidden></div>
+  <button id="sound" type="button" aria-pressed="false" title="Sound (N)">♪</button>
+</div>
+</div>
+
+<!-- The loader worker: a second copy of the same module reads the .3draft files, and the page gets finished shapes. -->
+<script id="loader" type="text/plain">
+onmessage = async ({data: {module, base}}) => {
+  let mem, taken, why = '';
+  const bytes = (p, n) => new Uint8Array(mem.buffer, p >>> 0, n >>> 0);
+  const own = {
+    web_take: (p, n) => { taken = bytes(p, n).slice(); },
+    web_trouble: (p, n) => { why = new TextDecoder().decode(bytes(p, n)); },
+  };
+  // (what draws or plays is never called here)
+  const env = new Proxy(own, {get: (t, k) => t[k] ?? (() => { throw Error(`${String(k)} in the loader`); })});
+  const get = async path => {
+    const r = await fetch(new URL(path, base));
+    if (!r.ok) throw Error(`${path}: ${r.status}`);
+    return new Uint8Array(await r.arrayBuffer());
+  };
+  try {
+    const x = (await WebAssembly.instantiate(module, {env: Object.fromEntries(WebAssembly.Module.imports(module).map(i => [i.name, env[i.name]]))})).exports;
+    mem = x.memory;
+    x.__wasm_call_ctors?.();
+    const call = (f, parts, ...rest) => {
+      const at = parts.map(b => { const p = x.blood_alloc(b.length, 16) >>> 0; if (!p) throw Error('out of memory'); bytes(p, b.length).set(b); return p; });
+      taken = undefined; why = '';
+      f(...parts.flatMap((b, i) => [at[i], b.length]), ...rest);
+      parts.forEach((b, i) => x.blood_free(at[i], b.length));
+      if (why || !taken) throw Error(why || 'nothing came back');
+      return taken;
+    };
+    const plain = ['data/font.sdf', 'data/deepsky.json', 'data/story.json'].map(get);
+    plain.forEach(p => p.catch(() => {}));
+    const book = await plain[2];
+    const list = new TextDecoder().decode(call(x.web_orders, [book])).trim().split('\n').map(l => {
+      const [ink, roofs, name] = l.split(' ');
+      const file = get(`models/${name}.3draft`);
+      file.catch(() => {});
+      return {ink: +ink, roofs: +roofs, name, file};
+    });
+    let work = 0;
+    for (const [i, q] of list.entries()) { // (in order: the walls of the station come before those of the ship)
+      const text = await q.file, t = performance.now();
+      const shape = call(x.web_shape, [new TextEncoder().encode(q.name), text], q.ink, q.roofs);
+      work += performance.now() - t;
+      postMessage({shape, name: q.name, done: i + 1, of: list.length}, [shape.buffer]);
+    }
+    const [font, sky] = await Promise.all(plain);
+    postMessage({ready: true, font, sky, book, work});
+  } catch (e) { postMessage({trouble: e.message}); }
+};
+</script>
+
+<script type="module">
+// The bridge: WebAssembly cannot reach the page, so here every SDL and OpenGL call of src/gl.blood gets its answer. The game is in Blood.
+const $ = id => document.getElementById(id);
+const canvas = $('view');
+const say = text => { $('news').textContent = text; };
+let stopped = false;
+const stop = text => { stopped = true; $('hud').hidden = true; $('again').hidden = false; $('bar').hidden = true; $('wait').hidden = false; say(text); document.exitPointerLock?.(); };
+
+const gl = canvas.getContext('webgl2', {alpha: false, antialias: false, depth: true, powerPreference: 'high-performance'});
+$('again').onclick = () => location.reload();
+let x, box = 0n;
+const u8 = (p, n) => new Uint8Array(x.memory.buffer, p >>> 0, n);
+const view = () => new DataView(x.memory.buffer);
+const text_at = (p, n) => new TextDecoder().decode(u8(p, n));
+const c_text = p => { const m = new Uint8Array(x.memory.buffer); p = Number(p); return new TextDecoder().decode(m.subarray(p, m.indexOf(0, p))); };
+const f32 = (p, n) => new Float32Array(x.memory.buffer, p >>> 0, n);
+
+// ---- OpenGL: numbers on that side, objects on this one
+const things = [null];
+const keep = o => things.push(o) - 1;
+const make = f => (n, p) => { for (let i = 0; i < n; i++) view().setUint32((p >>> 0) + 4 * i, keep(gl[f]()), true); };
+const drop = f => (n, p) => { for (let i = 0; i < n; i++) { const k = view().getUint32((p >>> 0) + 4 * i, true); gl[f](things[k]); things[k] = null; } };
+const write_log = (s, most, p) => { const b = new TextEncoder().encode(s ?? '').subarray(0, most - 1); u8(p, b.length).set(b); };
+const PIXEL = {0x1908: 4, 0x1903: 1}, SIZE = {0x1401: 1, 0x1406: 4};
+const POINT_SIZE = 0x8642; // always on here
+const card = {
+  glEnable: k => { if (k !== POINT_SIZE) gl.enable(k); },
+  glDisable: k => { if (k !== POINT_SIZE) gl.disable(k); },
+  glDepthMask: on => gl.depthMask(!!on),
+  glCreateShader: k => keep(gl.createShader(k)),
+  glShaderSource: (s, n, list) => {
+    let t = '';
+    for (let i = 0; i < n; i++) t += c_text(view().getBigUint64((list >>> 0) + 8 * i, true));
+    gl.shaderSource(things[s], t.replace('#version 330 core', '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DShadow;'));
+  },
+  glCompileShader: s => gl.compileShader(things[s]),
+  glGetShaderiv: (s, k, p) => view().setInt32(p >>> 0, +gl.getShaderParameter(things[s], k), true),
+  glGetShaderInfoLog: (s, most, _, p) => write_log(gl.getShaderInfoLog(things[s]), most, p),
+  glCreateProgram: () => keep(gl.createProgram()),
+  glAttachShader: (p, s) => gl.attachShader(things[p], things[s]),
+  glLinkProgram: p => gl.linkProgram(things[p]),
+  glGetProgramiv: (s, k, p) => view().setInt32(p >>> 0, +gl.getProgramParameter(things[s], k), true),
+  glGetProgramInfoLog: (s, most, _, p) => write_log(gl.getProgramInfoLog(things[s]), most, p),
+  glUseProgram: p => gl.useProgram(things[p]),
+  glGetUniformLocation: (p, name) => { const at = gl.getUniformLocation(things[p], c_text(name)); return at ? keep(at) : 0; },
+  glUniform1i: (at, a) => gl.uniform1i(things[at], a),
+  glUniform1f: (at, a) => gl.uniform1f(things[at], a),
+  glUniform2f: (at, a, b) => gl.uniform2f(things[at], a, b),
+  glUniform3f: (at, a, b, c) => gl.uniform3f(things[at], a, b, c),
+  glUniform4f: (at, a, b, c, d) => gl.uniform4f(things[at], a, b, c, d),
+  glUniform4fv: (at, n, p) => gl.uniform4fv(things[at], f32(p, 4 * n)),
+  glUniformMatrix4fv: (at, n, flip, p) => gl.uniformMatrix4fv(things[at], !!flip, f32(p, 16 * n)),
+  glGenBuffers: make('createBuffer'), glGenVertexArrays: make('createVertexArray'), glGenTextures: make('createTexture'),
+  glGenFramebuffers: make('createFramebuffer'), glGenRenderbuffers: make('createRenderbuffer'),
+  glDeleteTextures: drop('deleteTexture'), glDeleteFramebuffers: drop('deleteFramebuffer'), glDeleteRenderbuffers: drop('deleteRenderbuffer'),
+  glDeleteBuffers: drop('deleteBuffer'), glDeleteVertexArrays: drop('deleteVertexArray'),
+  glBindBuffer: (k, b) => gl.bindBuffer(k, things[b]),
+  glBufferData: (k, n, p, use) => gl.bufferData(k, u8(p, Number(n)), use),
+  glBindVertexArray: a => gl.bindVertexArray(things[a]),
+  glVertexAttribPointer: (i, n, k, unit, stride, from) => gl.vertexAttribPointer(i, n, k, !!unit, stride, Number(from)),
+  glEnableVertexAttribArray: i => gl.enableVertexAttribArray(i),
+  glBindTexture: (k, t) => gl.bindTexture(k, things[t]),
+  glTexImage2D: (k, level, inside, w, h, border, format, type) => gl.texImage2D(k, level, inside, w, h, border, format, type, null),
+  glTexSubImage2D: (k, level, a, b, w, h, format, type, p) => { const n = w * h * PIXEL[format]; gl.texSubImage2D(k, level, a, b, w, h, format, type, SIZE[type] === 4 ? f32(p, n) : u8(p, n)); },
+  glBindFramebuffer: (k, f) => gl.bindFramebuffer(k, things[f]),
+  glFramebufferTexture2D: (k, slot, tex, t, level) => gl.framebufferTexture2D(k, slot, tex, things[t], level),
+  glBindRenderbuffer: (k, r) => gl.bindRenderbuffer(k, things[r]),
+  glFramebufferRenderbuffer: (k, slot, kind, r) => gl.framebufferRenderbuffer(k, slot, kind, things[r]),
+  glDrawBuffer: k => gl.drawBuffers([k]),
+  glRenderbufferStorageMultisample: (k, n, format, w, h) => gl.renderbufferStorageMultisample(k, Math.min(n, most()), format, w, h),
+};
+// (as many samples as both the colours, RGBA16F, and the depths can have)
+let samples;
+const most = () => samples ??= Math.min(...[0x881A, 0x81A6].map(f => gl.getInternalformatParameter(gl.RENDERBUFFER, f, gl.SAMPLES)?.[0] ?? 0));
+const same = {glActiveTexture: 'activeTexture', glBlendFunc: 'blendFunc', glCheckFramebufferStatus: 'checkFramebufferStatus', glClear: 'clear', glClearColor: 'clearColor', glDrawArrays: 'drawArrays', glGenerateMipmap: 'generateMipmap', glTexParameteri: 'texParameteri', glViewport: 'viewport', glScissor: 'scissor', glVertexAttribDivisor: 'vertexAttribDivisor', glPixelStorei: 'pixelStorei', glReadBuffer: 'readBuffer', glBlitFramebuffer: 'blitFramebuffer', glDepthFunc: 'depthFunc', glPolygonOffset: 'polygonOffset', glDrawArraysInstanced: 'drawArraysInstanced'};
+for (const [k, f] of Object.entries(same)) card[k] = (...a) => gl[f](...a);
+
+// ---- events, laid out as SDL_Event
+const queue = [];
+const event = (kind, fill) => { const e = new DataView(new ArrayBuffer(56)); e.setUint32(0, kind, true); fill?.(e); queue.push(new Uint8Array(e.buffer)); };
+const KEYS = {Enter: 40, Escape: 41, Backspace: 42, Tab: 43, Space: 44, Minus: 45, Equal: 46, BracketLeft: 47, BracketRight: 48, Backquote: 53, Digit0: 39, ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, NumpadEnter: 88, Numpad0: 98, ControlLeft: 224, ShiftLeft: 225, ShiftRight: 229};
+for (let i = 0; i < 26; i++) KEYS['Key' + String.fromCharCode(65 + i)] = 4 + i;
+for (let i = 1; i < 10; i++) { KEYS['Digit' + i] = 29 + i; KEYS['Numpad' + i] = 88 + i; }
+for (let i = 1; i < 13; i++) KEYS['F' + i] = 57 + i;
+const key = (down, code, again) => event(down ? 0x300 : 0x301, e => { e.setUint8(12, +down); e.setUint8(13, +again); e.setUint32(16, code, true); });
+let typing = false;
+const letter = t => event(0x303, q => new Uint8Array(q.buffer).set(new TextEncoder().encode(t), 12));
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey) { if (!e.getModifierState('AltGraph')) return; }
+  const code = KEYS[e.code];
+  if (code === 17 && !typing) { if (!e.repeat) hear(!sound); e.preventDefault(); return; }
+  if (code) { key(true, code, e.repeat); e.preventDefault(); }
+  if (typing && [...e.key].length === 1) { letter(e.key); e.preventDefault(); }
+});
+addEventListener('keyup', e => { if (KEYS[e.code]) key(false, KEYS[e.code], false); });
+addEventListener('blur', () => event(0x200, e => e.setUint8(12, 13)));
+
+// a page may hold the mouse only after a click, and Esc always lets it go
+let want = false, lockable = !!canvas.requestPointerLock && matchMedia('(pointer: fine)').matches, swallowed = false;
+const locked = () => document.pointerLockElement === canvas;
+const grab = () => { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch {} };
+document.addEventListener('pointerlockerror', () => {});
+document.addEventListener('pointerlockchange', () => {
+  if (!locked() && want && document.hasFocus()) { key(true, 41, false); key(false, 41, false); }
+});
+let tries = 0, last = [0, 0];
+// a screen that lies down has its own right and down
+const turned = () => document.body.classList.contains('turned');
+const spot = e => turned() ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
+let finger = null; // on glass: which one turns the view, where and when it came down
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') { touch(true); if (finger) return; finger = {id: e.pointerId, at: spot(e), when: performance.now(), far: false}; }
+  canvas.focus(); last = spot(e);
+  if (e.pointerType !== 'touch' && want && lockable && !locked() && tries < 3) { tries++; swallowed = true; grab(); return; }
+  if (!locked()) canvas.setPointerCapture(e.pointerId);
+  motion(e);
+  if (!(finger && want)) button(0x401, e);
+});
+const lifted = e => {
+  if (swallowed) { swallowed = false; return; }
+  if (e.pointerType === 'touch') {
+    if (finger?.id !== e.pointerId) return;
+    const tap = !finger.far && performance.now() - finger.when < 400;
+    finger = null;
+    if (want) { if (tap && e.type === 'pointerup') { button(0x401, e); button(0x402, e); } return; } // (looking round with a finger is not a click)
+  }
+  button(0x402, e);
+};
+canvas.addEventListener('pointerup', lifted);
+canvas.addEventListener('pointercancel', lifted);
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') { if (finger?.id !== e.pointerId) return; const p = spot(e); if (Math.hypot(p[0] - finger.at[0], p[1] - finger.at[1]) > 8) finger.far = true; }
+  motion(e);
+});
+addEventListener('contextmenu', e => e.preventDefault());
+const button = (kind, e) => event(kind, q => q.setUint8(16, [1, 2, 3][e.button] ?? 1));
+const motion = e => {
+  const p = spot(e), dx = locked() ? e.movementX : p[0] - last[0], dy = locked() ? e.movementY : p[1] - last[1];
+  last = p;
+  event(0x400, q => { [...p, dx, dy].forEach((n, i) => q.setInt32(20 + 4 * i, Math.round(n), true)); });
+};
+let rolled = 0;
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  rolled -= e.deltaY * (e.deltaMode ? 33 : 1) / 100;
+  const n = Math.trunc(rolled);
+  if (n) { rolled -= n; event(0x403, q => q.setInt32(20, n, true)); }
+}, {passive: false});
+
+// ---- sound: off until one asks for it; pieces of 22050 Hz, one after the other
+let sound = null, until = 0;
+const clock = () => sound?.state === 'running' ? sound.currentTime : performance.now() / 1000;
+const hear = on => {
+  if (on && !sound) { try { sound = new AudioContext(); sound.onstatechange = () => { until = 0; }; sound.resume(); } catch {} }
+  else if (!on && sound) { sound.close(); sound = null; }
+  until = 0;
+  for (const b of document.querySelectorAll('[data-sound]')) { b.classList.toggle('on', !!sound); b.setAttribute('aria-pressed', !!sound); }
+};
+$('sound').dataset.sound = '';
+$('sound').onclick = () => { hear(!sound); canvas.focus(); };
+
+// ---- a phone: two sticks, a row of keys, letters where one writes (after the HUD of Spider Paint)
+const DEAD = 0.12; // the middle that does nothing (a resting thumb)
+const thumbs = [0, 0, 0, 0];
+let onGlass = false, state = -1, letters = false;
+const touch = on => { if (on === onGlass) return; onGlass = on; document.body.classList.toggle('touch', on); lie(); push(); };
+const lie = () => document.body.classList.toggle('turned', onGlass && innerHeight > innerWidth);
+addEventListener('resize', lie);
+const push = () => { if (box) x.web_sticks(box, +onGlass, ...thumbs); };
+for (const [name, k] of [['l', 0], ['r', 2]]) {
+  const el = document.querySelector('.stick.' + name), knob = el.firstChild;
+  let id = null;
+  const shape = v => Math.abs(v) < DEAD ? 0 : Math.sign(v) * (Math.abs(v) - DEAD) / (1 - DEAD);
+  const put = (a, b) => { thumbs[k] = shape(a); thumbs[k + 1] = shape(-b); push(); };
+  const at = e => {
+    const r = el.getBoundingClientRect(), R = r.width / 2;
+    let a = (e.clientX - r.left - R) / R, b = (e.clientY - r.top - R) / R;
+    if (turned()) [a, b] = [b, -a];
+    const far = Math.hypot(a, b);
+    if (far > 1) { a /= far; b /= far; }
+    knob.style.transform = `translate(${a * R * .62}px,${b * R * .62}px)`;
+    put(a, b);
+  };
+  el.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); id = e.pointerId; el.setPointerCapture(id); el.classList.add('held'); at(e); });
+  el.addEventListener('pointermove', e => { if (e.pointerId === id) at(e); });
+  const off = e => { if (e.pointerId !== id) return; id = null; el.classList.remove('held'); knob.style.transform = ''; put(0, 0); };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, off);
+}
+const press = code => { key(true, code, false); key(false, code, false); };
+const K = {Esc: 41, Tab: 43, Enter: 40, Spc: 44, '0': 39, '1': 30, '2': 31, '3': 32};
+const code_of = t => K[t] ?? 4 + t.charCodeAt(0) - 65;
+const fill = (el, make) => { el.replaceChildren(...make); };
+const cap = (t, act, title) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = t; if (title) { b.title = title; b.setAttribute('aria-label', title); }
+  b.onclick = act;
+  return b;
+};
+const row = text => text.split(' ').map(t => {
+  if (t === '|') { const i = document.createElement('i'); i.className = 'sep'; return i; }
+  if (t === '♪') { const b = cap(t, () => hear(!sound), 'Sound'); b.dataset.sound = ''; b.classList.toggle('on', !!sound); return b; }
+  if (t === '⌨') { const b = cap('abc', () => { letters = !letters; board(); }, 'Keyboard'); b.classList.toggle('on', letters); return b; }
+  if (t === '⛶') return cap(t, () => env.SDL_SetWindowFullscreen(), 'Full screen');
+  return cap(t, () => press(code_of(t)));
+});
+// the letters: the game draws what is written, so the phone's own keyboard is not needed
+let high = false;
+const ROWS = ['1234567890', 'qwertzuiopőú', 'asdfghjkléáű', 'íyxcvbnmöüó'];
+const type = t => { letter(high ? t.toUpperCase() : t); if (high) { high = false; caps(); } };
+const caps = () => {
+  fill($('keys'), ROWS.map((r, i) => {
+    const d = document.createElement('div');
+    d.append(...[...r].map(t => cap(high ? t.toUpperCase() : t, () => type(t))));
+    if (i === 3) { const b = cap('⌫', () => press(42), 'Delete'); b.className = 'wide'; d.append(b); }
+    return d;
+  }).concat((() => {
+    const d = document.createElement('div'), up = cap('⇧', () => { high = !high; caps(); }, 'Capitals'), gap = cap(' ', () => type(' '), 'Space'), go = cap('⏎', () => press(40), 'Enter');
+    up.classList.toggle('on', high); up.className += ' wide'; gap.className = 'space'; go.className = 'wide';
+    d.append(up, cap('-', () => type('-')), gap, cap(',', () => type(',')), cap('.', () => type('.')), cap('?', () => type('?')), go);
+    return d;
+  })()));
+};
+caps();
+const board = () => {
+  const [picking, over, flight, helm, talk, find, inside, dock, help] = [...Array(10).keys()].map(i => state >> i & 1);
+  if (!(talk || find)) letters = false;
+  const full = document.fullscreenEnabled ? ' ⛶' : '';
+  $('hud').className = [picking && 'picking', (talk || find) && 'talking', talk && 'talk', (over || help || flight && !helm) && 'still'].filter(Boolean).join(' ');
+  fill(document.querySelector('.mid'), row(
+    picking ? '♪' + full : over ? 'Enter | ♪' :
+    find ? 'Esc Enter | ⌨' : talk ? 'Esc 1 2 3 Enter | ⌨' :
+    help ? 'Esc H' : flight && !helm ? 'V Spc | ♪' :
+    helm ? `Esc E V | T Tab Enter | X 0 Spc${dock ? ' G' : ''} | K O H J ♪${full}` : `Esc E V B I | R M P | C L H J ♪${full}`));
+  $('keys').hidden = !letters;
+  const [l, r] = document.querySelectorAll('.stick b');
+  l.textContent = 'W A S D'; r.textContent = helm ? 'R F [ ]' : '◂ ▴ ▾ ▸';
+};
+const look = () => { const now = x.web_state(box); if (now === state) return; const was = state; state = now; if (now >> 5 & 1 && !(was >> 5 & 1)) letters = true; board(); };
+if (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('pwa')) touch(true);
+
+const size = () => { const [w, h] = [Math.max(1, innerWidth), Math.max(1, innerHeight)]; return turned() ? [h, w] : [w, h]; };
+// where the card cannot keep up, the picture gets fewer pixels (never more again, so it does not swing)
+let fine = 1, slow = 0, before = 0;
+const pace = now => {
+  const d = now - before; before = now;
+  if (d > 250) return; // (it was away)
+  slow = slow * .95 + d * .05;
+  if (slow > 30 && fine > .5) { fine *= .8; slow = 0; }
+};
+const put2 = (p, q, a, b) => { view().setInt32(p >>> 0, a, true); view().setInt32(q >>> 0, b, true); };
+const born = Date.now() * 1000;
+const env = {
+  ...card,
+  SDL_PollEvent: p => { const e = queue.shift(); if (!e) return 0; u8(p, 56).set(e); return 1; },
+  SDL_GetWindowSize: (_, p, q) => put2(p, q, ...size()),
+  SDL_GL_GetDrawableSize: (_, p, q) => {
+    const k = Math.min(devicePixelRatio || 1, onGlass ? 1.75 : 2) * fine, [w, h] = size().map(n => Math.round(n * k));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    put2(p, q, w, h);
+  },
+  SDL_SetWindowFullscreen: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => {}); return 0; },
+  SDL_GetPerformanceCounter: () => BigInt(Math.floor(born + performance.now() * 1000)),
+  SDL_GetPerformanceFrequency: () => 1000000n,
+  SDL_SetRelativeMouseMode: on => { want = !!on; tries = 0; if (want && lockable) grab(); if (!want && locked()) document.exitPointerLock(); return 0; },
+  SDL_StartTextInput: () => { typing = true; },
+  SDL_StopTextInput: () => { typing = false; },
+  SDL_OpenAudioDevice: () => 1,
+  SDL_PauseAudioDevice: () => {},
+  SDL_GetQueuedAudioSize: () => Math.max(0, Math.round((until - clock()) * 22050)) * 4,
+  SDL_QueueAudio: (_, p, n) => {
+    const now = clock();
+    if (until < now) until = now + 0.02;
+    if (sound?.state === 'running') {
+      const piece = sound.createBuffer(1, n / 4, 22050), from = sound.createBufferSource();
+      piece.copyToChannel(f32(p, n / 4), 0);
+      from.buffer = piece; from.connect(sound.destination); from.start(until);
+    }
+    until += n / 4 / 22050;
+    return 0;
+  },
+  web_take: () => {},
+  web_trouble: (p, n) => stop(text_at(p, n)),
+  web_save: () => canvas.toBlob(async b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'wyoming.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9999); }),
+};
+
+const give = (f, before, parts, ...rest) => {
+  const at = parts.map(b => { const p = x.blood_alloc(b.length, 16) >>> 0; if (!p) throw Error('out of memory'); u8(p, b.length).set(b); return p; });
+  const out = f(...before, ...parts.flatMap((b, i) => [at[i], b.length]), ...rest);
+  parts.forEach((b, i) => x.blood_free(at[i], b.length));
+  return out;
+};
+const step = now => {
+  if (stopped) return;
+  pace(now);
+  try { if (!x.web_frame(box)) { if (!stopped) stop('The end. A new game?'); return; } }
+  catch (e) { console.error(e); stop(`The game stopped: ${e.message}`); return; }
+  look();
+  requestAnimationFrame(step);
+};
+const start = async () => {
+  if (!gl) return stop('This game needs WebGL2, which this browser does not offer.');
+  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return stop('This graphics card cannot draw into floating-point images (EXT_color_buffer_float).');
+  gl.getExtension('EXT_texture_filter_anisotropic');
+  canvas.addEventListener('webglcontextlost', () => stop('The graphics card let go of the picture. Reload the page.'));
+  const base = new URL('.', location.href).href, began = performance.now();
+  const r = await fetch('wyoming.wasm');
+  if (!r.ok) throw Error(`wyoming.wasm: ${r.status}`);
+  const module = await WebAssembly.compile(await r.arrayBuffer());
+  const lacks = WebAssembly.Module.imports(module).filter(i => !env[i.name]).map(i => i.name);
+  if (lacks.length) throw Error(`the bridge does not know: ${lacks.join(', ')}`);
+  x = (await WebAssembly.instantiate(module, {env})).exports;
+  x.__wasm_call_ctors?.();
+  const parcels = x.web_parcels();
+  const worker = new Worker(URL.createObjectURL(new Blob([$('loader').textContent], {type: 'text/javascript'})));
+  worker.onerror = e => stop(`The loader stopped: ${e.message}`);
+  worker.onmessage = ({data: d}) => {
+    if (stopped) return;
+    if (d.trouble) return stop(`Could not load: ${d.trouble}`);
+    try {
+      if (d.shape) {
+        give(x.web_arrived, [parcels], [d.shape]);
+        $('bar').firstChild.style.transform = `scaleX(${d.done / d.of})`;
+        say(`Modellek: ${d.done} / ${d.of}`);
+        return;
+      }
+      worker.terminate();
+      const t = performance.now();
+      box = give(x.web_begin, [parcels], [d.font, d.sky, d.book]);
+      if (!box || stopped) return;
+      console.info(`wyoming: loader ${Math.round(d.work)} ms, start ${Math.round(performance.now() - t)} ms, in all ${Math.round(performance.now() - began)} ms`);
+      push();
+      $('hud').hidden = false;
+      $('wait').hidden = true;
+      canvas.focus();
+      requestAnimationFrame(step);
+      // the recorded sounds come after: nobody has to wait for them
+      fetch('data/sounds.bank').then(r => r.ok ? r.arrayBuffer() : Promise.reject(Error(r.status))).then(b => { if (!stopped) give(x.web_sounds, [box], [new Uint8Array(b)]); }).catch(e => console.warn(`no recorded sounds: ${e.message}`));
+    } catch (e) { console.error(e); stop(`The game did not start: ${e.message}`); }
+  };
+  worker.postMessage({module, base});
+};
+// installed, it starts without a network too
+if ('serviceWorker' in navigator && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});
+start().catch(e => { console.error(e); stop(`Could not load: ${e.message}`); });
+</script>
+</body>
+</html>

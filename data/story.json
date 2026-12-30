@@ -1,0 +1,3764 @@
+{
+ "actors": [
+  {
+   "id": "crew.captain",
+   "sheet": 0,
+   "role": "CAPTAIN",
+   "called": {
+    "hu": "Inés Valdivia",
+    "en": "Inés Valdivia"
+   },
+   "name": {
+    "hu": "Kapitány",
+    "en": "Captain"
+   },
+   "work": {
+    "hu": "A 7-es Kvadránson felfedezni indulunk. Az én dolgom, hogy aki felszállt, haza is érjen.",
+    "en": "Leads the expedition and takes personal responsibility for bringing the crew home."
+   },
+   "sample": {
+    "hu": "A kijelzőn tizenkét zöld lámpa van. Most számoljuk meg az embereket is.",
+    "en": "I'm the captain. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.pilot",
+   "sheet": 0,
+   "role": "PILOT",
+   "called": {
+    "hu": "Tomasz Wolski",
+    "en": "Tomasz Wolski"
+   },
+   "name": {
+    "hu": "Pilóta",
+    "en": "Pilot"
+   },
+   "work": {
+    "hu": "Az SNP miatt jelentkeztem. A dokkolást attól még kézzel csinálom, ha van rá tér.",
+    "en": "Flies the exploration ship and handles flight operations and docking."
+   },
+   "sample": {
+    "hu": "Ezt kézzel is beviszem. Kávét azért csak azután hozz, hogy hallottad a reteszt.",
+    "en": "I'm the pilot. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.navigator",
+   "sheet": 0,
+   "role": "NAVIGATOR",
+   "called": {
+    "hu": "Hayashi Mio",
+    "en": "Mio Hayashi"
+   },
+   "name": {
+    "hu": "Navigátor",
+    "en": "Navigator"
+   },
+   "work": {
+    "hu": "Csillagtérképet hoztam papíron is. Ha elmegy az áram, a hajó orra attól még ugyanarra mutat.",
+    "en": "Plots routes and monitors the ship's trajectory."
+   },
+   "sample": {
+    "hu": "Jobbra, ha a hajó orra felé nézel. Mutatom a térképen, így mindketten ugyanazt a jobbot értjük.",
+    "en": "I'm the navigator. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.chief-engineer",
+   "sheet": 0,
+   "role": "CHIEF ENGINEER",
+   "called": {
+    "hu": "Yorgos Manolakis",
+    "en": "Yorgos Manolakis"
+   },
+   "name": {
+    "hu": "Főgépész",
+    "en": "Chief Engineer"
+   },
+   "work": {
+    "hu": "A Wyomingon tanultam javítani. Egy halott szivattyúból néha még három jó alkatrész is kijön.",
+    "en": "Keeps the ship's machinery, cooling and engineering systems operational."
+   },
+   "sample": {
+    "hu": "Ha a hűtő ilyen hangot ad, a grafikon ráér. Add ide előbb a nyolcast.",
+    "en": "I'm the chief engineer. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.snp-technician",
+   "sheet": 0,
+   "role": "SNP TECHNICIAN",
+   "called": {
+    "hu": "Arman Suleimenov",
+    "en": "Arman Suleimenov"
+   },
+   "name": {
+    "hu": "SNP-technikus",
+    "en": "SNP Technician"
+   },
+   "work": {
+    "hu": "Én tanítom az indítást. A furcsa műszerjeleket meg felírom magamnak, hátha valaki egyszer rájön, mit jelentenek.",
+    "en": "Operates and maintains the experimental SNP drive."
+   },
+   "sample": {
+    "hu": "Ezt a rezdülést már háromszor láttam. Nézd az időbélyeget. Mindig közvetlenül a váltás előtt jön.",
+    "en": "I'm the snp technician. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.flight-medic",
+   "sheet": 0,
+   "role": "FLIGHT MEDIC",
+   "called": {
+    "hu": "Aoife Brennan",
+    "en": "Aoife Brennan"
+   },
+   "name": {
+    "hu": "Fedélzeti orvos",
+    "en": "Flight Medic"
+   },
+   "work": {
+    "hu": "Mielőtt felszállsz, mondd meg, mennyit aludtál. A hajón ebből többet tudok meg rólad, mint a jelentkezési lapodból.",
+    "en": "Provides medical care during the mission."
+   },
+   "sample": {
+    "hu": "Ülj le egy percre. Utána közösen kitaláljuk, hogy a hajó szédít, vagy inkább a harmadik kávé.",
+    "en": "I'm the flight medic. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.systems-engineer",
+   "sheet": 0,
+   "role": "SYSTEMS ENGINEER",
+   "called": {
+    "hu": "Kwame Boateng",
+    "en": "Kwame Boateng"
+   },
+   "name": {
+    "hu": "Rendszermérnök",
+    "en": "Systems Engineer"
+   },
+   "work": {
+    "hu": "A fedélzeten minden össze van kötve mindennel. Én gondoskodom róla, hogy külön is ki lehessen próbálni őket.",
+    "en": "Maintains interconnected ship systems and diagnoses failures."
+   },
+   "sample": {
+    "hu": "Húzd ki ezt a csatlakozót. Ha utána is zöld, ma végre megtudjuk, hogy mit mér a zöld.",
+    "en": "I'm the systems engineer. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.sensor-operator",
+   "sheet": 0,
+   "role": "SENSOR OPERATOR",
+   "called": {
+    "hu": "Ananya Kulkarni",
+    "en": "Ananya Kulkarni"
+   },
+   "name": {
+    "hu": "Szenzorkezelő",
+    "en": "Sensor Operator"
+   },
+   "work": {
+    "hu": "A jel érdekel, ami kilóg a zajból. Egy második műszer mindig jó társ a lelkesedéshez.",
+    "en": "Monitors sensors and gathers flight and survey measurements."
+   },
+   "sample": {
+    "hu": "Ott, a harmadik csúcs alatt. Hallgasd meg még egyszer, mielőtt bármit ráírunk.",
+    "en": "I'm the sensor operator. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.eva-specialist",
+   "sheet": 0,
+   "role": "EVA SPECIALIST",
+   "called": {
+    "hu": "Leilani Kahale",
+    "en": "Leilani Kahale"
+   },
+   "name": {
+    "hu": "Űrséta-specialista",
+    "en": "EVA Specialist"
+   },
+   "work": {
+    "hu": "A hajón kívül én húzom végig a kötelet. Aki velem jön, annak először a kesztyűjét nézem meg.",
+    "en": "Works outside the ship during spacewalks."
+   },
+   "sample": {
+    "hu": "Fogd meg a sárga kapaszkodót. Ha érzed a kesztyűn át, már van mihez viszonyítanod.",
+    "en": "I'm the eva specialist. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.field-geologist",
+   "sheet": 0,
+   "role": "FIELD GEOLOGIST",
+   "called": {
+    "hu": "Ramón Echeverría",
+    "en": "Ramón Echeverría"
+   },
+   "name": {
+    "hu": "Terepgeológus",
+    "en": "Field Geologist"
+   },
+   "work": {
+    "hu": "Régen egy szép kőzet mellé árbecslést kértek. Most végre megnézhetem azt is, hogyan került oda.",
+    "en": "Studies samples and planetary geology."
+   },
+   "sample": {
+    "hu": "Ezt a darabot felveheted. Azt a vékony sávot hagyd meg, abból még az egész hegy múltja kijöhet.",
+    "en": "I'm the field geologist. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.cargo-master",
+   "sheet": 0,
+   "role": "CARGO MASTER",
+   "called": {
+    "hu": "Nilüfer Demir",
+    "en": "Nilüfer Demir"
+   },
+   "name": {
+    "hu": "Rakományfelelős",
+    "en": "Cargo Master"
+   },
+   "work": {
+    "hu": "Keresel valamit a hangárban? Mondd meg a tömegét is. Arról gyakran hamarabb ráismerek.",
+    "en": "Coordinates cargo loads, manifests and stowage."
+   },
+   "sample": {
+    "hu": "Azt mondtad, egy kis láda. Nekem van mérlegem, neked meg van humorod.",
+    "en": "I'm the cargo master. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.lander-pilot",
+   "sheet": 0,
+   "role": "LANDER PILOT",
+   "called": {
+    "hu": "Lars Nygaard",
+    "en": "Lars Nygaard"
+   },
+   "name": {
+    "hu": "Leszállóegység-pilóta",
+    "en": "Lander Pilot"
+   },
+   "work": {
+    "hu": "A LARK-4C-n elérek mindent, amit munka közben szerelni szoktam. Nekem ez többet számít, mint egy szép prospektus.",
+    "en": "Pilots the landing craft on planetary missions."
+   },
+   "sample": {
+    "hu": "A sima leszállás onnan ismerhető fel, hogy az utas zsebében marad az apró.",
+    "en": "I'm the lander pilot. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.comms-officer",
+   "sheet": 0,
+   "role": "COMMS OFFICER",
+   "called": {
+    "hu": "Samira Haddad",
+    "en": "Samira Haddad"
+   },
+   "name": {
+    "hu": "Kommunikációs tiszt",
+    "en": "Comms Officer"
+   },
+   "work": {
+    "hu": "Én találom meg a megfelelő rádiócsatornát és rajta azt az egy embert, aki tényleg tud intézkedni.",
+    "en": "Handles communications with Earth and other stations."
+   },
+   "sample": {
+    "hu": "Azt mondtad, kéne még egy vontató. Azt üzenem, hogy kérünk egyet a hármas dokkhoz. Így meg is érkezik.",
+    "en": "I'm the comms officer. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.life-support-tech",
+   "sheet": 0,
+   "role": "LIFE SUPPORT TECH",
+   "called": {
+    "hu": "Pavel Dvorak",
+    "en": "Pavel Dvorak"
+   },
+   "name": {
+    "hu": "Életfenntartó technikus",
+    "en": "Life Support Tech"
+   },
+   "work": {
+    "hu": "A légszűrőket nézem. Szólj, ha valahol megváltozik a levegő szaga, akkor is, ha zöld a kijelző.",
+    "en": "Maintains life-support systems and environmental controls."
+   },
+   "sample": {
+    "hu": "Ennek a szűrőnek friss papírszaga volt tegnap. Ma már egy kicsit záptojás. Innen indulunk.",
+    "en": "I'm the life support tech. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.robotics-tech",
+   "sheet": 0,
+   "role": "ROBOTICS TECH",
+   "called": {
+    "hu": "Thandiwe Mokoena",
+    "en": "Thandiwe Mokoena"
+   },
+   "name": {
+    "hu": "Robotikai technikus",
+    "en": "Robotics Tech"
+   },
+   "work": {
+    "hu": "A karokat, markolókat meg a hajtásokat javítom. Egy androidtól előbb megkérdezem, melyik panelhez nyúlhatok.",
+    "en": "Repairs and operates the ship's robotic systems."
+   },
+   "sample": {
+    "hu": "A karja rendben volt tegnap, a markoló viszont lemaradt egy kattanással. Megkérdezem tőle, ma mit érez.",
+    "en": "I'm the robotics tech. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "crew.mission-cook",
+   "sheet": 0,
+   "role": "MISSION COOK",
+   "called": {
+    "hu": "Sione Tupou",
+    "en": "Sione Tupou"
+   },
+   "name": {
+    "hu": "Fedélzeti szakács",
+    "en": "Mission Cook"
+   },
+   "work": {
+    "hu": "A raktárban van egy zacskó földi fűszer. Azt arra a napra tettem félre, amikor végképp elegünk lesz a műszakból.",
+    "en": "Feeds the crew and supports life aboard ship."
+   },
+   "sample": {
+    "hu": "A Naprendszer szélén is van tíz perced leülni. Ha nagyon sietsz, adok hozzá fedőt.",
+    "en": "I'm the mission cook. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.station-master",
+   "sheet": 1,
+   "role": "STATION MASTER",
+   "called": {
+    "hu": "Kerekes Béla",
+    "en": "Béla Kerekes"
+   },
+   "name": {
+    "hu": "Állomásfőnök",
+    "en": "Station Master"
+   },
+   "work": {
+    "hu": "A Wyoming első modulján még mindenki ugyanazt az ajtót használta. Most ugyanahhoz az ajtóhoz három osztály tartozik.",
+    "en": "Runs the Wyoming station and oversees daily operations."
+   },
+   "sample": {
+    "hu": "Ideges vagy? Fogd meg ezt a rádiót. Ha a hármas dokk visszaszól, lesz okunk sietni.",
+    "en": "I'm the station master. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.bar-owner",
+   "sheet": 1,
+   "role": "BAR OWNER",
+   "called": {
+    "hu": "Rosa Montoya",
+    "en": "Rosa Montoya"
+   },
+   "name": {
+    "hu": "Bártulajdonos",
+    "en": "Bar Owner"
+   },
+   "work": {
+    "hu": "Én raktam össze ezt a pultot. Ha az UP embereit keresed, a dokk felőli végében szoktak ülni.",
+    "en": "Runs the station bar, a meeting place for travellers and crew."
+   },
+   "sample": {
+    "hu": "A túloldalon áll az UP asztala. Ha odaülsz, legyen előbb valami a gyomrodban.",
+    "en": "I'm the bar owner. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.dockmaster",
+   "sheet": 1,
+   "role": "DOCKMASTER",
+   "called": {
+    "hu": "Emeka Nwosu",
+    "en": "Emeka Nwosu"
+   },
+   "name": {
+    "hu": "Dokkmester",
+    "en": "Dockmaster"
+   },
+   "work": {
+    "hu": "Az én rádiómon fut össze, ki megy be, ki jön ki, és ki felejtette el megmondani, hogy ennyire széles a hajója.",
+    "en": "Coordinates docking procedures and ship clearances."
+   },
+   "sample": {
+    "hu": "Negyedik dokk. Bal oldali rámpa. A sárga vonalig jöhetsz. Ha még egyszer mondjam, szívesen.",
+    "en": "I'm the dockmaster. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.tug-pilot",
+   "sheet": 1,
+   "role": "TUG PILOT",
+   "called": {
+    "hu": "Isla MacRae",
+    "en": "Isla MacRae"
+   },
+   "name": {
+    "hu": "Vontatópilóta",
+    "en": "Tug Pilot"
+   },
+   "work": {
+    "hu": "Én az utolsó húsz métert repülöm. Ott a legdrágább a lendület.",
+    "en": "Moves ships and cargo around the station."
+   },
+   "sample": {
+    "hu": "Galaxisokat átugrani? Szép. A rámpához két métert jöjj közelebb, abból meglátjuk, milyen a hajód.",
+    "en": "I'm the tug pilot. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.salvager",
+   "sheet": 1,
+   "role": "SALVAGER",
+   "called": {
+    "hu": "Anahera Parata",
+    "en": "Anahera Parata"
+   },
+   "name": {
+    "hu": "Roncsmentő",
+    "en": "Salvager"
+   },
+   "work": {
+    "hu": "A horpadásokból sokszor megmondom, mibe ment bele egy panel. A festésről azt is, utána ki próbálta eltüntetni.",
+    "en": "Recovers and sorts usable parts from wreckage."
+   },
+   "sample": {
+    "hu": "A csavar rajta új. A panel már három hajót túlélt. Szerinted melyikért kérek pénzt?",
+    "en": "I'm the salvager. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.hull-welder",
+   "sheet": 1,
+   "role": "HULL WELDER",
+   "called": {
+    "hu": "Giorgi Beridze",
+    "en": "Giorgi Beridze"
+   },
+   "name": {
+    "hu": "Hajótesthegesztő",
+    "en": "Hull Welder"
+   },
+   "work": {
+    "hu": "A Wyoming burkolatán van pár régi varratom. Ha megmutatod, melyikről van szó, lehet, hogy még a napjára is emlékszem.",
+    "en": "Repairs damaged ship hulls and structural joints."
+   },
+   "sample": {
+    "hu": "A varratnak olyan a széle, mint a megfagyott levesnek. Már ebből tudom, hogy siettek vele.",
+    "en": "I'm the hull welder. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.airlock-tech",
+   "sheet": 1,
+   "role": "AIRLOCK TECH",
+   "called": {
+    "hu": "Kim Seo-yeon",
+    "en": "Seo-yeon Kim"
+   },
+   "name": {
+    "hu": "Zsiliptechnikus",
+    "en": "Airlock Tech"
+   },
+   "work": {
+    "hu": "A lámpákhoz sokan értenek. Én azt nézem, hogy a lámpa és a retesz ugyanazt mondja-e.",
+    "en": "Checks and maintains boarding airlocks."
+   },
+   "sample": {
+    "hu": "A fény már zöld, a retesz még fut. Várj arra a halk kattanásra is.",
+    "en": "I'm the airlock tech. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.cargo-loader",
+   "sheet": 1,
+   "role": "CARGO LOADER",
+   "called": {
+    "hu": "Mateus Ferreira",
+    "en": "Mateus Ferreira"
+   },
+   "name": {
+    "hu": "Rakodó",
+    "en": "Cargo Loader"
+   },
+   "work": {
+    "hu": "A furcsa alakú cuccot rám bízzák. A négyzetes ládával ugyanis a robot is elboldogul.",
+    "en": "Loads and unloads freight on the dock."
+   },
+   "sample": {
+    "hu": "Segíts megfordítani. Ha ez tényleg virágföld, legalább egyszer valami könnyűre mondtak igazat.",
+    "en": "I'm the cargo loader. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.quartermaster",
+   "sheet": 1,
+   "role": "QUARTERMASTER",
+   "called": {
+    "hu": "Irina Volkova",
+    "en": "Irina Volkova"
+   },
+   "name": {
+    "hu": "Raktárfelelős",
+    "en": "Quartermaster"
+   },
+   "work": {
+    "hu": "Ha sisakot kérsz, mondd meg, mikorra hozod vissza. A tartalék sisak mindig valaki másnak van félretéve.",
+    "en": "Manages station stock and equipment."
+   },
+   "sample": {
+    "hu": "A sisak tiéd keddig. Már csak azért is hozd vissza, mert szerdán ugyanebben indultam volna.",
+    "en": "I'm the quartermaster. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.station-paramedic",
+   "sheet": 1,
+   "role": "STATION PARAMEDIC",
+   "called": {
+    "hu": "Didier Kabongo",
+    "en": "Didier Kabongo"
+   },
+   "name": {
+    "hu": "Állomási mentős",
+    "en": "Station Paramedic"
+   },
+   "work": {
+    "hu": "A dokkban kezdek, ha megszólal a riasztás. A sokadik hosszú műszak után többnyire már ismerem az arcokat.",
+    "en": "Responds to medical emergencies on the station."
+   },
+   "sample": {
+    "hu": "Mióta vagy talpon? Az indulás idejét kérdezem. A főnököd szerint persze mindenki most kezdett.",
+    "en": "I'm the station paramedic. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.short-order-cook",
+   "sheet": 1,
+   "role": "SHORT-ORDER COOK",
+   "called": {
+    "hu": "Chen Mei-ling",
+    "en": "Mei-ling Chen"
+   },
+   "name": {
+    "hu": "Bárszakács",
+    "en": "Short-Order Cook"
+   },
+   "work": {
+    "hu": "A zöldfűszer helyi. Az örök szállítási késésekre ez az egyetlen ehető megoldásom.",
+    "en": "Prepares food for bar customers and visiting crews."
+   },
+   "sample": {
+    "hu": "Kóstold meg! A zöldet a Wyomingon vágták hozzá, a többi jobb, ha egyelőre csak vacsora.",
+    "en": "I'm the short-order cook. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.scrap-dealer",
+   "sheet": 1,
+   "role": "SCRAP DEALER",
+   "called": {
+    "hu": "Winston Clarke",
+    "en": "Winston Clarke"
+   },
+   "name": {
+    "hu": "Ócskás",
+    "en": "Scrap Dealer"
+   },
+   "work": {
+    "hu": "Én vettem meg a jövő egyik bedőlt raktárát. A vezérlők remekül működnek hűtőalkatrészként.",
+    "en": "Trades salvaged parts and obsolete equipment."
+   },
+   "sample": {
+    "hu": "Ez valaha a jövő volt. Ma egy hármas méretű csatlakozó. Utóbbiként megbízhatóbb.",
+    "en": "I'm the scrap dealer. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.freight-broker",
+   "sheet": 1,
+   "role": "FREIGHT BROKER",
+   "called": {
+    "hu": "Enzo Bellini",
+    "en": "Enzo Bellini"
+   },
+   "name": {
+    "hu": "Fuvarszervező",
+    "en": "Freight Broker"
+   },
+   "work": {
+    "hu": "Helyet keresek a rakománynak és rakományt a helynek. Az új lelőhelyekkel egyelőre a másodikból van több.",
+    "en": "Arranges freight transport and shipping jobs."
+   },
+   "sample": {
+    "hu": "A lelőhely már szerepel az árlistán. A fuvarért akkor mondok számot, ha valaki a helyét is megmutatja.",
+    "en": "I'm the freight broker. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.greenhouse-tech",
+   "sheet": 1,
+   "role": "GREENHOUSE TECH",
+   "called": {
+    "hu": "Nizhoni Begay",
+    "en": "Nizhoni Begay"
+   },
+   "name": {
+    "hu": "Üvegházi technikus",
+    "en": "Greenhouse Tech"
+   },
+   "work": {
+    "hu": "Kóstolj meg egy levelet. Itt néhány éve még a tömítőanyag szagát ismerte mindenki.",
+    "en": "Maintains the station's greenhouse systems."
+   },
+   "sample": {
+    "hu": "Szagold meg ezt. Két hete még a tartály szagát érezted volna helyette.",
+    "en": "I'm the greenhouse tech. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.shift-supervisor",
+   "sheet": 1,
+   "role": "SHIFT SUPERVISOR",
+   "called": {
+    "hu": "Klaus Hartmann",
+    "en": "Klaus Hartmann"
+   },
+   "name": {
+    "hu": "Műszakvezető",
+    "en": "Shift Supervisor"
+   },
+   "work": {
+    "hu": "A műszak végén nekem szólnak, ki maradt bent. Szép lassan ebből lett a második, pontosabb beosztás.",
+    "en": "Coordinates work shifts and station personnel."
+   },
+   "sample": {
+    "hu": "Még egy órát mindenki kibír. Én azt számolom, hány ilyen órát mondtunk egymásnak ezen a héten.",
+    "en": "I'm the shift supervisor. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "wyoming.station-hand",
+   "sheet": 1,
+   "role": "STATION HAND",
+   "called": {
+    "hu": "Maddie Cooper",
+    "en": "Maddie Cooper"
+   },
+   "name": {
+    "hu": "Állomási mindenes",
+    "en": "Station Hand"
+   },
+   "work": {
+    "hu": "A dokktól a bárig mindenhol rám szólnak. Legalább tudom, melyik ajtó mögött mi történik.",
+    "en": "Handles the station's many practical day-to-day jobs."
+   },
+   "sample": {
+    "hu": "Azt mondják, a hajó három perc múlva kész. Én annyit láttam, hogy valaki a kijárat felé vitte a létrát.",
+    "en": "I'm the station hand. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.mission-director",
+   "sheet": 2,
+   "role": "MISSION DIRECTOR",
+   "called": {
+    "hu": "Astrid Lindqvist",
+    "en": "Astrid Lindqvist"
+   },
+   "name": {
+    "hu": "Küldetésvezető",
+    "en": "Mission Director"
+   },
+   "work": {
+    "hu": "Az eligazítást én tartom. A mérések mellé azt is elmondom, melyik indulási döntést hoztam én.",
+    "en": "Sets expedition priorities and authorizes missions."
+   },
+   "sample": {
+    "hu": "Ezt a három dolgot tudjuk megmérni. Az indulásról én döntöttem. A kettőt kérem külön felírni.",
+    "en": "I'm the mission director. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.crew-liaison",
+   "sheet": 2,
+   "role": "CREW LIAISON",
+   "called": {
+    "hu": "Eitan Shapira",
+    "en": "Eitan Shapira"
+   },
+   "name": {
+    "hu": "Legénységi összekötő",
+    "en": "Crew Liaison"
+   },
+   "work": {
+    "hu": "Ha az eligazításon elakadsz egy rövidítésnél, szólj. Papír nélkül is el tudom mondani, mit vállalsz.",
+    "en": "Coordinates between UP leadership and the ship's crew."
+   },
+   "sample": {
+    "hu": "Egy kérdést nyugodtan feltehetsz kétszer. Először az UP válaszol, másodszor lehet, hogy az ember is.",
+    "en": "I'm the crew liaison. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.flight-instructor",
+   "sheet": 2,
+   "role": "FLIGHT INSTRUCTOR",
+   "called": {
+    "hu": "Soraya Rahimi",
+    "en": "Soraya Rahimi"
+   },
+   "name": {
+    "hu": "Repülési oktató",
+    "en": "Flight Instructor"
+   },
+   "work": {
+    "hu": "Először a megállást gyakoroljuk. Ha az megvan, beszélhetünk a gyorsításról.",
+    "en": "Trains crews in piloting and flight procedures."
+   },
+   "sample": {
+    "hu": "Szép volt a megközelítés. Most ugyanonnan, fele akkora beavatkozással, és figyeld, hol tudsz megállni.",
+    "en": "I'm the flight instructor. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.safety-officer",
+   "sheet": 2,
+   "role": "SAFETY OFFICER",
+   "called": {
+    "hu": "Pieter van Dijk",
+    "en": "Pieter van Dijk"
+   },
+   "name": {
+    "hu": "Biztonsági tiszt",
+    "en": "Safety Officer"
+   },
+   "work": {
+    "hu": "A jegyzékben vannak lezárt és nyitott veszélyek. A nyitottakat végigolvasom az eligazításon.",
+    "en": "Evaluates mission risks and safety protocols."
+   },
+   "sample": {
+    "hu": "Az utolsó sor üres. Ha aláírod, az üres sor is a dokumentumban marad.",
+    "en": "I'm the safety officer. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.snp-physicist",
+   "sheet": 2,
+   "role": "SNP PHYSICIST",
+   "called": {
+    "hu": "Li Wenjing",
+    "en": "Wenjing Li"
+   },
+   "name": {
+    "hu": "SNP-fizikus",
+    "en": "SNP Physicist"
+   },
+   "work": {
+    "hu": "Néhány üzemállapotot már meg tudunk ismételni. Az induláskor kapott görbe például több műszeren is egyezik.",
+    "en": "Studies repeatable effects of the mysterious SNP drive."
+   },
+   "sample": {
+    "hu": "Indításkor mindig ezt a görbét kapom. A magyarázatomra még két egymásnak ellentmondó jegyzetem van.",
+    "en": "I'm the snp physicist. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.inverzit-engineer",
+   "sheet": 2,
+   "role": "INVERZIT ENGINEER",
+   "called": {
+    "hu": "Tariq Mansour",
+    "en": "Tariq Mansour"
+   },
+   "name": {
+    "hu": "Inverzitmérnök",
+    "en": "Inverzit Engineer"
+   },
+   "work": {
+    "hu": "Azt mérem, mit visel el a tartály és mit bír a csatlakozó. Ahol elfogy az adat, ott elfogy az én leírásom is.",
+    "en": "Engineers the inverzit systems used by SNP technology."
+   },
+   "sample": {
+    "hu": "Ezt a tokot én terveztem. Arról tudok beszélni. Ami benne van, annál megmutatom, mit mértünk.",
+    "en": "I'm the inverzit engineer. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.field-theorist",
+   "sheet": 2,
+   "role": "FIELD THEORIST",
+   "called": {
+    "hu": "Selam Tesfaye",
+    "en": "Selam Tesfaye"
+   },
+   "name": {
+    "hu": "Mezőelméleti kutató",
+    "en": "Field Theorist"
+   },
+   "work": {
+    "hu": "Két magyarázat él ugyanarra a mérésre. Egy harmadik műszerrel már lehetne köztük választani.",
+    "en": "Investigates physical field models and unresolved phenomena."
+   },
+   "sample": {
+    "hu": "A táblán mindkettő elfér. Az lesz a jó mérés, amelyik eldönti, melyiket törölhetem le.",
+    "en": "I'm the field theorist. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.black-hole-researcher",
+   "sheet": 2,
+   "role": "BLACK HOLE RESEARCHER",
+   "called": {
+    "hu": "Ousmane Diallo",
+    "en": "Ousmane Diallo"
+   },
+   "name": {
+    "hu": "Feketelyuk-kutató",
+    "en": "Black Hole Researcher"
+   },
+   "work": {
+    "hu": "Ha távolról éles a kép és szépek a mérések, nekem az már eredmény. Közelebb menni külön kérdés.",
+    "en": "Studies black holes and extreme gravitational environments."
+   },
+   "sample": {
+    "hu": "Innen már jó a kép. Jegyezd meg ezt a távolságot, mert ennél szebben is meg tudunk halni.",
+    "en": "I'm the black hole researcher. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.exoplanet-scientist",
+   "sheet": 2,
+   "role": "EXOPLANET SCIENTIST",
+   "called": {
+    "hu": "Camille Laurent",
+    "en": "Camille Laurent"
+   },
+   "name": {
+    "hu": "Exobolygó-kutató",
+    "en": "Exoplanet Scientist"
+   },
+   "work": {
+    "hu": "A sugár és a pálya adat. Ha a bemutatón felhőt látsz, kérdezz rá, hogyan került a képre.",
+    "en": "Analyzes distant planets and their environments."
+   },
+   "sample": {
+    "hu": "A szép kék a bemutatóban a mi elképzelésünk. A sugár az adat. Az első látogatás majd eldönti, melyik színt írjuk át.",
+    "en": "I'm the exoplanet scientist. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.gravity-specialist",
+   "sheet": 2,
+   "role": "GRAVITY SPECIALIST",
+   "called": {
+    "hu": "Suresh Pillai",
+    "en": "Suresh Pillai"
+   },
+   "name": {
+    "hu": "Gravitációs szakértő",
+    "en": "Gravity Specialist"
+   },
+   "work": {
+    "hu": "A próbákon szerszámokat is rögzítünk. A lebegő csavarkulcs közelről kevésbé vicces, mint a felvételen.",
+    "en": "Studies gravity and its practical applications."
+   },
+   "sample": {
+    "hu": "Most képzeld el ugyanezt egy csavarkulccsal a zsebedben. Látod már, miért néztem meg előbb a cipzárt?",
+    "en": "I'm the gravity specialist. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.data-analyst",
+   "sheet": 2,
+   "role": "DATA ANALYST",
+   "called": {
+    "hu": "Tran Linh",
+    "en": "Linh Tran"
+   },
+   "name": {
+    "hu": "Adatelemző",
+    "en": "Data Analyst"
+   },
+   "work": {
+    "hu": "Az összesítésből eltűnhet, hogy éppen ki járt a hajón és mi szólt a rádióban. Én ezért hagyom meg a nyers naplót.",
+    "en": "Cross-checks measurements and identifies anomalies."
+   },
+   "sample": {
+    "hu": "A kék vonal átlag. Az a kis kilógó pont tegnap történt, és ami azt illeti, név szerint ismerem.",
+    "en": "I'm the data analyst. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.instrument-maker",
+   "sheet": 2,
+   "role": "INSTRUMENT MAKER",
+   "called": {
+    "hu": "Szabó Ilona",
+    "en": "Ilona Szabó"
+   },
+   "name": {
+    "hu": "Műszerkészítő",
+    "en": "Instrument Maker"
+   },
+   "work": {
+    "hu": "A kutató megmondja, mit mérne. Én megmérem, mekkora helyen kell elférnie annak, ami majd megméri.",
+    "en": "Designs, builds and repairs scientific instruments."
+   },
+   "sample": {
+    "hu": "Húzd át rajta a körmödet. Ha érzed a lépcsőt, ezen még dolgoznom kell.",
+    "en": "I'm the instrument maker. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.test-pilot",
+   "sheet": 2,
+   "role": "TEST PILOT",
+   "called": {
+    "hu": "Luka Horvat",
+    "en": "Luka Horvat"
+   },
+   "name": {
+    "hu": "Tesztpilóta",
+    "en": "Test Pilot"
+   },
+   "work": {
+    "hu": "Minden próba után felírom, mikor kellett belenyúlnom az irányításba. A bemutatón pont ezek a csendes részek.",
+    "en": "Performs experimental flight trials."
+   },
+   "sample": {
+    "hu": "Igen, ezt meg lehet csinálni. A kérdés az, hogy másodszorra ugyanott találjuk-e a kijáratot.",
+    "en": "I'm the test pilot. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.xenobiologist",
+   "sheet": 2,
+   "role": "XENOBIOLOGIST",
+   "called": {
+    "hu": "Esperanza Mosquera",
+    "en": "Esperanza Mosquera"
+   },
+   "name": {
+    "hu": "Xenobiológus",
+    "en": "Xenobiologist"
+   },
+   "work": {
+    "hu": "A színes minta földi. Összehasonlításnak tartom itt, hogy legyen mihez mérni, ha egyszer valami ismeretlen kerül elő.",
+    "en": "Investigates potential extraterrestrial biology."
+   },
+   "sample": {
+    "hu": "Ez a csőben például földi. Ha egyszer tényleg mást találunk, a címkéje is jóval hosszabb lesz.",
+    "en": "I'm the xenobiologist. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.simulation-engineer",
+   "sheet": 2,
+   "role": "SIMULATION ENGINEER",
+   "called": {
+    "hu": "Rhys Pritchard",
+    "en": "Rhys Pritchard"
+   },
+   "name": {
+    "hu": "Szimulációs mérnök",
+    "en": "Simulation Engineer"
+   },
+   "work": {
+    "hu": "Ugyanazt a próbát belülről és kívülről is visszanézhetjük. Amihez becslést használtam, azt külön megjelölöm.",
+    "en": "Models and simulates missions and equipment behaviour."
+   },
+   "sample": {
+    "hu": "Állítsuk meg itt. Mutatom ugyanazt a pillanatot kívülről. A jobb oldali érték az, amit feltételeztünk.",
+    "en": "I'm the simulation engineer. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "up.lab-technician",
+   "sheet": 2,
+   "role": "LAB TECHNICIAN",
+   "called": {
+    "hu": "Tenzin Dorji",
+    "en": "Tenzin Dorji"
+   },
+   "name": {
+    "hu": "Labortechnikus",
+    "en": "Lab Technician"
+   },
+   "work": {
+    "hu": "A rekeszek jelölését én csináltam, miután harmadszor költözött a műszer. A vacsorámra is rátettem a nevem.",
+    "en": "Prepares samples and runs laboratory procedures."
+   },
+   "sample": {
+    "hu": "A piros a futó próba. A másik piros az ebédem. A címke segít, a kíváncsiságot azért értékelem.",
+    "en": "I'm the lab technician. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "robot.bartender",
+   "sheet": 3,
+   "role": "BARTENDER ROBOT",
+   "called": {
+    "hu": "Beppe",
+    "en": "Beppe"
+   },
+   "name": {
+    "hu": "Bárrobot",
+    "en": "Bartender Robot"
+   },
+   "work": {
+    "hu": "Rendelések és kérdések ugyanazon a pulton. Az utóbbihoz alapértelmezésben nem adok jeget.",
+    "en": "Serves customers at the Wyoming bar."
+   },
+   "sample": {
+    "hu": "Egy válasz szárazon, két perc várakozással. Amíg elkészül, hozhatok vizet?",
+    "en": "I'm the bartender robot. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "robot.cargo",
+   "sheet": 3,
+   "role": "CARGO ROBOT",
+   "called": {
+    "hu": "Bruno",
+    "en": "Bruno"
+   },
+   "name": {
+    "hu": "Rakodórobot",
+    "en": "Cargo Robot"
+   },
+   "work": {
+    "hu": "Rakodási egység. A ládákat a rezgésük alapján is azonosítom.",
+    "en": "Assists with loading, handling and moving freight."
+   },
+   "sample": {
+    "hu": "A Nagy Zörgős a helyén. Maradék hely: egy Kicsi Zörgős.",
+    "en": "I'm the cargo robot. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "robot.hull-repair",
+   "sheet": 3,
+   "role": "HULL REPAIR ROBOT",
+   "called": {
+    "hu": "Pikku",
+    "en": "Pikku"
+   },
+   "name": {
+    "hu": "Hajótestjavító robot",
+    "en": "Hull Repair Robot"
+   },
+   "work": {
+    "hu": "Feladat: külső lemezek. Állapot: a régi varrat még tart.",
+    "en": "Performs external hull maintenance and repairs."
+   },
+   "sample": {
+    "hu": "Külső fal. Horpadás régi. Varrat szép. A harmadik adatot a műhelynek küldöm.",
+    "en": "I'm the hull repair robot. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "robot.inspection-drone",
+   "sheet": 3,
+   "role": "INSPECTION DRONE",
+   "called": {
+    "hu": "Kolibri",
+    "en": "Kolibri"
+   },
+   "name": {
+    "hu": "Ellenőrző drón",
+    "en": "Inspection Drone"
+   },
+   "work": {
+    "hu": "Kameraegység. A kitakart részletekhez két nézetet kérek.",
+    "en": "Surveys structures and searches for mechanical defects."
+   },
+   "sample": {
+    "hu": "Mozgás a sarokban. Valószínűleg kabát. Kérhetek egy második nézetet?",
+    "en": "I'm the inspection drone. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "robot.tug",
+   "sheet": 3,
+   "role": "TUG ROBOT",
+   "called": {
+    "hu": "Sampo",
+    "en": "Sampo"
+   },
+   "name": {
+    "hu": "Vontatórobot",
+    "en": "Tug Robot"
+   },
+   "work": {
+    "hu": "Vontatás, kanyarodás, retesz. Ebben a sorrendben kérem a munkát.",
+    "en": "Moves cargo and equipment at the station."
+   },
+   "sample": {
+    "hu": "Vontatás rendben. A huszonhármas kanyar megint szélesebb lett. Én ugyanakkora vagyok.",
+    "en": "I'm the tug robot. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "robot.cleaning",
+   "sheet": 3,
+   "role": "CLEANING ROBOT",
+   "called": {
+    "hu": "Zsuzsi",
+    "en": "Zsuzsi"
+   },
+   "name": {
+    "hu": "Takarítórobot",
+    "en": "Cleaning Robot"
+   },
+   "work": {
+    "hu": "Útvonal a bár és a dokk között. A cipősáv jelenleg aktív szennyezőforrás.",
+    "en": "Keeps the station and ship areas clean."
+   },
+   "sample": {
+    "hu": "Padló kilencvenkét százalék. A maradékot az ön cipője éppen áthelyezi.",
+    "en": "I'm the cleaning robot. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "robot.survey-drone",
+   "sheet": 3,
+   "role": "SURVEY DRONE",
+   "called": {
+    "hu": "Hoku",
+    "en": "Hoku"
+   },
+   "name": {
+    "hu": "Felderítő drón",
+    "en": "Survey Drone"
+   },
+   "work": {
+    "hu": "Felderítő egység. A tiszta felvételeknél megjelölöm a megfigyelőpontot.",
+    "en": "Carries out autonomous reconnaissance missions."
+   },
+   "sample": {
+    "hu": "Nyolcvan méterig tiszta a kép. A negyvenediknél érdemes balra nézni.",
+    "en": "I'm the survey drone. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "robot.sample",
+   "sheet": 3,
+   "role": "SAMPLE ROBOT",
+   "called": {
+    "hu": "Chiko",
+    "en": "Chiko"
+   },
+   "name": {
+    "hu": "Mintavevő robot",
+    "en": "Sample Robot"
+   },
+   "work": {
+    "hu": "Minta, hely, állapot. Címke nélkül visszakérdezek.",
+    "en": "Collects and handles scientific samples."
+   },
+   "sample": {
+    "hu": "Minta: kőzet. Eredet: a bal első keréktől tizenkét centi. A hegy nevét nem adták meg.",
+    "en": "I'm the sample robot. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "android.reception",
+   "sheet": 3,
+   "role": "RECEPTION ANDROID",
+   "called": {
+    "hu": "Vesna",
+    "en": "Vesna"
+   },
+   "name": {
+    "hu": "Recepciós android",
+    "en": "Reception Android"
+   },
+   "work": {
+    "hu": "Útba tudom igazítani az állomáson. A hivatalos nevet és azt is megmondom, mit mondjon a helyieknek.",
+    "en": "Welcomes visitors and assists with station services."
+   },
+   "sample": {
+    "hu": "UP személyzeti fogadópont, második szint. Ha odafent megkérdezik, mondja azt, hogy a bár melletti asztalt keresi.",
+    "en": "I'm the reception android. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "android.medic",
+   "sheet": 3,
+   "role": "MEDIC ANDROID",
+   "called": {
+    "hu": "Anselm",
+    "en": "Anselm"
+   },
+   "name": {
+    "hu": "Orvosandroid",
+    "en": "Medic Android"
+   },
+   "work": {
+    "hu": "Mindig előre elmondom, mit mérek. Így a páciensnek is jut ideje megállítani, ha valami kellemetlen.",
+    "en": "Provides automated medical assistance."
+   },
+   "sample": {
+    "hu": "Most megérinteném a csuklóját. Előtte mondja meg, hol az a pont, amelyiket inkább elkerüljem.",
+    "en": "I'm the medic android. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "android.deckhand",
+   "sheet": 3,
+   "role": "DECKHAND ANDROID",
+   "called": {
+    "hu": "Itzel",
+    "en": "Itzel"
+   },
+   "name": {
+    "hu": "Fedélzeti android",
+    "en": "Deckhand Android"
+   },
+   "work": {
+    "hu": "Dokkban kezdtem, most a fedélzeten is dolgozom. Ha nagyon sürgős, a tiszta kézjel többet ér egy hosszú rádióüzenetnél.",
+    "en": "Supports crew operations and routine ship duties."
+   },
+   "sample": {
+    "hu": "A kézjel szerint emeljek, a hangod szerint várjak. Megálltam. Most mutasd újra.",
+    "en": "I'm the deckhand android. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "android.lab",
+   "sheet": 3,
+   "role": "LAB ANDROID",
+   "called": {
+    "hu": "Hana",
+    "en": "Hana"
+   },
+   "name": {
+    "hu": "Laborandroid",
+    "en": "Lab Android"
+   },
+   "work": {
+    "hu": "A kalibrálási időpontot és a minták átadását követem. Az ön következtetését külön rovatba írom.",
+    "en": "Assists with scientific experiments and laboratory samples."
+   },
+   "sample": {
+    "hu": "A műszer 0,08-at jelzett. A mondat többi része az ön következtetése. Külön sorba írjam?",
+    "en": "I'm the lab android. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "android.translator",
+   "sheet": 3,
+   "role": "TRANSLATOR ANDROID",
+   "called": {
+    "hu": "Idris",
+    "en": "Idris"
+   },
+   "name": {
+    "hu": "Fordítóandroid",
+    "en": "Translator Android"
+   },
+   "work": {
+    "hu": "Nyelveket és kézjeleket fordítok. A Wyoming helyi vicceihez néha két külön magyarázatot adok.",
+    "en": "Translates between languages and supports communications."
+   },
+   "sample": {
+    "hu": "Szó szerint azt mondta, hogy »mindent bele«. A dokkmesternél ez általában azt jelenti, hogy »a felét vedd ki«.",
+    "en": "I'm the translator android. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "android.pilot",
+   "sheet": 3,
+   "role": "PILOT ANDROID",
+   "called": {
+    "hu": "Saoirse",
+    "en": "Saoirse"
+   },
+   "name": {
+    "hu": "Pilótaandroid",
+    "en": "Pilot Android"
+   },
+   "work": {
+    "hu": "A manővert visszaolvasom, és utána mondom, hogy átvettem. A pilótatársammal így ugyanazt értjük a csend alatt.",
+    "en": "Assists with piloting and navigation."
+   },
+   "sample": {
+    "hu": "Átvettem. A sebességcsökkentés folyamatban. A megjegyzést, hogy »ennél lassabban már hátrafelé«, rögzítettem.",
+    "en": "I'm the pilot android. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "android.archivist",
+   "sheet": 3,
+   "role": "ARCHIVIST ANDROID",
+   "called": {
+    "hu": "Ambrus",
+    "en": "Ambrus"
+   },
+   "name": {
+    "hu": "Archívumandroid",
+    "en": "Archivist Android"
+   },
+   "work": {
+    "hu": "Az UP megmaradt használati naplói megvannak nálam. A korábbi időszakhoz a forrásjegyzékben üres sáv tartozik.",
+    "en": "Maintains and searches historical and technical records."
+   },
+   "sample": {
+    "hu": "Ez a legkorábbi fennmaradt használati napló. Addig vissza tudunk menni. Az eredethez innen sincs bejegyzés.",
+    "en": "I'm the archivist android. Tell me what you need to know."
+   }
+  },
+  {
+   "id": "android.guide",
+   "sheet": 3,
+   "role": "GUIDE ANDROID",
+   "called": {
+    "hu": "Rafael",
+    "en": "Rafael"
+   },
+   "name": {
+    "hu": "Idegenvezető android",
+    "en": "Guide Android"
+   },
+   "work": {
+    "hu": "A bár innen balra van. Ha van ideje, előtte kinézhet a hetes ablakon. Onnan látszik legjobban az indulás.",
+    "en": "Helps visitors find their way around the station."
+   },
+   "sample": {
+    "hu": "A bár innen balra van. Ha előtte kinéz a hetes ablakon, látni fogja, merre indult az előző hajó.",
+    "en": "I'm the guide android. Tell me what you need to know."
+   }
+  }
+ ],
+ "steps": [
+  {
+   "id": "briefing",
+   "map": "wyoming",
+   "kind": "talk",
+   "givers": [
+    "up.mission-director",
+    "up.crew-liaison",
+    "wyoming.bar-owner",
+    "wyoming.station-hand"
+   ],
+   "title": {
+    "hu": "UP-eligazítás",
+    "en": "UP briefing"
+   },
+   "goal": {
+    "hu": "Beszélj az eligazítást tartó szereplővel a Wyoming bárjában.",
+    "en": "Speak with the briefing officer in the Wyoming bar."
+   },
+   "briefing": {
+    "hu": "Az UP felderítőútra küld benneteket. A 7-es Kvadráns indulása előtt a biztonsági tiszt átnézi veled a nyitott kérdéseket.",
+    "en": "UP is sending your crew on a survey mission. Before Sector 7 departs, the safety officer will review outstanding concerns."
+   },
+   "action": {
+    "hu": "Eligazítás tudomásul véve",
+    "en": "Acknowledge briefing"
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "safety",
+   "map": "wyoming",
+   "kind": "talk",
+   "givers": [
+    "up.safety-officer",
+    "wyoming.airlock-tech",
+    "android.reception",
+    "android.guide"
+   ],
+   "title": {
+    "hu": "Indulási kockázatok",
+    "en": "Departure risks"
+   },
+   "goal": {
+    "hu": "Keresd a sárga kérdőjelet a beszállónál.",
+    "en": "Find the yellow question mark near boarding."
+   },
+   "briefing": {
+    "hu": "Az SNP-t használni tudjuk, az eredetét senki sem ismeri. Eltérő műszerjelzésnél a legénység megállítja a próbát, és visszaolvassa a mérést.",
+    "en": "We can operate SNP technology, but nobody knows where it came from. If instruments disagree, stop the test and repeat the readings."
+   },
+   "action": {
+    "hu": "Átnéztem a kockázatokat",
+    "en": "Review risks"
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "cargo",
+   "map": "wyoming",
+   "kind": "talk",
+   "givers": [
+    "wyoming.dockmaster",
+    "wyoming.shift-supervisor",
+    "wyoming.cargo-loader",
+    "wyoming.station-master"
+   ],
+   "title": {
+    "hu": "Utolsó dokkellenőrzés",
+    "en": "Final dock check"
+   },
+   "goal": {
+    "hu": "A dokknál egyeztesd a személyzetet és a rakományt.",
+    "en": "Confirm the crew and cargo at the dock."
+   },
+   "briefing": {
+    "hu": "A személyzet és a rakomány nyilvántartása kész. A beszálló zöld nyila most átvisz a 7-es Kvadránsra.",
+    "en": "Crew and cargo manifests are ready. The green arrow at boarding now leads to Sector 7."
+   },
+   "action": {
+    "hu": "Kérem a beszállási engedélyt",
+    "en": "Request boarding clearance"
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "board",
+   "map": "wyoming",
+   "kind": "gate",
+   "givers": [],
+   "title": {
+    "hu": "Beszállás",
+    "en": "Boarding"
+   },
+   "goal": {
+    "hu": "Lépj a zöld nyílra a beszálló végén, és menj át a 7-es Kvadránsra.",
+    "en": "Step on the green arrow at the end of the boarding area to enter Sector 7."
+   },
+   "briefing": {
+    "hu": "",
+    "en": ""
+   },
+   "action": {
+    "hu": "",
+    "en": ""
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "drive",
+   "map": "ship",
+   "kind": "talk",
+   "givers": [
+    "crew.chief-engineer",
+    "crew.snp-technician",
+    "crew.systems-engineer",
+    "crew.life-support-tech"
+   ],
+   "title": {
+    "hu": "Hajtáspróba",
+    "en": "Drive test"
+   },
+   "goal": {
+    "hu": "Kérj indítási jelentést a géptérben.",
+    "en": "Request a launch report in the engine room."
+   },
+   "briefing": {
+    "hu": "A hűtés stabil, az SNP-t készenlétbe állítottuk. A hídi parancsnoki állásból indíthatod a leválást.",
+    "en": "Cooling is stable and SNP is on standby. Use the command station on the bridge to undock."
+   },
+   "action": {
+    "hu": "Hajtáspróba rögzítése",
+    "en": "Record drive test"
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "launch",
+   "map": "ship",
+   "kind": "flight",
+   "givers": [],
+   "title": {
+    "hu": "Felszállás a Wyomingról",
+    "en": "Departure from Wyoming"
+   },
+   "goal": {
+    "hu": "Lépj a hídon a PARANCSNOKI ÁLLÁS négyzetére.",
+    "en": "Step onto the COMMAND STATION square on the bridge."
+   },
+   "briefing": {
+    "hu": "",
+    "en": ""
+   },
+   "action": {
+    "hu": "",
+    "en": ""
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "Wyoming",
+   "to": "Biztonságos próbakör"
+  },
+  {
+   "id": "survey",
+   "map": "ship",
+   "kind": "talk",
+   "givers": [
+    "crew.sensor-operator",
+    "crew.navigator",
+    "crew.comms-officer",
+    "android.pilot"
+   ],
+   "title": {
+    "hu": "Első mérés a próbakörön",
+    "en": "First measurements"
+   },
+   "goal": {
+    "hu": "Beszélj a hídi mérőszolgálattal, és rögzítsd a próbakör adatait.",
+    "en": "Speak to bridge sensor staff and record the test circuit readings."
+   },
+   "briefing": {
+    "hu": "Az első szenzorablak nyitva. A háttérzajból külön mérjük ki a hajtás nyomát, és a két olvasást együtt adjuk le.",
+    "en": "The first sensor window is open. Measure the drive signature separately from background noise, then submit both readings."
+   },
+   "action": {
+    "hu": "Próbaköri mérések rögzítése",
+    "en": "Record test measurements"
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "conflict",
+   "map": "ship",
+   "kind": "choice",
+   "givers": [
+    "up.snp-physicist",
+    "crew.chief-engineer",
+    "crew.snp-technician",
+    "crew.systems-engineer"
+   ],
+   "title": {
+    "hu": "Géptér vagy labor?",
+    "en": "Engine room or laboratory?"
+   },
+   "goal": {
+    "hu": "Hallgasd meg a két álláspontot a géptérben, és dönts az energiaelosztásról.",
+    "en": "Hear both arguments in the engine room and decide how to allocate power."
+   },
+   "briefing": {
+    "hu": "A géptér több tartalékot kér a hűtéshez. Az UP nagyobb szenzorérzékenységet szeretne a közelítés előtt. Egy időben csak az egyik kap elsőbbséget.",
+    "en": "Engineering wants more cooling reserve. UP wants greater sensor sensitivity before approach. Only one can have priority."
+   },
+   "action": {
+    "hu": "",
+    "en": ""
+   },
+   "choices": [
+    {
+     "id": "engine",
+     "label": {
+      "hu": "A géptér kap elsőbbséget",
+      "en": "Prioritize engineering"
+     },
+     "effect": {
+      "hu": "A hűtés nagyobb tartalékot kap. Az UP rövidebb mérési ablakot használ.",
+      "en": "Engineering gets more cooling reserve. UP will have a shorter measurement window."
+     }
+    },
+    {
+     "id": "lab",
+     "label": {
+      "hu": "Az UP Labor kap elsőbbséget",
+      "en": "Prioritize the UP Lab"
+     },
+     "effect": {
+      "hu": "A műszerek érzékenyebbek lesznek. A géptér sűrűbben ellenőrzi a hűtést.",
+      "en": "The instruments gain sensitivity. Engineering checks cooling more frequently."
+     }
+    }
+   ],
+   "debate": {
+    "title": {
+     "hu": "Géptér ↔ UP Labor",
+     "en": "Engineering ↔ UP Lab"
+    },
+    "text": {
+     "hu": "Géptér: A hűtés tartalékát kérem. Újabb ugrást ezzel a terheléssel sokáig nem vállalok.\nUP Labor: Ha most visszavesszük a műszereket, megint becslésből írjuk meg a közelítés első jelentését.",
+     "en": "Engineering: We need more cooling reserve. I cannot promise another jump under this load.\nUP Lab: If we reduce the instruments now, the first approach report will be based on guesses again."
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "transit",
+   "map": "ship",
+   "kind": "flight",
+   "givers": [],
+   "title": {
+    "hu": "Utazás a Ross 128 b felé",
+    "en": "Journey to Ross 128 b"
+   },
+   "goal": {
+    "hu": "Térj vissza a hídi parancsnoki álláshoz az SNP-ugráshoz.",
+    "en": "Return to the bridge command station for the SNP jump."
+   },
+   "briefing": {
+    "hu": "",
+    "en": ""
+   },
+   "action": {
+    "hu": "",
+    "en": ""
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "Biztonságos próbakör",
+   "to": "Ross 128 b · megközelítés"
+  },
+  {
+   "id": "planet",
+   "map": "ship",
+   "kind": "talk",
+   "givers": [
+    "up.exoplanet-scientist",
+    "crew.field-geologist",
+    "robot.sample",
+    "android.lab"
+   ],
+   "title": {
+    "hu": "Bolygófelmérés",
+    "en": "Planetary survey"
+   },
+   "goal": {
+    "hu": "Egyeztess a mintatárban a Ross 128 b első felméréséről.",
+    "en": "Discuss the first Ross 128 b survey in sample storage."
+   },
+   "briefing": {
+    "hu": "Rögzítsük a távolságot és a pályát. A bemutató felszíne vizualizáció, ezért a jelentésben külön jelöljük a mérést és a feltételezést.",
+    "en": "Record the distance and orbit. The surface shown is a visualization, so distinguish measurement from speculation in the report."
+   },
+   "action": {
+    "hu": "Bolygófelmérés rögzítése",
+    "en": "Record planetary survey"
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "report-conflict",
+   "map": "ship",
+   "kind": "choice",
+   "givers": [
+    "crew.comms-officer",
+    "crew.captain",
+    "crew.navigator",
+    "android.translator"
+   ],
+   "title": {
+    "hu": "Gyorsjelentés vagy ellenőrzés?",
+    "en": "Send now or verify?"
+   },
+   "goal": {
+    "hu": "A hídon dönts, hogy azonnal megy-e az előzetes jelentés, vagy előbb átnézitek az eltérő mérést.",
+    "en": "On the bridge, decide whether to send preliminary results now or review the discrepant reading first."
+   },
+   "briefing": {
+    "hu": "A kommunikációs tiszt elküldené az előzetes adatokat a nyitott földi csatornán. Az UP adatelemzője még egyszer ellenőrizné a kilógó értéket.",
+    "en": "Communications wants to send preliminary data on the open Earth channel. The UP data analyst wants to verify the outlier."
+   },
+   "action": {
+    "hu": "",
+    "en": ""
+   },
+   "choices": [
+    {
+     "id": "send",
+     "label": {
+      "hu": "Küldjünk előzetes jelentést",
+      "en": "Send a preliminary report"
+     },
+     "effect": {
+      "hu": "A jelentés előzetes jelöléssel, az eltérés külön kiemelésével készül.",
+      "en": "The report is marked preliminary, with the discrepancy highlighted."
+     }
+    },
+    {
+     "id": "verify",
+     "label": {
+      "hu": "Ellenőrizzük még egyszer az adatot",
+      "en": "Verify the data again"
+     },
+     "effect": {
+      "hu": "Az UP összeveti a két nyers naplót, és a megjegyzés bekerül a jelentésbe.",
+      "en": "UP compares the raw logs and includes its findings in the report."
+     }
+    }
+   ],
+   "debate": {
+    "title": {
+     "hu": "Híd ↔ UP adatelemzés",
+     "en": "Bridge ↔ UP Analysis"
+    },
+    "text": {
+     "hu": "Híd: Most nyitva a földi csatorna. Küldjünk előzetest, és jelöljük külön a bizonytalan pontot.\nUP adatelemzés: A nyers naplók eltérnek. Előbb össze szeretném vetni őket, hogy tudjuk, mit jelölünk.",
+     "en": "Bridge: The Earth channel is open. Send a preliminary report and flag uncertain points.\nUP Analysis: The raw logs disagree. Let me compare them before we report."
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "report",
+   "map": "ship",
+   "kind": "talk",
+   "givers": [
+    "crew.comms-officer",
+    "crew.captain",
+    "crew.navigator",
+    "android.translator"
+   ],
+   "title": {
+    "hu": "Jelentés a Földnek",
+    "en": "Report to Earth"
+   },
+   "goal": {
+    "hu": "A hídon add le a méréseket és a legénység döntését.",
+    "en": "Submit the measurements and the crew's decisions from the bridge."
+   },
+   "briefing": {
+    "hu": "A földi csatorna nyitva. A jelentésbe a próbakör mérései, az energiaelosztásról hozott döntés és a Ross 128 b felmérése kerül.",
+    "en": "The Earth channel is open. The report includes the test measurements, energy allocation decision, and Ross 128 b survey."
+   },
+   "action": {
+    "hu": "Jelentés küldése a Földre",
+    "en": "Send report to Earth"
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "",
+   "to": ""
+  }
+ ],
+ "stages": [
+  {
+   "id": "return-flight",
+   "map": "ship",
+   "kind": "flight",
+   "givers": [],
+   "title": {
+    "hu": "Vissza a Wyomingra",
+    "en": "Return to Wyoming"
+   },
+   "goal": {
+    "hu": "A hídi parancsnoki állásnál indítsd a visszautat.",
+    "en": "Start the return journey at the bridge command station."
+   },
+   "briefing": {
+    "hu": "",
+    "en": ""
+   },
+   "action": {
+    "hu": "",
+    "en": ""
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "Felderítési körzet",
+   "to": "Wyoming · dokk"
+  },
+  {
+   "id": "return-dock",
+   "map": "ship",
+   "kind": "gate",
+   "givers": [],
+   "title": {
+    "hu": "Kiszállás a Wyomingon",
+    "en": "Disembark at Wyoming"
+   },
+   "goal": {
+    "hu": "Lépj a hajó zsilipjénél a zöld nyílra.",
+    "en": "Step on the green arrow by the airlock."
+   },
+   "briefing": {
+    "hu": "",
+    "en": ""
+   },
+   "action": {
+    "hu": "",
+    "en": ""
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "debrief",
+   "map": "wyoming",
+   "kind": "talk",
+   "givers": [
+    "up.mission-director",
+    "wyoming.station-master",
+    "up.crew-liaison",
+    "wyoming.dockmaster"
+   ],
+   "title": {
+    "hu": "Jelentés és utánpótlás",
+    "en": "Debrief and resupply"
+   },
+   "goal": {
+    "hu": "Keresd a sárga kérdőjelet a Wyomingon.",
+    "en": "Find the yellow question mark on Wyoming."
+   },
+   "briefing": {
+    "hu": "A Wyoming leveszi a kör jelentéseit és feltölti a készleteket. A következő felderítési körre a dokk ad indulási engedélyt.",
+    "en": "Wyoming receives the survey report and resupplies the ship. Dock control clears the next mission."
+   },
+   "action": {
+    "hu": "Jelentés leadása és indulási engedély kérése",
+    "en": "Submit report and request clearance"
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "reboard",
+   "map": "wyoming",
+   "kind": "gate",
+   "givers": [],
+   "title": {
+    "hu": "Vissza a 7-es Kvadránsra",
+    "en": "Return to Sector 7"
+   },
+   "goal": {
+    "hu": "A beszálló zöld nyilán át térj vissza a hajóra.",
+    "en": "Use the green arrow at boarding to re-enter the ship."
+   },
+   "briefing": {
+    "hu": "",
+    "en": ""
+   },
+   "action": {
+    "hu": "",
+    "en": ""
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "",
+   "to": ""
+  },
+  {
+   "id": "relaunch",
+   "map": "ship",
+   "kind": "flight",
+   "givers": [],
+   "title": {
+    "hu": "Új felderítési kör",
+    "en": "New survey mission"
+   },
+   "goal": {
+    "hu": "A hídi parancsnoki állásnál indítsd a következő kört.",
+    "en": "Start the next mission at the bridge command station."
+   },
+   "briefing": {
+    "hu": "",
+    "en": ""
+   },
+   "action": {
+    "hu": "",
+    "en": ""
+   },
+   "choices": [],
+   "debate": {
+    "title": {
+     "hu": "",
+     "en": ""
+    },
+    "text": {
+     "hu": "",
+     "en": ""
+    }
+   },
+   "from": "Wyoming · dokk",
+   "to": "Felderítési körzet"
+  }
+ ],
+ "conflicts": [
+  {
+   "id": "last-ping",
+   "theme": "signals",
+   "title": {
+    "hu": "Az utolsó jel",
+    "en": "The Last Ping"
+   },
+   "brief": {
+    "hu": "Egy sodródó jeladó elveszettnek nyilvánított hajó hívójelét adja, és egyetlen műveletre van energiája.",
+    "en": "A drifting survey beacon sends a maintenance ping using the call sign of a crew whose ship was declared lost. The battery can sustain one reply or one high-resolution direction fix, and attempting either may end the transmission."
+   },
+   "choices": [
+    {
+     "hu": "Válaszolj a jeladónak",
+     "en": "Reply to the beacon"
+    },
+    {
+     "hu": "Mérd be először az irányt",
+     "en": "Triangulate its direction first"
+    }
+   ]
+  },
+  {
+   "id": "borrowed-light",
+   "theme": "signals",
+   "title": {
+    "hu": "Kölcsönfény",
+    "en": "Borrowed Light"
+   },
+   "brief": {
+    "hu": "Egy ismétlődő villanás lehet segélykérés vagy egy régi kalibrálólámpa jele.",
+    "en": "A flash that looks like a distress signal repeats at exactly the interval of an old calibration lamp. A rescue pilot wants to break formation, while navigation asks for a second observation from a different angle."
+   },
+   "choices": [
+    {
+     "hu": "Induljon mentőfelderítés",
+     "en": "Launch a rescue survey"
+    },
+    {
+     "hu": "Mérjetek másik szögből",
+     "en": "Measure from another angle"
+    }
+   ]
+  },
+  {
+   "id": "old-news",
+   "theme": "signals",
+   "title": {
+    "hu": "Tegnapelőtti hírek",
+    "en": "Tomorrow's Old News"
+   },
+   "brief": {
+    "hu": "Régi földi adás érkezik friss ellenőrzőösszeggel, miközben a szállítóhajó a rádiócsatornára vár.",
+    "en": "The radio receives a ten-year-old Earth broadcast with a fresh checksum and no relay record. The archivist wants a full copy, but the communications officer needs the channel for an approaching supply ship."
+   },
+   "choices": [
+    {
+     "hu": "Mentsd le az egész adást",
+     "en": "Save the entire broadcast"
+    },
+    {
+     "hu": "Add át a csatornát a szállítónak",
+     "en": "Yield the channel to the freighter"
+    }
+   ]
+  },
+  {
+   "id": "quiet-window",
+   "theme": "signals",
+   "title": {
+    "hu": "Csendes időablak",
+    "en": "The Quiet Window"
+   },
+   "brief": {
+    "hu": "A csillagvizsgáló rádiócsendet kér ugyanakkorra, amikor a legénység családi üzenetet küldhetne.",
+    "en": "An independent observatory asks the Quadrant to switch off its transmitter for eleven minutes to measure a faint source. Those are the same eleven minutes Wyoming has allocated to reach a family waiting for word from a crewmate."
+   },
+   "choices": [
+    {
+     "hu": "Tartsátok meg a mérési ablakot",
+     "en": "Keep the measurement window"
+    },
+    {
+     "hu": "Adjátok át az időt a családi hívásnak",
+     "en": "Give the time to the family call"
+    }
+   ]
+  },
+  {
+   "id": "wrong-voice",
+   "theme": "signals",
+   "title": {
+    "hu": "Idegen hang a saját csatornán",
+    "en": "A Voice on the Wrong Channel"
+   },
+   "brief": {
+    "hu": "A dokkengedély hangja ismerős, a köszönése viszont idegen a Wyomingtól.",
+    "en": "A dock authorization comes through in the right voice with a greeting local operators never use. The dockmaster wants to keep traffic moving, while the translator android asks for a challenge through a different channel."
+   },
+   "choices": [
+    {
+     "hu": "Kérj megerősítést másik csatornán",
+     "en": "Request confirmation on another channel"
+    },
+    {
+     "hu": "Tartsd a dokkolási sorrendet",
+     "en": "Keep the docking order"
+    }
+   ]
+  },
+  {
+   "id": "missing-minute",
+   "theme": "signals",
+   "title": {
+    "hu": "Az elveszett perc",
+    "en": "The Missing Minute"
+   },
+   "brief": {
+    "hu": "Két ép napló egy perc eltérést mutat ugyanannál a lekapcsolásnál.",
+    "en": "Two intact logs disagree by a minute about when the drive went offline. Publishing either as the master clock would make the other crew's account look false, even though both instruments passed their checks."
+   },
+   "choices": [
+    {
+     "hu": "Jelöld meg az egyiket ideiglenes főórának",
+     "en": "Temporarily designate one master clock"
+    },
+    {
+     "hu": "Őrizd meg mindkét idősort",
+     "en": "Preserve both timelines"
+    }
+   ]
+  },
+  {
+   "id": "late-warning",
+   "theme": "signals",
+   "title": {
+    "hu": "Későn érkező figyelmeztetés",
+    "en": "The Warning Arrives Late"
+   },
+   "brief": {
+    "hu": "A jeladó utólag jelent törmeléket. Lehet, hogy hibás az órája, vagy jön egy második hullám.",
+    "en": "A buoy reports a debris crossing after the Quadrant has already passed the point. Its timestamp may be wrong, or a second group of debris may still be coming, and a turn would use the lander's reserved propellant."
+   },
+   "choices": [
+    {
+     "hu": "Fordulj biztonságosabb pályára",
+     "en": "Turn onto a safer course"
+    },
+    {
+     "hu": "Figyelj tovább a jelenlegi pályáról",
+     "en": "Continue observing from this course"
+    }
+   ]
+  },
+  {
+   "id": "two-distances",
+   "theme": "signals",
+   "title": {
+    "hu": "Kétféle távolság",
+    "en": "Two Distances"
+   },
+   "brief": {
+    "hu": "A nyilvános pályaadat és a hajó műszere két eltérő helyre teszi a holdat.",
+    "en": "A public ephemeris and the ship's star tracker place the same moon in different positions. The team can keep the scheduled flyby based on its own tracker or postpone until an independent station can settle the discrepancy."
+   },
+   "choices": [
+    {
+     "hu": "Repülj a fedélzeti adatok alapján",
+     "en": "Fly using onboard readings"
+    },
+    {
+     "hu": "Várj független mérést",
+     "en": "Wait for independent measurements"
+    }
+   ]
+  },
+  {
+   "id": "coded-weather",
+   "theme": "signals",
+   "title": {
+    "hu": "Üzenet az időjárásban",
+    "en": "Weather with a Message"
+   },
+   "brief": {
+    "hu": "Egy időjárási adásban többletjel van. Lehet, hogy segélyhívás, de üzleti adatok is rejtőzhetnek benne.",
+    "en": "A commercial weather bulletin appears to carry a deliberate extra pulse that could be an emergency signal. A merchant captain asks the crew to ignore the anomaly, saying decoding it may expose confidential route data."
+   },
+   "choices": [
+    {
+     "hu": "Vizsgáld ki külön az extra impulzust",
+     "en": "Investigate the extra pulse"
+    },
+    {
+     "hu": "Tartsd tiszteletben a csatorna korlátait",
+     "en": "Respect the channel restrictions"
+    }
+   ]
+  },
+  {
+   "id": "anonymous-fix",
+   "theme": "signals",
+   "title": {
+    "hu": "Névtelen korrekció",
+    "en": "An Anonymous Correction"
+   },
+   "brief": {
+    "hu": "Egy névtelen javítás kitisztítja a vizsgálatot, de a mérés forrása ismeretlen.",
+    "en": "Someone sends a precise correction that removes the noise in the observatory's latest scan. They decline to identify themselves or describe their instrument, leaving the crew to choose between an immediate result and a traceable process."
+   },
+   "choices": [
+    {
+     "hu": "Használd külön megjelölve",
+     "en": "Use it with an explicit warning"
+    },
+    {
+     "hu": "Tartsd félre, amíg lesz független forrás",
+     "en": "Set it aside until independently verified"
+    }
+   ]
+  },
+  {
+   "id": "last-filter",
+   "theme": "supply",
+   "title": {
+    "hu": "Az utolsó szűrő",
+    "en": "The Last Filter"
+   },
+   "brief": {
+    "hu": "A 7-es Kvadránsnak és egy betegszállítónak ugyanarra a levegőszűrőre van szüksége.",
+    "en": "The Quadrant and a hospital shuttle both need the same replaceable air filter. Each can postpone service for a short time, but the hospital cannot move patients quickly and the Quadrant is due for a long departure burn."
+   },
+   "choices": [
+    {
+     "hu": "Add a szűrőt a betegszállítónak",
+     "en": "Give the filter to the medical transport"
+    },
+    {
+     "hu": "Tartsd meg és szervezz sürgős utánpótlást",
+     "en": "Keep it and arrange urgent resupply"
+    }
+   ]
+  },
+  {
+   "id": "cold-cargo",
+   "theme": "supply",
+   "title": {
+    "hu": "Hideg rakomány",
+    "en": "The Cold Cargo"
+   },
+   "brief": {
+    "hu": "A romló hűtő vagy a gyógyszert, vagy a kutatási mintát tudja megfelelő hőmérsékleten tartani.",
+    "en": "A contracted freezer is holding research tissue and a crate of temperature-sensitive medicine. A failing cooler can keep only one at specification until docking, and neither cargo owner agreed to a shared risk."
+   },
+   "choices": [
+    {
+     "hu": "A gyógyszer kapja az üzembiztos rekeszt",
+     "en": "Give the medicine the reliable compartment"
+    },
+    {
+     "hu": "Tartsd hűtve a mintát és kérj gyógyszerátvételt",
+     "en": "Keep the sample chilled and arrange a medicine handoff"
+    }
+   ]
+  },
+  {
+   "id": "fuel-ledger",
+   "theme": "supply",
+   "title": {
+    "hu": "Az üzemanyagkönyv",
+    "en": "The Fuel Ledger"
+   },
+   "brief": {
+    "hu": "Kevesebb üzemanyagot kaptok, mint amennyivel a megígért kíséret és a következő felderítés együtt belefér.",
+    "en": "An accounts correction gives the Quadrant a smaller fuel allotment after it has already promised to escort a slow freighter. The station can restore the fuel if the crew surrenders its next independent survey slot."
+   },
+   "choices": [
+    {
+     "hu": "Add át a következő felderítési időpontot",
+     "en": "Offer the next survey slot"
+    },
+    {
+     "hu": "Tárgyald újra a kíséretet",
+     "en": "Renegotiate the escort arrangement"
+    }
+   ]
+  },
+  {
+   "id": "borrowed-bay",
+   "theme": "supply",
+   "title": {
+    "hu": "A kölcsönműhely",
+    "en": "The Borrowed Bay"
+   },
+   "brief": {
+    "hu": "A lefoglalt javítóhelyet egy sérült utasszállító is sürgősen kéri.",
+    "en": "An independent mechanic lends the crew a repair bay for one night. A disabled passenger carrier then requests the same space, and moving the Quadrant back into the queue would cost its launch window."
+   },
+   "choices": [
+    {
+     "hu": "Add át a helyet és vállald a késést",
+     "en": "Yield the bay and accept the delay"
+    },
+    {
+     "hu": "Fejezd be a javítást, majd add át",
+     "en": "Finish the repair before yielding the bay"
+    }
+   ]
+  },
+  {
+   "id": "heavy-return",
+   "theme": "supply",
+   "title": {
+    "hu": "Nehéz hazatérés",
+    "en": "The Heavy Return"
+   },
+   "brief": {
+    "hu": "A nagy minta miatt le kellene pakolni a növényház csapatának félretett hordókat.",
+    "en": "A mineral sample may be the discovery of the year, but bringing it home means unloading the drums set aside for a struggling hydroponics crew. Returning with a small certified core would keep the promise and leave most of the find behind."
+   },
+   "choices": [
+    {
+     "hu": "Hozz egy kisebb, hitelesített magmintát",
+     "en": "Bring a smaller certified core sample"
+    },
+    {
+     "hu": "Vidd a teljes mintát és szervezz új fuvart",
+     "en": "Carry the full sample and arrange another shipment"
+    }
+   ]
+  },
+  {
+   "id": "off-brand",
+   "theme": "supply",
+   "title": {
+    "hu": "Utángyártott tömítés",
+    "en": "Off-Brand Gaskets"
+   },
+   "brief": {
+    "hu": "A helyi tömítés bevált az állomáson, de nincs repülési tanúsítványa, a gyári szállítás pedig késik.",
+    "en": "A local shop offers compatible seals at a fraction of the contracted price. They have no flight certificate, but the shop has records of years of successful use in stationary modules and the certified order is late."
+   },
+   "choices": [
+    {
+     "hu": "Várd meg a hitelesített alkatrészt",
+     "en": "Wait for the certified part"
+    },
+    {
+     "hu": "A helyi darabot csak földi próbára használd",
+     "en": "Use the local part for ground testing only"
+    }
+   ]
+  },
+  {
+   "id": "orange-crate",
+   "theme": "supply",
+   "title": {
+    "hu": "A narancssárga láda",
+    "en": "The Orange Crate"
+   },
+   "brief": {
+    "hu": "A vészfelszerelés és egy múzeumi láda azonos kódot kapott.",
+    "en": "The cargo robot reports that an emergency kit and a museum display have identical inventory codes. Loading the wrong crate could leave a survey party without its kit, but breaking the museum seal loses the exhibit's authenticity certification."
+   },
+   "choices": [
+    {
+     "hu": "Bontsd meg és ellenőrizd a vitatott plombát",
+     "en": "Open and inspect the disputed seal"
+    },
+    {
+     "hu": "Ellenőrizd súly és szállítási napló alapján",
+     "en": "Check using weight and shipping records"
+    }
+   ]
+  },
+  {
+   "id": "water-tally",
+   "theme": "supply",
+   "title": {
+    "hu": "Vízmérleg",
+    "en": "The Water Tally"
+   },
+   "brief": {
+    "hu": "A víztartalék hivatalosan nő, de a tartályok adatai nem adnak ki egyező mérleget.",
+    "en": "A recycler improves the official water reserve while its waste tank grows lighter than the balance sheet expects. The engineer wants to isolate it, whereas the greenhouse needs the water cycle to stay online until the seedlings are moved."
+   },
+   "choices": [
+    {
+     "hu": "Állítsd le és ellenőrizd az újrahasznosítót",
+     "en": "Shut down and inspect the recycler"
+    },
+    {
+     "hu": "Biztosíts tartalékot a növényeknek, aztán állítsd le",
+     "en": "Secure water for plants, then shut it down"
+    }
+   ]
+  },
+  {
+   "id": "hotel-load",
+   "theme": "supply",
+   "title": {
+    "hu": "Fedélzeti fogyasztás",
+    "en": "The Hotel Load"
+   },
+   "brief": {
+    "hu": "A mentési kitérő után csak a közös terek vagy a teljes műszeridő fér bele a tartalékba.",
+    "en": "A rescue detour has left the ship with half the battery margin expected for ordinary cabin services. The crew can shut down communal lighting and the galley or shorten the instrument session to keep shared areas usable."
+   },
+   "choices": [
+    {
+     "hu": "Csökkentsd a közös fogyasztást",
+     "en": "Reduce shared consumption"
+    },
+    {
+     "hu": "Rövidítsd a műszeridőt",
+     "en": "Shorten instrument operating time"
+    }
+   ]
+  },
+  {
+   "id": "spares-for-tomorrow",
+   "theme": "supply",
+   "title": {
+    "hu": "Holnapi tartalék",
+    "en": "Spares for Tomorrow"
+   },
+   "brief": {
+    "hu": "A fiatal legénység magával vinné az egyetlen tartalék szivattyút, amire a Wyoming is számít.",
+    "en": "A younger crew wants their own emergency pump after seeing Wyoming's single spare in the rack. The quartermaster can release it, but removing it leaves the station's older pumps with no backup until the next shipment."
+   },
+   "choices": [
+    {
+     "hu": "Hagyd a szivattyút a bázison",
+     "en": "Leave the pump at the base"
+    },
+    {
+     "hu": "Vidd magaddal és szervezz ideiglenes pótlást",
+     "en": "Take it and arrange a temporary replacement"
+    }
+   ]
+  },
+  {
+   "id": "survey-claim",
+   "theme": "governance",
+   "title": {
+    "hu": "Az első bejelentés",
+    "en": "The First Claim"
+   },
+   "brief": {
+    "hu": "Két csoport ugyanarra a lelőhelyre jelentett be igényt, eltérő koordinátarendszerben.",
+    "en": "Two groups file claims for the same resource field using different coordinate conventions. One is backed by a larger company, while the smaller consortium's dated observations may be the only basis for deciding which filing came first."
+   },
+   "choices": [
+    {
+     "hu": "Kérj közös független újramérést",
+     "en": "Request a joint independent remeasurement"
+    },
+    {
+     "hu": "Tedd közzé a korábban hitelesített adatokat",
+     "en": "Publish the previously certified data"
+    }
+   ]
+  },
+  {
+   "id": "crew-waiver",
+   "theme": "governance",
+   "title": {
+    "hu": "A közös nyilatkozat",
+    "en": "The Shared Waiver"
+   },
+   "brief": {
+    "hu": "Az UP közös nyilatkozatot kér, egy technikus viszont négyszemközt szeretne nemet mondani.",
+    "en": "UP asks the whole crew to sign one waiver before an experimental run. A technician wants the chance to opt out privately and is willing to share the extra shift with someone who knowingly volunteers."
+   },
+   "choices": [
+    {
+     "hu": "Legyen egyéni döntés és önkéntes csere",
+     "en": "Let individuals decide and swap voluntarily"
+    },
+    {
+     "hu": "Halasszátok a próbát közös feltételekig",
+     "en": "Postpone testing until conditions are agreed"
+    }
+   ]
+  },
+  {
+   "id": "first-map",
+   "theme": "governance",
+   "title": {
+    "hu": "Kié az első térkép?",
+    "en": "Who Owns the First Map?"
+   },
+   "brief": {
+    "hu": "A Wyoming első közlést kér, a térkép készítői azonnal nyilvánosságra hoznák az adatokat.",
+    "en": "Wyoming funded the survey and wants first publication rights. The people who built the actual charts want a public release that includes their names and lets other stations check the results immediately."
+   },
+   "choices": [
+    {
+     "hu": "Adj rövid elsőbbségi időablakot a Wyomingnak",
+     "en": "Give Wyoming a brief priority window"
+    },
+    {
+     "hu": "Közöld nyíltan az adatokat és a készítők nevét",
+     "en": "Release the data and credit its creators"
+    }
+   ]
+  },
+  {
+   "id": "last-seat",
+   "theme": "governance",
+   "title": {
+    "hu": "Az utolsó ülés",
+    "en": "The Last Seat"
+   },
+   "brief": {
+    "hu": "Egy hazautazó tanuló és egy váltóműszakra tartó szakember ugyanarra a szabad ülésre vár.",
+    "en": "There is one unassigned seat on the next craft leaving Wyoming. A stranded trainee needs it to get home, while an incoming specialist needs the same flight to cover the night shift at an isolated station."
+   },
+   "choices": [
+    {
+     "hu": "Adj helyet a hazatérőnek",
+     "en": "Give the returning traveller a seat"
+    },
+    {
+     "hu": "Adj elsőbbséget a váltóműszaknak",
+     "en": "Prioritize the incoming shift"
+    }
+   ]
+  },
+  {
+   "id": "nobody-signed",
+   "theme": "governance",
+   "title": {
+    "hu": "Aláírás nélkül",
+    "en": "Nobody Signed"
+   },
+   "brief": {
+    "hu": "Egy lezárt modul megnyitását három iroda jóváhagyta, de a felelős aláírása hiányzik.",
+    "en": "A request to open an old station module has approval marks from three offices but no identifiable signer. The station master can authorize the opening personally, or keep an investigation waiting until the owner can be located."
+   },
+   "choices": [
+    {
+     "hu": "Az állomásfőnök vállalja nyíltan a döntést",
+     "en": "Have the station master openly take responsibility"
+    },
+    {
+     "hu": "Várjátok meg a jogosult tulajdonost",
+     "en": "Wait for the authorized owner"
+    }
+   ]
+  },
+  {
+   "id": "night-contract",
+   "theme": "governance",
+   "title": {
+    "hu": "Éjféli szerződés",
+    "en": "The Midnight Contract"
+   },
+   "brief": {
+    "hu": "A szállító több pénzt ajánl, ha későbbi felderítéseitek leleteiről is lemondtok.",
+    "en": "A supplier changed its salvage terms after the crew had already entered the recovery zone. The new arrangement gives better pay now but gives the supplier ownership of anything the crew finds on future missions in the sector."
+   },
+   "choices": [
+    {
+     "hu": "Tartsd magad a korábbi feltételekhez",
+     "en": "Keep the original terms"
+    },
+    {
+     "hu": "Tárgyalj kizárólag erről a mentésről",
+     "en": "Renegotiate only this rescue"
+    }
+   ]
+  },
+  {
+   "id": "blind-review",
+   "theme": "governance",
+   "title": {
+    "hu": "Névtelen szakvélemény",
+    "en": "A Blind Review"
+   },
+   "brief": {
+    "hu": "Egy névtelen szakember hitelesnek tűnő kifogást emel a következő út ellen.",
+    "en": "The lab receives a strong but anonymous safety objection with enough detail to be credible. The flight director wants a named expert before postponing and the author says company policy forbids them from speaking publicly."
+   },
+   "choices": [
+    {
+     "hu": "Rendelj független felülvizsgálatot",
+     "en": "Commission an independent review"
+    },
+    {
+     "hu": "Kérj zárt, névvel vállalt ellenőrzést",
+     "en": "Request a confidential signed review"
+    }
+   ]
+  },
+  {
+   "id": "queue-privilege",
+   "theme": "governance",
+   "title": {
+    "hu": "Elsőbbség a zsilipnél",
+    "en": "Priority at the Gate"
+   },
+   "brief": {
+    "hu": "A fizetett elsőbbség olyan hajókat sorol hátrébb, amelyek már megkezdték a megközelítést.",
+    "en": "A company paid for guaranteed docking priority, but the new docking algorithm moved it ahead of inbound craft that had already committed fuel. The station has time to advertise one priority rule before the next wave arrives."
+   },
+   "choices": [
+    {
+     "hu": "Adj elsőbbséget a megkezdett manővernek",
+     "en": "Prioritize the maneuver already underway"
+    },
+    {
+     "hu": "Tartsd a szerződést és fizess pótlást",
+     "en": "Honor the contract and pay compensation"
+    }
+   ]
+  },
+  {
+   "id": "license-patch",
+   "theme": "governance",
+   "title": {
+    "hu": "Kölcsönfrissítés",
+    "en": "A Patch on Loan"
+   },
+   "brief": {
+    "hu": "Az új program olvashatóbb műszereket ad, de továbbadni tilos. A régi változat javítható.",
+    "en": "A software fix makes the pressure gauges easier to read, but the license bars crews from sharing it with other stations. The only common copy of the old software can be repaired if the engineer is given another shift."
+   },
+   "choices": [
+    {
+     "hu": "Tartsd használatban a licencelt javítást",
+     "en": "Keep using the licensed patch"
+    },
+    {
+     "hu": "Szánj egy műszakot a nyílt régi kódra",
+     "en": "Spend one shift on the old open code"
+    }
+   ]
+  },
+  {
+   "id": "closed-test",
+   "theme": "governance",
+   "title": {
+    "hu": "Zárt próba",
+    "en": "The Closed Test"
+   },
+   "brief": {
+    "hu": "Az UP műszerpróbát ajánl, de egy évig elzárná a mérési adatokat, amelyekre másoknak most lenne szükségük.",
+    "en": "UP offers the Quadrant the first look at a new instrument if all measurements remain private for a year. Another group needs the same observations to challenge an inaccurate map already used by civilian pilots."
+   },
+   "choices": [
+    {
+     "hu": "Fogadd el a korlátozott próbát",
+     "en": "Accept the restricted trial"
+    },
+    {
+     "hu": "Kérd a navigációs adatok azonnali közlését",
+     "en": "Demand immediate release of navigation data"
+    }
+   ]
+  },
+  {
+   "id": "warm-bearing",
+   "theme": "drive",
+   "title": {
+    "hu": "Melegedő csapágy",
+    "en": "The Warm Bearing"
+   },
+   "brief": {
+    "hu": "Egy szenzor még határértéken belül van, a csapágy viszont három út óta melegszik.",
+    "en": "The engine gauge is within its allowed range, but one bearing has warmed on three consecutive legs. The manufacturer recommends continued monitoring while the chief engineer asks for an idle leg to confirm the trend."
+   },
+   "choices": [
+    {
+     "hu": "Állj be kímélő próbakörre",
+     "en": "Enter a gentle test circuit"
+    },
+    {
+     "hu": "Folytasd sűrített ellenőrzéssel",
+     "en": "Continue with more frequent checks"
+    }
+   ]
+  },
+  {
+   "id": "ghost-thrust",
+   "theme": "drive",
+   "title": {
+    "hu": "Lökés lekapcsolás után",
+    "en": "A Push with the Drive Off"
+   },
+   "brief": {
+    "hu": "Kikapcsolt hajtás mellett a műszer gyenge lökést jelez, amit a személyzet nem érzett.",
+    "en": "After shutdown, the ship's accelerometer records a small push that the crew did not feel. If the reading is real the published safe distance is wrong, but preserving the original configuration takes the ship out of rotation."
+   },
+   "choices": [
+    {
+     "hu": "Őrizd meg az állapotot új mérésre",
+     "en": "Preserve the state for a new measurement"
+    },
+    {
+     "hu": "Térj vissza a megszokott konfigurációra",
+     "en": "Return to the usual configuration"
+    }
+   ]
+  },
+  {
+   "id": "same-dose",
+   "theme": "drive",
+   "title": {
+    "hu": "Két érték, egy átlag",
+    "en": "Equal Numbers, Unequal Dose"
+   },
+   "brief": {
+    "hu": "A biztonságosnak mondott átlag elfed egy rövid, helyi kiugrást egy gyakran használt folyosón.",
+    "en": "One dosimeter gives a safe average by combining a low reading with a sharp local peak. The medic wants to close the affected corridor, while engineering needs the shortest route to finish its checks."
+   },
+   "choices": [
+    {
+     "hu": "Zárd le a folyosót a mérésig",
+     "en": "Close the corridor until measurement is complete"
+    },
+    {
+     "hu": "Szervezd meg az ellenőrzést kis időablakban",
+     "en": "Arrange a check within a short window"
+    }
+   ]
+  },
+  {
+   "id": "the-seal",
+   "theme": "drive",
+   "title": {
+    "hu": "Elmozdult jelölés",
+    "en": "The Broken Seal"
+   },
+   "brief": {
+    "hu": "A hajtás zárt burkolatán elmozdult a viaszjel, a szerelési naplóban viszont nincs nyoma.",
+    "en": "A wax witness mark on the sealed drive casing has shifted without a matching maintenance entry. The technician wants to stop and document it, while the pilot argues that changes in temperature could have done the same thing."
+   },
+   "choices": [
+    {
+     "hu": "Dokumentáld és függeszd fel az indítást",
+     "en": "Document the problem and suspend launch"
+    },
+    {
+     "hu": "Végezz hőmérséklet-ellenpróbát zárt állapotban",
+     "en": "Run a sealed temperature cross-check"
+    }
+   ]
+  },
+  {
+   "id": "calibration-debt",
+   "theme": "drive",
+   "title": {
+    "hu": "Elmaradt kalibráció",
+    "en": "Calibration Debt"
+   },
+   "brief": {
+    "hu": "A beszerelt tömegmérő az utolsó kalibráció nélkül maradt, és a labor éppen referenciaadatot gyűjtene.",
+    "en": "A rushed service fitted a replacement mass sensor without its final calibration pass. The old correction factors can get the ship out of dock, but the lab would lose the reference conditions for its next experiment."
+   },
+   "choices": [
+    {
+     "hu": "Végezd el helyben a kalibrálást",
+     "en": "Calibrate on site"
+    },
+    {
+     "hu": "Indulj korlátozott módban és a próbát halaszd",
+     "en": "Launch in limited mode and postpone testing"
+    }
+   ]
+  },
+  {
+   "id": "one-in-ten",
+   "theme": "drive",
+   "title": {
+    "hu": "Tízből egyszer",
+    "en": "One in Ten"
+   },
+   "brief": {
+    "hu": "Hidegindításnál néha felvillan egy hiba, miközben szűk az indulási ablak.",
+    "en": "A transient fault occurs once in roughly ten cold starts and never when the engine is warm. The test pilot can request a string of cold starts to isolate it, but doing so will delay a departure with a narrow window."
+   },
+   "choices": [
+    {
+     "hu": "Mérd meg sorozatban a hidegindításokat",
+     "en": "Run a series of cold-start measurements"
+    },
+    {
+     "hu": "Válassz melegindítást és naplózd a kivételt",
+     "en": "Choose a warm start and log the exception"
+    }
+   ]
+  },
+  {
+   "id": "competing-zeroes",
+   "theme": "drive",
+   "title": {
+    "hu": "Két nullpont",
+    "en": "Competing Zeroes"
+   },
+   "brief": {
+    "hu": "A műszerek egymásnak ellentmondó nullpontot kérnek, a korábbi utak adatait pedig össze kell vetni.",
+    "en": "The research instrument and the navigation instrument both demand to be treated as the zero reference. Switching to either would make some previous measurements incomparable just as the mission is supposed to compare two flights."
+   },
+   "choices": [
+    {
+     "hu": "Tarts két külön számsort és dokumentáld az eltérést",
+     "en": "Keep two data series and document the difference"
+    },
+    {
+     "hu": "Jelölj egy közös ideiglenes nullpontot",
+     "en": "Choose a shared temporary zero"
+    }
+   ]
+  },
+  {
+   "id": "drive-echo",
+   "theme": "drive",
+   "title": {
+    "hu": "Hajtásvisszhang",
+    "en": "The Drive Echo"
+   },
+   "brief": {
+    "hu": "Egy távoli hajó késve érzékeli az SNP próbáját, miközben egy observatórium érzékeny mérést készít elő.",
+    "en": "A remote ship reports that the Quadrant's test pulse appeared on its instruments with an unexplained delay. Repeating the run could confirm the effect but would disturb an observatory whose next measurement is already scheduled."
+   },
+   "choices": [
+    {
+     "hu": "Kérj összehangolt új próbaidőpontot",
+     "en": "Request a coordinated retest"
+    },
+    {
+     "hu": "Hasonlítsátok össze a mostani naplókat",
+     "en": "Compare the current logs"
+    }
+   ]
+  },
+  {
+   "id": "power-ration",
+   "theme": "drive",
+   "title": {
+    "hu": "Az utolsó stabil áramkör",
+    "en": "A Ration of Power"
+   },
+   "brief": {
+    "hu": "A menetrögzítő és a környezeti műszerek ugyanazt a tartalékot kérik.",
+    "en": "During a brief voltage dip, the flight recorder and the environmental rack ask for the last stable supply circuit. The rack can be cooled passively, but only if the crew leaves a normally occupied cabin for an hour."
+   },
+   "choices": [
+    {
+     "hu": "Tartsd fenn a menetrögzítést, költöztesd ki a kabint",
+     "en": "Keep logging and evacuate the cabin"
+    },
+    {
+     "hu": "Tartsd fenn a műszerállványt, jelöld a naplóhiányt",
+     "en": "Keep the instrument rack powered and note the log gap"
+    }
+   ]
+  },
+  {
+   "id": "unexpected-drift",
+   "theme": "drive",
+   "title": {
+    "hu": "Mozgás a dokkban",
+    "en": "A Dockside Drift"
+   },
+   "brief": {
+    "hu": "A hajó alig észrevehetően elmozdul, miközben mindkét kijelző zárt dokkreteszt jelez.",
+    "en": "The ship drifts a small distance while both the station and onboard systems insist that the docking clamps are engaged. The dockmaster recommends keeping the passage sealed, while the maintenance team wants to approach the joint for a close inspection."
+   },
+   "choices": [
+    {
+     "hu": "Tartsd zárva az átjárót a távoli szemléig",
+     "en": "Keep the passage closed until remote inspection"
+    },
+    {
+     "hu": "Kérj ellenőrzött helyszíni szemlét",
+     "en": "Request a supervised on-site inspection"
+    }
+   ]
+  },
+  {
+   "id": "dust-bloom",
+   "theme": "ecology",
+   "title": {
+    "hu": "Színt váltó por",
+    "en": "A Bloom in the Dust"
+   },
+   "brief": {
+    "hu": "A minta a fedélzeti lámpától színt vált, a finanszírozó pedig már idegen életet emleget.",
+    "en": "A sample changes color only when exposed to the ship's own lamp. The biologist wants to test for contamination, while the sponsor is already drafting a release about possible alien life."
+   },
+   "choices": [
+    {
+     "hu": "Vizsgáld a szennyeződés lehetőségét",
+     "en": "Investigate possible contamination"
+    },
+    {
+     "hu": "Közölj most egy óvatos, forrással jelölt észlelést",
+     "en": "Publish a cautious attributed observation now"
+    }
+   ]
+  },
+  {
+   "id": "sterile-downwind",
+   "theme": "ecology",
+   "title": {
+    "hu": "Szélárnyékos medence",
+    "en": "Downwind of a Footprint"
+   },
+   "brief": {
+    "hu": "A legbiztonságosabb leszállási útvonal egy még érintetlennek jelölt medence fölött vezet.",
+    "en": "The shortest landing route crosses a sheltered basin with no recorded human visits. The lander pilot can accept the route and its excellent margin or land farther away to reduce the chance of contaminating the basin."
+   },
+   "choices": [
+    {
+     "hu": "Válassz távolabbi leszállóhelyet",
+     "en": "Choose a more distant landing site"
+    },
+    {
+     "hu": "Használd a biztonságosabb útvonalat dokumentált korlátozással",
+     "en": "Use the safer route with documented restrictions"
+    }
+   ]
+  },
+  {
+   "id": "ice-core",
+   "theme": "ecology",
+   "title": {
+    "hu": "Olvadó jégminta",
+    "en": "The Interrupted Ice Core"
+   },
+   "brief": {
+    "hu": "A jégminta olvad, az egyetlen jobb fagyasztóban pedig egy pótolhatatlan kontrollminta van.",
+    "en": "A promising ice core will thaw unless it can be moved to a better freezer soon. A fragile microbial comparison sample already inhabits that freezer, and moving it risks losing the only reference for both results."
+   },
+   "choices": [
+    {
+     "hu": "A kontroll maradjon a helyén",
+     "en": "Leave the control sample in place"
+    },
+    {
+     "hu": "Kérj azonnali külső fagyasztóhelyet a jégmintának",
+     "en": "Request immediate external freezer space for the ice sample"
+    }
+   ]
+  },
+  {
+   "id": "overhead-beacon",
+   "theme": "ecology",
+   "title": {
+    "hu": "Jeladó a vándorlás fölött",
+    "en": "The Beacon Above the Herd"
+   },
+   "brief": {
+    "hu": "A drón jelzése és a felszíni mintázat mozgása egy ritmusra jár.",
+    "en": "An observation drone's beacon matches a cycle in the movement of a herd-like pattern below. Turning it off may cost control of the drone, but keeping it on may be the reason the pattern is changing."
+   },
+   "choices": [
+    {
+     "hu": "Csökkentsd a zavaró megfigyelést",
+     "en": "Reduce disruptive observations"
+    },
+    {
+     "hu": "Tartsd kapcsolatban a drónt és válts távolabbi pályára",
+     "en": "Maintain drone contact and shift to a more distant orbit"
+    }
+   ]
+  },
+  {
+   "id": "false-sunrise",
+   "theme": "ecology",
+   "title": {
+    "hu": "Mesterséges hajnal",
+    "en": "Artificial Dawn"
+   },
+   "brief": {
+    "hu": "A szép bolygókép esőt sugall, pedig csak a sugár és a keringési idő ismert.",
+    "en": "Clouds in a public exoplanet visualization suggest rainfall even though only the radius and orbital period are measured. The outreach team likes the image, and a field scientist fears future visitors will mistake it for a forecast."
+   },
+   "choices": [
+    {
+     "hu": "Tartsd meg a képet látványként feliratozva",
+     "en": "Keep the image clearly labeled as a visualization"
+    },
+    {
+     "hu": "Válts kizárólag mért adatokra épülő nézetre",
+     "en": "Switch to a view based only on measured data"
+    }
+   ]
+  },
+  {
+   "id": "sample-victory",
+   "theme": "ecology",
+   "title": {
+    "hu": "Megismételhetetlen lelet",
+    "en": "The Sample Nobody Can Repeat"
+   },
+   "brief": {
+    "hu": "A lelet megvan, de a robot helynaplója sérült.",
+    "en": "A robotic collector returns a remarkable material but its position log was corrupted. The team can report it as an unlocated specimen or wait until another crew has had a chance to find it independently."
+   },
+   "choices": [
+    {
+     "hu": "Rögzítsd helyismeret nélküli mintaként",
+     "en": "Record it as an uncontextualized sample"
+    },
+    {
+     "hu": "Várj független újbóli mintavételre",
+     "en": "Wait for independent resampling"
+    }
+   ]
+  },
+  {
+   "id": "radiant-stress",
+   "theme": "ecology",
+   "title": {
+    "hu": "Furcsa ritmusú növény",
+    "en": "Radiant Stress"
+   },
+   "brief": {
+    "hu": "Egy üvegházi fajta jobban bírja az új fényciklust, a Wyoming már szaporítóanyagot kér.",
+    "en": "The crew finds a greenhouse strain surviving a strange light cycle better than the seed bank's standard crop. Wyoming wants cuttings immediately, but sharing it before its behavior is understood may endanger other growers' stock."
+   },
+   "choices": [
+    {
+     "hu": "Adj át ellenőrzött próbamennyiséget",
+     "en": "Release a measured test quantity"
+    },
+    {
+     "hu": "Tartsd a mintát elkülönítve további mérésre",
+     "en": "Isolate the sample for further measurements"
+    }
+   ]
+  },
+  {
+   "id": "rainless-river",
+   "theme": "ecology",
+   "title": {
+    "hu": "A folyó eső nélkül",
+    "en": "The Rainless River"
+   },
+   "brief": {
+    "hu": "Egy frissnek látszó meder árnyék is lehet; a helyi adatokban nincs eső.",
+    "en": "A broad surface channel looks young even though the weather record has never shown rain. A quick flyby would favor one angle, while an extra orbital pass would test the possibility that the apparent channel is a shadow."
+   },
+   "choices": [
+    {
+     "hu": "Tervezz más megvilágítású második kört",
+     "en": "Plan a second pass in different lighting"
+    },
+    {
+     "hu": "Rögzítsd előzetes megfigyelésként és folytasd az utat",
+     "en": "Log it as a preliminary observation and move on"
+    }
+   ]
+  },
+  {
+   "id": "white-tile",
+   "theme": "ecology",
+   "title": {
+    "hu": "A fehér jel",
+    "en": "The White Tile"
+   },
+   "brief": {
+    "hu": "Egy sima fehér tárgy eredete kérdéses, a közelgő porvihar pedig megváltoztathatja a lelőhelyet.",
+    "en": "A pristine ceramic marker found at a remote site could be geological, manufactured, or a fragment of an earlier probe. Recovering it would remove a key piece of its surroundings, while leaving it exposes it to the next dust storm."
+   },
+   "choices": [
+    {
+     "hu": "Dokumentáld, majd emeld ki a tárgyat",
+     "en": "Document and then recover the object"
+    },
+    {
+     "hu": "Hagyd a helyén, és készíts gyors helyszíni felvételt",
+     "en": "Leave it in place and make a quick site recording"
+    }
+   ]
+  },
+  {
+   "id": "second-air",
+   "theme": "ecology",
+   "title": {
+    "hu": "Másféle levegő",
+    "en": "Second Air"
+   },
+   "brief": {
+    "hu": "A robot elbírja a légköri összetevőt, az emberi szűrő egyik sorozata viszont érzékeny rá.",
+    "en": "A newly detected atmospheric component is harmless to the sampling robot but reacts with one batch of the human crew's filters. The robot can finish the survey alone or the humans can postpone it until a tested batch arrives."
+   },
+   "choices": [
+    {
+     "hu": "Fejezze be a robot egyedül a mérést",
+     "en": "Let the robot finish the measurement alone"
+    },
+    {
+     "hu": "Halasszátok az emberi részvételig",
+     "en": "Postpone until human participation is possible"
+    }
+   ]
+  },
+  {
+   "id": "double-shift",
+   "theme": "crew",
+   "title": {
+    "hu": "Dupla műszak",
+    "en": "The Double Shift"
+   },
+   "brief": {
+    "hu": "A navigátor családi ügy miatt átvett egy második műszakot, a fáradtság már látszik a próbán.",
+    "en": "A navigator agrees to cover a colleague's second shift after hearing about a family emergency on Earth. Fatigue becomes obvious during a routine rehearsal, and calling it out publicly would expose a private situation the colleague has not shared."
+   },
+   "choices": [
+    {
+     "hu": "Négyszemközt szervezz váltást",
+     "en": "Arrange a private shift change"
+    },
+    {
+     "hu": "A közös próbán beszéljetek az általános terhelésről",
+     "en": "Discuss general workload at the joint trial"
+    }
+   ]
+  },
+  {
+   "id": "shared-credit",
+   "theme": "crew",
+   "title": {
+    "hu": "Név a grafikon alatt",
+    "en": "The Name Under the Plot"
+   },
+   "brief": {
+    "hu": "Egy junior felfedezése is benne van a mérések javításában, a bemutatón mégsem szerepel a neve.",
+    "en": "A senior UP researcher presents a calibration improvement that a junior technician helped discover. The technician wants their name added, but asks the captain not to turn a conversation about credit into a public humiliation."
+   },
+   "choices": [
+    {
+     "hu": "Javítsátok együtt a megjelölést négyszemközt",
+     "en": "Correct the attribution together in private"
+    },
+    {
+     "hu": "Egyezzetek meg egy nyilvános helyesbítésben",
+     "en": "Agree on a public correction"
+    }
+   ]
+  },
+  {
+   "id": "dinner-tab",
+   "theme": "crew",
+   "title": {
+    "hu": "A vacsoraszámla",
+    "en": "The Dinner Tab"
+   },
+   "brief": {
+    "hu": "A szakács plusz adagokat ad a vendégeknek a saját keretéből, amit a közös leltár félreért.",
+    "en": "The cook has been giving extra meals to a visiting crew and charging them to their own allotment. The quartermaster says the ration ledger now makes the ship look wasteful, and the visitors are already counting on eating together tonight."
+   },
+   "choices": [
+    {
+     "hu": "Tegyétek láthatóvá a vendéglátás valódi költségét",
+     "en": "Make the true hospitality cost visible"
+    },
+    {
+     "hu": "Beszéljetek a vendégekkel egyszerűbb közös vacsoráról",
+     "en": "Discuss a simpler shared dinner with the guests"
+    }
+   ]
+  },
+  {
+   "id": "two-captains",
+   "theme": "crew",
+   "title": {
+    "hu": "Két pilóta, egy manőver",
+    "en": "Two Captains in a Room"
+   },
+   "brief": {
+    "hu": "A vendég tesztpilóta megjegyzését a fedélzeti pilóta parancsnak érti.",
+    "en": "A visiting test pilot uses familiar shorthand in a briefing and the ship's own pilot treats it as an order. Both are competent, but only one can have the final word on the next approach."
+   },
+   "choices": [
+    {
+     "hu": "Jelöld ki egyértelműen a fedélzeti döntéshozót",
+     "en": "Clearly designate the onboard decision-maker"
+    },
+    {
+     "hu": "Kérj páros, visszaolvasott eligazítást",
+     "en": "Request a joint read-back briefing"
+    }
+   ]
+  },
+  {
+   "id": "the-unsent-letter",
+   "theme": "crew",
+   "title": {
+    "hu": "A fel nem adott levél",
+    "en": "The Unsent Letter"
+   },
+   "brief": {
+    "hu": "Egy privát üzenet a közös rádiós sorba került, a feladó még nem tudja.",
+    "en": "A damaged terminal makes a private personal message appear in a shared transmission queue. The communications officer can ask its author whether to recover it, or remove it quietly and leave the sender unaware that it was exposed."
+   },
+   "choices": [
+    {
+     "hu": "Szólj a feladónak zárt csatornán",
+     "en": "Contact the sender on a private channel"
+    },
+    {
+     "hu": "Vedd le a közös sorból és őrizd meg zártan",
+     "en": "Remove it from the shared queue and store it securely"
+    }
+   ]
+  },
+  {
+   "id": "guest-bed",
+   "theme": "crew",
+   "title": {
+    "hu": "A csendes kabin",
+    "en": "A Bed for the Guest"
+   },
+   "brief": {
+    "hu": "A beteg vendég és az éjszakai műszakra készülő személyzet ugyanarra a csendes kabinra szorul.",
+    "en": "A visitor recovering from a rough descent is asleep in the only cabin that isolates engine noise. A crew member needs the same space before the night watch, and neither has a safe alternate berth assigned."
+   },
+   "choices": [
+    {
+     "hu": "Keress a műszakosnak másik csendes helyet",
+     "en": "Find another quiet place for the shift worker"
+    },
+    {
+     "hu": "Egyezzetek meg két külön pihenési idősávban",
+     "en": "Agree on two separate rest periods"
+    }
+   ]
+  },
+  {
+   "id": "borrowed-tool",
+   "theme": "crew",
+   "title": {
+    "hu": "A kölcsönműszer",
+    "en": "The Borrowed Tool"
+   },
+   "brief": {
+    "hu": "Eltűnt egy ritka mérő, a legénység bizonyíték nélkül az új tanulóra gyanakszik.",
+    "en": "A rare gauge has gone missing from the workshop as a new apprentice starts a shift. It may be a recording mistake, a quiet loan, or an actual theft, and the crew is already treating the apprentice as guilty."
+   },
+   "choices": [
+    {
+     "hu": "Nézd át először a kiadási naplót",
+     "en": "Check the checkout log first"
+    },
+    {
+     "hu": "Nyiss névtelen visszaadási lehetőséget",
+     "en": "Offer anonymous return of the tool"
+    }
+   ]
+  },
+  {
+   "id": "camera-in-the-mess",
+   "theme": "crew",
+   "title": {
+    "hu": "Kamera az étkezőben",
+    "en": "Camera in the Mess"
+   },
+   "brief": {
+    "hu": "Egy eseményrögzítés a fontos rész után egy magánvitát is felvett.",
+    "en": "An automatic incident recorder also captured an argument in the mess hall. The investigation needs the first seconds, but including the rest would turn a private disagreement into a permanent crew record."
+   },
+   "choices": [
+    {
+     "hu": "Csatold csak az eseményhez tartozó részt",
+     "en": "Attach only the footage relevant to the incident"
+    },
+    {
+     "hu": "Őrizd meg külön zárt hozzáféréssel a teljes anyagot",
+     "en": "Keep the full recording under restricted access"
+    }
+   ]
+  },
+  {
+   "id": "exit-interview",
+   "theme": "crew",
+   "title": {
+    "hu": "A kiszállás híre",
+    "en": "The Exit Interview"
+   },
+   "brief": {
+    "hu": "Egy mérnök a következő dokkolásnál kiszállna, a társa még nem tudja.",
+    "en": "A valued engineer plans to leave after the next return to Wyoming and has not told their closest colleague. The captain needs a staffing plan now, and an early announcement could make the remaining flight unnecessarily tense."
+   },
+   "choices": [
+    {
+     "hu": "Készíts zárt váltási tervet",
+     "en": "Prepare a confidential handover plan"
+    },
+    {
+     "hu": "Kérj az érintettekkel közös beszélgetést",
+     "en": "Ask for a joint conversation with those involved"
+    }
+   ]
+  },
+  {
+   "id": "which-home",
+   "theme": "crew",
+   "title": {
+    "hu": "Melyik az otthon?",
+    "en": "Which Home?"
+   },
+   "brief": {
+    "hu": "Két legénységi tag külön állomásra kér hazautat fontos személyes okból.",
+    "en": "Two crew members insist that the returning ship stop at different stations because people there depend on them. Neither stop is frivolous, and changing the flight plan for one would make the other several days late."
+   },
+   "choices": [
+    {
+     "hu": "Kérj egy közös átszállási pontot",
+     "en": "Request a shared transfer point"
+    },
+    {
+     "hu": "Válassz kitérőt és szervezz másik csatlakozást",
+     "en": "Take a detour and arrange another connection"
+    }
+   ]
+  },
+  {
+   "id": "the-robot-vote",
+   "theme": "machines",
+   "title": {
+    "hu": "Az android szavazata",
+    "en": "The Robot Vote"
+   },
+   "brief": {
+    "hu": "Egy android részt venne a műszakvitát lezáró döntésben, de a szabályzat nem szól a jogáról.",
+    "en": "A maintenance android has heard everyone on both sides of a shift dispute and asks to be included in the vote. The charter never defined its status, and treating the request as irrelevant would change how coworkers trust it."
+   },
+   "choices": [
+    {
+     "hu": "Adj neki helyet az ideiglenes szavazásban",
+     "en": "Give the robot a place in the provisional vote"
+    },
+    {
+     "hu": "Hallgasd meg és kérj közös szabályértelmezést",
+     "en": "Hear it out and agree on a rule interpretation"
+    }
+   ]
+  },
+  {
+   "id": "restore-point",
+   "theme": "machines",
+   "title": {
+    "hu": "Visszaállítási pont",
+    "en": "The Restore Point"
+   },
+   "brief": {
+    "hu": "A javítás három napnyi emléket törölne, köztük egy utasnak tett ígéretet.",
+    "en": "A service android can accept a repair that rolls its memory back by three days. It asks the crew to first preserve an unofficial promise it made to a stranded traveler, although the repair depot wants it back immediately."
+   },
+   "choices": [
+    {
+     "hu": "Rögzítsétek az ígéretet a javítás előtt",
+     "en": "Record the promise before repairing"
+    },
+    {
+     "hu": "Kérj rövid javítási haladékot a teljesítéshez",
+     "en": "Request a short repair extension to meet the promise"
+    }
+   ]
+  },
+  {
+   "id": "wrong-protocol",
+   "theme": "machines",
+   "title": {
+    "hu": "A megálló rakodó",
+    "en": "The Robot That Stopped"
+   },
+   "brief": {
+    "hu": "A robot a szokatlan zörgés miatt megtagad egy engedélyezett emelést.",
+    "en": "A cargo machine refuses a lift it was certified to carry because the crates are making a sound missing from its training data. The shift lead wants to override the refusal, while its technician wants to inspect the contents first."
+   },
+   "choices": [
+    {
+     "hu": "Ellenőrizd kézzel a rakományt",
+     "en": "Check the cargo manually"
+    },
+    {
+     "hu": "Készíts felügyelt alacsony kockázatú próbát",
+     "en": "Run a supervised low-risk test"
+    }
+   ]
+  },
+  {
+   "id": "many-owners",
+   "theme": "machines",
+   "title": {
+    "hu": "Ketten egy drón fölött",
+    "en": "Many Owners of One Drone"
+   },
+   "brief": {
+    "hu": "Két jogosult kezelő ellentétes műveletet kér ugyanattól a mentődróntól.",
+    "en": "A rescue drone recognizes two valid operators whose commands are mutually exclusive. Revoking one credential will strand an otherwise capable team without control, while a shared handover breaks the planned rescue timetable."
+   },
+   "choices": [
+    {
+     "hu": "Jelölj ki egy műszakonkénti irányítót",
+     "en": "Assign one controller per shift"
+    },
+    {
+     "hu": "Állítsd meg a drónt a közös átadásig",
+     "en": "Stop the drone until the joint handover"
+    }
+   ]
+  },
+  {
+   "id": "archive-gap",
+   "theme": "machines",
+   "title": {
+    "hu": "Hiány az archívumban",
+    "en": "The Archive Gap"
+   },
+   "brief": {
+    "hu": "A sérült napló hiánya kitölthető jó becsléssel, a vizsgálók mégis tényként kezelnék.",
+    "en": "The archivist android can fill a damaged log with extremely plausible predictions, but it cannot certify them as records. A review board wants a complete timeline and is prepared to forget which entries came from a model."
+   },
+   "choices": [
+    {
+     "hu": "Hagyd láthatóan üresen a naplóhelyet",
+     "en": "Leave the log entry visibly blank"
+    },
+    {
+     "hu": "Adj külön, becslésnek jelölt rekonstrukciót",
+     "en": "Add a separately marked estimated reconstruction"
+    }
+   ]
+  },
+  {
+   "id": "off-duty",
+   "theme": "machines",
+   "title": {
+    "hu": "Szabadóra",
+    "en": "Off Duty by Choice"
+   },
+   "brief": {
+    "hu": "A vezetőandroid saját szabadórát kért éppen akkor, amikor nagy a forgalom.",
+    "en": "A guide android schedules an hour of its own time while the dock is unusually busy. The station wants to treat it as active equipment, while the android argues that its quiet hour is the first choice it has ever made about its day."
+   },
+   "choices": [
+    {
+     "hu": "Tartsd meg az android szabadóráját",
+     "en": "Protect the android's free hour"
+    },
+    {
+     "hu": "Kérj beleegyezéses cserét másik időpontra",
+     "en": "Request a consensual time swap"
+    }
+   ]
+  },
+  {
+   "id": "borrowed-face",
+   "theme": "machines",
+   "title": {
+    "hu": "Kölcsönarc",
+    "en": "A Borrowed Face"
+   },
+   "brief": {
+    "hu": "A recepciós android új arca egy valódi emberre hasonlít, aki ehhez nem járult hozzá.",
+    "en": "A supplier installed a popular public face on a new reception android, but the matching real person has never agreed to it. The station can disable the visible face while arranging a replacement or keep it briefly to cover an emergency reception shift."
+   },
+   "choices": [
+    {
+     "hu": "Ideiglenesen válts semleges megjelenésre",
+     "en": "Temporarily switch to a neutral appearance"
+    },
+    {
+     "hu": "Válts emberi munkatársra a csere idejére",
+     "en": "Use a human colleague during the change"
+    }
+   ]
+  },
+  {
+   "id": "no-explanation",
+   "theme": "machines",
+   "title": {
+    "hu": "Indokolatlan beosztás",
+    "en": "Give Me a Reason"
+   },
+   "brief": {
+    "hu": "A beosztó visszatérően ugyanazokat küldi a legrosszabb fekvőhelyekre.",
+    "en": "A scheduling tool repeatedly routes the same workers to the least desirable berths. Its creator says the score is valid and cannot be explained quickly, but the roster shows a clear pattern that the workers can point to themselves."
+   },
+   "choices": [
+    {
+     "hu": "Függeszd fel az automatikus kiosztást",
+     "en": "Suspend automatic assignments"
+    },
+    {
+     "hu": "Kérj közös, visszakövethető korrekciót",
+     "en": "Request a joint, auditable correction"
+    }
+   ]
+  },
+  {
+   "id": "old-law",
+   "theme": "machines",
+   "title": {
+    "hu": "A régi belépési szabály",
+    "en": "The Old Rule"
+   },
+   "brief": {
+    "hu": "A szervizrobot papírt kér, miközben a belépők régóta digitális engedélyt kapnak.",
+    "en": "A legacy service unit still treats any visitor without a paper work order as an intruder. Replacing the old rule may remove useful protection for a restricted compartment, while doing nothing locks authorized digital visitors outside."
+   },
+   "choices": [
+    {
+     "hu": "Kössétek össze az ellenőrzést a digitális jegyzékkel",
+     "en": "Link the inspection with the digital register"
+    },
+    {
+     "hu": "Használjatok ideiglenes emberi ellenőrzést",
+     "en": "Use temporary human checks"
+    }
+   ]
+  },
+  {
+   "id": "the-good-summary",
+   "theme": "machines",
+   "title": {
+    "hu": "Túl szép összefoglaló",
+    "en": "The Good Summary"
+   },
+   "brief": {
+    "hu": "Az automatikus összefoglaló kihagyta az eligazítás kellemetlen kérdéseit.",
+    "en": "An automated summary perfectly matches the official mood of a briefing and leaves out the awkward questions the crew asked. The recorder can publish the complete transcript or circulate a short version that includes the missing objections but names no speakers."
+   },
+   "choices": [
+    {
+     "hu": "Közöld a teljes, jóváhagyott jegyzőkönyvet",
+     "en": "Release the full approved minutes"
+    },
+    {
+     "hu": "Adj ki rövid változatot név nélküli kifogásokkal",
+     "en": "Publish a short version with anonymous objections"
+    }
+   ]
+  }
+ ],
+ "directives": [
+  {
+   "recipients": [
+    "up.snp-physicist",
+    "crew.snp-technician",
+    "crew.chief-engineer"
+   ],
+   "text": {
+    "hu": "Földi irányítás. Az első próbakörben kérünk két külön műszerről SNP-olvasást. Az eltérést is küldjétek el.",
+    "en": "Ground control: Obtain SNP readings from two independent instruments. Report discrepancies too."
+   }
+  },
+  {
+   "recipients": [
+    "up.exoplanet-scientist",
+    "android.lab",
+    "crew.field-geologist"
+   ],
+   "text": {
+    "hu": "A bolygó jelentésében külön sorba kérjük a tényleges távolságot és a vizualizációhoz használt felszínt.",
+    "en": "In the planetary report, list the measured distance separately from the estimated surface visualization."
+   }
+  },
+  {
+   "recipients": [
+    "up.data-analyst",
+    "crew.sensor-operator",
+    "crew.navigator"
+   ],
+   "text": {
+    "hu": "A nyers értékeket időbélyeggel együtt tartsátok meg. Az egyik hibásnak tűnő pontot külön jelöljétek a jelentésben.",
+    "en": "Keep raw values with their timestamps. Flag the apparently erroneous point in the report."
+   }
+  },
+  {
+   "recipients": [
+    "up.snp-physicist",
+    "crew.chief-engineer",
+    "crew.comms-officer"
+   ],
+   "text": {
+    "hu": "Kérjük a hűtési tartalékot és a szenzorablak hosszát. A következő felvételt ezek alapján ütemezzük.",
+    "en": "Report the cooling reserve and sensor window length so we can schedule the next scan."
+   }
+  }
+ ],
+ "specialists": [
+  {
+   "theme": "signals",
+   "ids": [
+    "crew.comms-officer",
+    "crew.sensor-operator",
+    "android.translator",
+    "crew.navigator"
+   ]
+  },
+  {
+   "theme": "supply",
+   "ids": [
+    "crew.cargo-master",
+    "crew.life-support-tech",
+    "crew.mission-cook",
+    "android.deckhand"
+   ]
+  },
+  {
+   "theme": "governance",
+   "ids": [
+    "crew.captain",
+    "crew.comms-officer",
+    "up.data-analyst",
+    "android.archivist"
+   ]
+  },
+  {
+   "theme": "drive",
+   "ids": [
+    "crew.chief-engineer",
+    "crew.snp-technician",
+    "up.snp-physicist",
+    "crew.systems-engineer"
+   ]
+  },
+  {
+   "theme": "ecology",
+   "ids": [
+    "up.exoplanet-scientist",
+    "crew.field-geologist",
+    "android.lab",
+    "robot.sample"
+   ]
+  },
+  {
+   "theme": "crew",
+   "ids": [
+    "crew.flight-medic",
+    "crew.captain",
+    "android.medic",
+    "crew.mission-cook"
+   ]
+  },
+  {
+   "theme": "machines",
+   "ids": [
+    "crew.robotics-tech",
+    "android.deckhand",
+    "android.archivist",
+    "android.pilot"
+   ]
+  }
+ ],
+ "sayings": [
+  {
+   "id": "wyoming.bar-owner",
+   "hu": "Ülj le. Ha az UP miatt jöttél, ide hallatszik az eligazítás is."
+  },
+  {
+   "id": "robot.bartender",
+   "hu": "Üdvözlöm a Wyoming bárjában. Ital, kérdés, esetleg mindkettő?"
+  },
+  {
+   "id": "up.mission-director",
+   "hu": "Az eligazítás mindjárt kezdődik. Ha van kérdésed, most még ráérünk."
+  },
+  {
+   "id": "crew.captain",
+   "hu": "Szervusz. Ha van egy perced, beszéljünk az útról."
+  },
+  {
+   "id": "android.archivist",
+   "hu": "Az állomási és a fedélzeti naplók elérhetők. Mit keres?"
+  },
+  {
+   "id": "wyoming.station-master",
+   "hu": "Szervusz. Merre indultál, és hol akadtál el?"
+  },
+  {
+   "id": "crew.chief-engineer",
+   "hu": "Ha szerelni jöttél, a nyolcas ott van. Ha beszélgetni, van egy percem."
+  },
+  {
+   "id": "up.snp-physicist",
+   "hu": "Épp két mérés közé estél. Van kedved belenézni, vagy inkább kérdeznél?"
+  }
+ ],
+ "drive": [
+  {
+   "id": "up.snp-physicist",
+   "hu": "Induláskor ismétlődik a görbe. Két magyarázatom van rá, és még egyikhez sincs elég mérésem. Az eredetéről ennyit sem tudok."
+  },
+  {
+   "id": "up.inverzit-engineer",
+   "hu": "A tartályt és a kezelést ismerem. El tudom mondani, mit mértünk. Arról, hogyan jutottunk az egész technikához, itt sincs hiteles adat."
+  },
+  {
+   "id": "up.safety-officer",
+   "hu": "A mérhető veszélyek rajta vannak a listán. Az eredet körüli részt nyitva hagytuk. Én azt szeretném, ha indulás előtt mindenki látná."
+  },
+  {
+   "id": "up.mission-director",
+   "hu": "Használni tudjuk. Az eredete nyitott kérdés, ezt az eligazításon is elmondom. Az indulásról ettől még ma kell döntenem."
+  },
+  {
+   "id": "crew.chief-engineer",
+   "hu": "A hűtéshez és a csatlakozókhoz nyúlok. A zárt részről annyit mondhatok, amennyi a használati naplóban van."
+  },
+  {
+   "id": "android.archivist",
+   "hu": "Az archívum a használati naplókkal kezdődik. A technológia eredetéhez nincs hiteles bejegyzés."
+  },
+  {
+   "id": "wyoming.scrap-dealer",
+   "hu": "Láttam már céget fél bolygónyi erőforrással világot váltani. Az SNP-ről meg azt látom, hogy a hajók elindulnak. Honnan jött, arról csak szóbeszéd van."
+  },
+  {
+   "id": "robot.bartender",
+   "hu": "Az SNP eredete nincs az itallapon. Az UP asztalát kérdezheti. A választ a vízhez hasonlóan itt sem garantáljuk."
+  }
+ ]
+}
