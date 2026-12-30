@@ -43,7 +43,7 @@ A parancsnoki állásnál (E) te vezeted a hajót:
 | A, D, R, F | Oldalra, fel, le |
 | Egér húzása, nyilak, [ ] | A hajó fordítása, bedöntése |
 | Jobb gomb húzása, görgő | Körülnézés, távolság |
-| T, Tab, Enter | Cél: ami középen van, a következő, vagy keresés név szerint |
+| T, Tab, Enter | Cél: ami a kurzornál van (kurzor nélkül, telefonon és belső nézetben az ablak közepén, a pontnál), a következő, vagy keresés név szerint |
 | X | SNP-hajtás: a hajó magától a célhoz repül |
 | E | Felállás menet közben, ha van cél; a hajó tart tovább, te közben járkálhatsz |
 | G | Dokkolás a Wyomingnál 700 m-en belülről: a hajó onnan, ahol áll, megkerüli az állomást, a dokk mellé áll, és oldalazva becsúszik |
@@ -143,7 +143,7 @@ Minden felület máshonnan vág ki belőle egy darabot, ahogy a [Texturing can b
 
 ## Ami a kétdimenziós játékból megmaradt
 
-- A 64 szereplő, a tizenkét lépéses küldetés, a 70 konfliktus és a háromügyes felderítési körök a wyomingi visszatéréssel.
+- A 64 szereplő, mind saját névvel a világ minden tájáról (`called` a `data/story.json`-ban), a tizenkét lépéses küldetés, a 70 konfliktus és a háromügyes felderítési körök a wyomingi visszatéréssel.
 - A fedélzeti politika: bizalom, tekintély, bizalmatlansági indítvány, leváltás.
 - A szabad szöveges beszélgetés az előre megírt válaszokkal, a fedélzeti rádió, a magyar és az angol nyelv.
 

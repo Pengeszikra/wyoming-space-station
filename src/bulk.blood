@@ -61,15 +61,53 @@ fn globes(g: Game) -> Vec<(u64, V, f64)> {
     }
     out
 }
+/// Whether a globe other than `i` stands in the way `w`, nearer than `l`.
+fn behind_globe(round: Vec<(u64, V, f64)>, i: u64, w: V, l: f64) -> bool {
+    for b in round {
+        let along = dot(b.1, w)
+        if b.0 != i && along > 0.0 && along < l && long(sub(b.1, scale(w, along))) < b.2 * 0.99 { return true }
+    }
+    false
+}
+/// Whether the own hull stands in the way `u` (along the axes of the ship) of the eye at the wheel.
+fn walled(g: Game, a: Assets, u: V) -> bool {
+    if !away(g) { return !sees_out(g, u) }
+    if g.car { blocks(a.bulks[3], scale(sub(g.eye, CAR_AT), 1.0 / CAR_SCALE), u, 0.3) } else { blocks(a.bulks[2], g.eye, u, 0.7) }
+}
+fn is_open(g: Game, a: Assets, y: f64) -> bool {
+    let w = ray_at(g.gaze, 0.5, y)
+    let f = g.helm.face
+    !walled(g, a, v(dot(w, f.x), dot(w, f.y), dot(w, f.z)))
+}
+/// How high in the picture the middle of the window is, straight ahead: the longest open stretch of the middle column between `top` and `low`.
+fn window_middle(g: Game, a: Assets, top: f64, low: f64) -> f64 {
+    let n: u64 = 96
+    let step = (low - top) / n.to_f64()
+    let best: (f64, f64) = (0.0, 0.0)
+    let from: Option<f64> = .None
+    for k in 0..n + 1 {
+        let y = top + step * k.to_f64()
+        if k < n && is_open(g, a, y + step / 2.0) { if from.is_none() { from = .Some(y) }; continue }
+        if from is .Some(o) { if y - o > best.1 - best.0 { best = (o, y) } }
+        from = .None
+    }
+    if best.1 > best.0 { (best.0 + best.1) / 2.0 } else { 0.5 }
+}
+/// Where T looks for a target: at the pointer if there is one, or else in the middle, from the wheel in the middle of the window.
+fn cross_of(g: Game, a: Assets, p: Page, held: bool) -> V {
+    if !g.touch && !held && p.mouse.x >= 0.0 { return v(std.f64.clamp(p.mouse.x / p.wide, 0.0, 1.0), std.f64.clamp(p.mouse.y / p.tall, 0.0, 1.0), 1.0) }
+    if !(g.inside && in_seat(g)) { return v(0.5, 0.5, 0.0) }
+    // (in the car the bands of the flight sheet lie over the window)
+    let top = if !g.car { 0.0 } else if g.touch { 146.0 } else { 54.0 }
+    let low = if g.car && !g.touch { p.tall - 92.0 } else { p.tall }
+    v(0.5, window_middle(g, a, top / p.tall, low / p.tall), 0.0)
+}
 /// Whether a body of the sky lies behind a globe, a ship or the station, as seen by the camera.
 fn is_hidden(g: Game, a: Assets, round: Vec<(u64, V, f64)>, i: u64) -> bool {
     let to = sub(towards(g.sky, g.helm, i), g.gaze.from)
     let l = long(to)
     let w = scale(to, 1.0 / std.f64.max(1e-30, l))
-    for b in round {
-        let along = dot(b.1, w)
-        if b.0 != i && along > 0.0 && along < l && long(sub(b.1, scale(w, along))) < b.2 * 0.99 { return true }
-    }
+    if behind_globe(round, i, w, l) { return true }
     let f = g.helm.face
     let u = v(dot(w, f.x), dot(w, f.y), dot(w, f.z))
     let own = g.inside && in_seat(g)

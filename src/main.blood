@@ -164,7 +164,7 @@ fn portrait_eye(b: Body, wide: f64, tall: f64, figure: bool) -> Eye {
 }
 
 /// One frame: the picture, the sheets over it, and the busts in the sheets.
-fn draw_frame(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, dt: f64) needs { Gl } fails { NoWindow } {
+fn draw_frame(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: Screen, dt: f64, held: bool = false) needs { Gl } fails { NoWindow } {
     resized(mut r, s.wide, s.tall)?
     let lines = if g.touch { 560.0 } else { 720.0 } // (larger letters on a phone)
     p.px = std.f64.max(0.5, std.f64.min(s.tall.to_f64() / lines, s.wide.to_f64() / 1180.0))
@@ -182,6 +182,7 @@ fn draw_frame(mut g: Game, a: Assets, mut r: Renderer, mut p: Page, f: Font, s: 
     if on_bridge { pic.board = .Some(board_of(g, f)) }
     draw_deep(mut r.deep, g.sky, g.helm, Backdrop { gaze: g.gaze, time: g.time, figures: g.figures && g.flight.is_some(), paths: g.paths && g.flight.is_some(), target: g.helm.target })
     draw_picture(mut r, a.bodies, pic)
+    g.cross = cross_of(g, a, p, held)
     if if g.shot is .Some(s_) { s_.hud } else { true } { draw_hud(mut g, a, mut p, f, pic.eye) } else { g.portraits = [] }
     draw_titles(g, mut p, f)
     draw_flat(mut r, p.data, s.wide.to_f64(), s.tall.to_f64())
@@ -262,7 +263,7 @@ fn frame(mut q: Run) -> f64 needs { Sdl, Gl } fails { NoWindow } {
     update(mut q.g, dt)
     play(mut q.synth, mut q.g)
     read_screen(mut q.s)
-    draw_frame(mut q.g, q.a, mut q.r, mut q.p, q.font, q.s, dt)?
+    draw_frame(mut q.g, q.a, mut q.r, mut q.p, q.font, q.s, dt, q.wish.held)?
     dt
 }
 

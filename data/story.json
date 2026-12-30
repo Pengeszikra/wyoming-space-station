@@ -4,6 +4,10 @@
    "id": "crew.captain",
    "sheet": 0,
    "role": "CAPTAIN",
+   "called": {
+    "hu": "Inés Valdivia",
+    "en": "Inés Valdivia"
+   },
    "name": {
     "hu": "Kapitány",
     "en": "Captain"
@@ -21,6 +25,10 @@
    "id": "crew.pilot",
    "sheet": 0,
    "role": "PILOT",
+   "called": {
+    "hu": "Tomasz Wolski",
+    "en": "Tomasz Wolski"
+   },
    "name": {
     "hu": "Pilóta",
     "en": "Pilot"
@@ -38,6 +46,10 @@
    "id": "crew.navigator",
    "sheet": 0,
    "role": "NAVIGATOR",
+   "called": {
+    "hu": "Hayashi Mio",
+    "en": "Mio Hayashi"
+   },
    "name": {
     "hu": "Navigátor",
     "en": "Navigator"
@@ -55,6 +67,10 @@
    "id": "crew.chief-engineer",
    "sheet": 0,
    "role": "CHIEF ENGINEER",
+   "called": {
+    "hu": "Yorgos Manolakis",
+    "en": "Yorgos Manolakis"
+   },
    "name": {
     "hu": "Főgépész",
     "en": "Chief Engineer"
@@ -72,6 +88,10 @@
    "id": "crew.snp-technician",
    "sheet": 0,
    "role": "SNP TECHNICIAN",
+   "called": {
+    "hu": "Arman Suleimenov",
+    "en": "Arman Suleimenov"
+   },
    "name": {
     "hu": "SNP-technikus",
     "en": "SNP Technician"
@@ -89,6 +109,10 @@
    "id": "crew.flight-medic",
    "sheet": 0,
    "role": "FLIGHT MEDIC",
+   "called": {
+    "hu": "Aoife Brennan",
+    "en": "Aoife Brennan"
+   },
    "name": {
     "hu": "Fedélzeti orvos",
     "en": "Flight Medic"
@@ -106,6 +130,10 @@
    "id": "crew.systems-engineer",
    "sheet": 0,
    "role": "SYSTEMS ENGINEER",
+   "called": {
+    "hu": "Kwame Boateng",
+    "en": "Kwame Boateng"
+   },
    "name": {
     "hu": "Rendszermérnök",
     "en": "Systems Engineer"
@@ -123,6 +151,10 @@
    "id": "crew.sensor-operator",
    "sheet": 0,
    "role": "SENSOR OPERATOR",
+   "called": {
+    "hu": "Ananya Kulkarni",
+    "en": "Ananya Kulkarni"
+   },
    "name": {
     "hu": "Szenzorkezelő",
     "en": "Sensor Operator"
@@ -140,6 +172,10 @@
    "id": "crew.eva-specialist",
    "sheet": 0,
    "role": "EVA SPECIALIST",
+   "called": {
+    "hu": "Leilani Kahale",
+    "en": "Leilani Kahale"
+   },
    "name": {
     "hu": "Űrséta-specialista",
     "en": "EVA Specialist"
@@ -157,6 +193,10 @@
    "id": "crew.field-geologist",
    "sheet": 0,
    "role": "FIELD GEOLOGIST",
+   "called": {
+    "hu": "Ramón Echeverría",
+    "en": "Ramón Echeverría"
+   },
    "name": {
     "hu": "Terepgeológus",
     "en": "Field Geologist"
@@ -174,6 +214,10 @@
    "id": "crew.cargo-master",
    "sheet": 0,
    "role": "CARGO MASTER",
+   "called": {
+    "hu": "Nilüfer Demir",
+    "en": "Nilüfer Demir"
+   },
    "name": {
     "hu": "Rakományfelelős",
     "en": "Cargo Master"
@@ -191,6 +235,10 @@
    "id": "crew.lander-pilot",
    "sheet": 0,
    "role": "LANDER PILOT",
+   "called": {
+    "hu": "Lars Nygaard",
+    "en": "Lars Nygaard"
+   },
    "name": {
     "hu": "Leszállóegység-pilóta",
     "en": "Lander Pilot"
@@ -208,6 +256,10 @@
    "id": "crew.comms-officer",
    "sheet": 0,
    "role": "COMMS OFFICER",
+   "called": {
+    "hu": "Samira Haddad",
+    "en": "Samira Haddad"
+   },
    "name": {
     "hu": "Kommunikációs tiszt",
     "en": "Comms Officer"
@@ -225,6 +277,10 @@
    "id": "crew.life-support-tech",
    "sheet": 0,
    "role": "LIFE SUPPORT TECH",
+   "called": {
+    "hu": "Pavel Dvorak",
+    "en": "Pavel Dvorak"
+   },
    "name": {
     "hu": "Életfenntartó technikus",
     "en": "Life Support Tech"
@@ -242,6 +298,10 @@
    "id": "crew.robotics-tech",
    "sheet": 0,
    "role": "ROBOTICS TECH",
+   "called": {
+    "hu": "Thandiwe Mokoena",
+    "en": "Thandiwe Mokoena"
+   },
    "name": {
     "hu": "Robotikai technikus",
     "en": "Robotics Tech"
@@ -259,6 +319,10 @@
    "id": "crew.mission-cook",
    "sheet": 0,
    "role": "MISSION COOK",
+   "called": {
+    "hu": "Sione Tupou",
+    "en": "Sione Tupou"
+   },
    "name": {
     "hu": "Fedélzeti szakács",
     "en": "Mission Cook"
@@ -276,6 +340,10 @@
    "id": "wyoming.station-master",
    "sheet": 1,
    "role": "STATION MASTER",
+   "called": {
+    "hu": "Kerekes Béla",
+    "en": "Béla Kerekes"
+   },
    "name": {
     "hu": "Állomásfőnök",
     "en": "Station Master"
@@ -293,6 +361,10 @@
    "id": "wyoming.bar-owner",
    "sheet": 1,
    "role": "BAR OWNER",
+   "called": {
+    "hu": "Rosa Montoya",
+    "en": "Rosa Montoya"
+   },
    "name": {
     "hu": "Bártulajdonos",
     "en": "Bar Owner"
@@ -310,6 +382,10 @@
    "id": "wyoming.dockmaster",
    "sheet": 1,
    "role": "DOCKMASTER",
+   "called": {
+    "hu": "Emeka Nwosu",
+    "en": "Emeka Nwosu"
+   },
    "name": {
     "hu": "Dokkmester",
     "en": "Dockmaster"
@@ -327,6 +403,10 @@
    "id": "wyoming.tug-pilot",
    "sheet": 1,
    "role": "TUG PILOT",
+   "called": {
+    "hu": "Isla MacRae",
+    "en": "Isla MacRae"
+   },
    "name": {
     "hu": "Vontatópilóta",
     "en": "Tug Pilot"
@@ -344,6 +424,10 @@
    "id": "wyoming.salvager",
    "sheet": 1,
    "role": "SALVAGER",
+   "called": {
+    "hu": "Anahera Parata",
+    "en": "Anahera Parata"
+   },
    "name": {
     "hu": "Roncsmentő",
     "en": "Salvager"
@@ -361,6 +445,10 @@
    "id": "wyoming.hull-welder",
    "sheet": 1,
    "role": "HULL WELDER",
+   "called": {
+    "hu": "Giorgi Beridze",
+    "en": "Giorgi Beridze"
+   },
    "name": {
     "hu": "Hajótesthegesztő",
     "en": "Hull Welder"
@@ -378,6 +466,10 @@
    "id": "wyoming.airlock-tech",
    "sheet": 1,
    "role": "AIRLOCK TECH",
+   "called": {
+    "hu": "Kim Seo-yeon",
+    "en": "Seo-yeon Kim"
+   },
    "name": {
     "hu": "Zsiliptechnikus",
     "en": "Airlock Tech"
@@ -395,6 +487,10 @@
    "id": "wyoming.cargo-loader",
    "sheet": 1,
    "role": "CARGO LOADER",
+   "called": {
+    "hu": "Mateus Ferreira",
+    "en": "Mateus Ferreira"
+   },
    "name": {
     "hu": "Rakodó",
     "en": "Cargo Loader"
@@ -412,6 +508,10 @@
    "id": "wyoming.quartermaster",
    "sheet": 1,
    "role": "QUARTERMASTER",
+   "called": {
+    "hu": "Irina Volkova",
+    "en": "Irina Volkova"
+   },
    "name": {
     "hu": "Raktárfelelős",
     "en": "Quartermaster"
@@ -429,6 +529,10 @@
    "id": "wyoming.station-paramedic",
    "sheet": 1,
    "role": "STATION PARAMEDIC",
+   "called": {
+    "hu": "Didier Kabongo",
+    "en": "Didier Kabongo"
+   },
    "name": {
     "hu": "Állomási mentős",
     "en": "Station Paramedic"
@@ -446,6 +550,10 @@
    "id": "wyoming.short-order-cook",
    "sheet": 1,
    "role": "SHORT-ORDER COOK",
+   "called": {
+    "hu": "Chen Mei-ling",
+    "en": "Mei-ling Chen"
+   },
    "name": {
     "hu": "Bárszakács",
     "en": "Short-Order Cook"
@@ -463,6 +571,10 @@
    "id": "wyoming.scrap-dealer",
    "sheet": 1,
    "role": "SCRAP DEALER",
+   "called": {
+    "hu": "Winston Clarke",
+    "en": "Winston Clarke"
+   },
    "name": {
     "hu": "Ócskás",
     "en": "Scrap Dealer"
@@ -480,6 +592,10 @@
    "id": "wyoming.freight-broker",
    "sheet": 1,
    "role": "FREIGHT BROKER",
+   "called": {
+    "hu": "Enzo Bellini",
+    "en": "Enzo Bellini"
+   },
    "name": {
     "hu": "Fuvarszervező",
     "en": "Freight Broker"
@@ -497,6 +613,10 @@
    "id": "wyoming.greenhouse-tech",
    "sheet": 1,
    "role": "GREENHOUSE TECH",
+   "called": {
+    "hu": "Nizhoni Begay",
+    "en": "Nizhoni Begay"
+   },
    "name": {
     "hu": "Üvegházi technikus",
     "en": "Greenhouse Tech"
@@ -514,6 +634,10 @@
    "id": "wyoming.shift-supervisor",
    "sheet": 1,
    "role": "SHIFT SUPERVISOR",
+   "called": {
+    "hu": "Klaus Hartmann",
+    "en": "Klaus Hartmann"
+   },
    "name": {
     "hu": "Műszakvezető",
     "en": "Shift Supervisor"
@@ -531,6 +655,10 @@
    "id": "wyoming.station-hand",
    "sheet": 1,
    "role": "STATION HAND",
+   "called": {
+    "hu": "Maddie Cooper",
+    "en": "Maddie Cooper"
+   },
    "name": {
     "hu": "Állomási mindenes",
     "en": "Station Hand"
@@ -548,6 +676,10 @@
    "id": "up.mission-director",
    "sheet": 2,
    "role": "MISSION DIRECTOR",
+   "called": {
+    "hu": "Astrid Lindqvist",
+    "en": "Astrid Lindqvist"
+   },
    "name": {
     "hu": "Küldetésvezető",
     "en": "Mission Director"
@@ -565,6 +697,10 @@
    "id": "up.crew-liaison",
    "sheet": 2,
    "role": "CREW LIAISON",
+   "called": {
+    "hu": "Eitan Shapira",
+    "en": "Eitan Shapira"
+   },
    "name": {
     "hu": "Legénységi összekötő",
     "en": "Crew Liaison"
@@ -582,6 +718,10 @@
    "id": "up.flight-instructor",
    "sheet": 2,
    "role": "FLIGHT INSTRUCTOR",
+   "called": {
+    "hu": "Soraya Rahimi",
+    "en": "Soraya Rahimi"
+   },
    "name": {
     "hu": "Repülési oktató",
     "en": "Flight Instructor"
@@ -599,6 +739,10 @@
    "id": "up.safety-officer",
    "sheet": 2,
    "role": "SAFETY OFFICER",
+   "called": {
+    "hu": "Pieter van Dijk",
+    "en": "Pieter van Dijk"
+   },
    "name": {
     "hu": "Biztonsági tiszt",
     "en": "Safety Officer"
@@ -616,6 +760,10 @@
    "id": "up.snp-physicist",
    "sheet": 2,
    "role": "SNP PHYSICIST",
+   "called": {
+    "hu": "Li Wenjing",
+    "en": "Wenjing Li"
+   },
    "name": {
     "hu": "SNP-fizikus",
     "en": "SNP Physicist"
@@ -633,6 +781,10 @@
    "id": "up.inverzit-engineer",
    "sheet": 2,
    "role": "INVERZIT ENGINEER",
+   "called": {
+    "hu": "Tariq Mansour",
+    "en": "Tariq Mansour"
+   },
    "name": {
     "hu": "Inverzitmérnök",
     "en": "Inverzit Engineer"
@@ -650,6 +802,10 @@
    "id": "up.field-theorist",
    "sheet": 2,
    "role": "FIELD THEORIST",
+   "called": {
+    "hu": "Selam Tesfaye",
+    "en": "Selam Tesfaye"
+   },
    "name": {
     "hu": "Mezőelméleti kutató",
     "en": "Field Theorist"
@@ -667,6 +823,10 @@
    "id": "up.black-hole-researcher",
    "sheet": 2,
    "role": "BLACK HOLE RESEARCHER",
+   "called": {
+    "hu": "Ousmane Diallo",
+    "en": "Ousmane Diallo"
+   },
    "name": {
     "hu": "Feketelyuk-kutató",
     "en": "Black Hole Researcher"
@@ -684,6 +844,10 @@
    "id": "up.exoplanet-scientist",
    "sheet": 2,
    "role": "EXOPLANET SCIENTIST",
+   "called": {
+    "hu": "Camille Laurent",
+    "en": "Camille Laurent"
+   },
    "name": {
     "hu": "Exobolygó-kutató",
     "en": "Exoplanet Scientist"
@@ -701,6 +865,10 @@
    "id": "up.gravity-specialist",
    "sheet": 2,
    "role": "GRAVITY SPECIALIST",
+   "called": {
+    "hu": "Suresh Pillai",
+    "en": "Suresh Pillai"
+   },
    "name": {
     "hu": "Gravitációs szakértő",
     "en": "Gravity Specialist"
@@ -718,6 +886,10 @@
    "id": "up.data-analyst",
    "sheet": 2,
    "role": "DATA ANALYST",
+   "called": {
+    "hu": "Tran Linh",
+    "en": "Linh Tran"
+   },
    "name": {
     "hu": "Adatelemző",
     "en": "Data Analyst"
@@ -735,6 +907,10 @@
    "id": "up.instrument-maker",
    "sheet": 2,
    "role": "INSTRUMENT MAKER",
+   "called": {
+    "hu": "Szabó Ilona",
+    "en": "Ilona Szabó"
+   },
    "name": {
     "hu": "Műszerkészítő",
     "en": "Instrument Maker"
@@ -752,6 +928,10 @@
    "id": "up.test-pilot",
    "sheet": 2,
    "role": "TEST PILOT",
+   "called": {
+    "hu": "Luka Horvat",
+    "en": "Luka Horvat"
+   },
    "name": {
     "hu": "Tesztpilóta",
     "en": "Test Pilot"
@@ -769,6 +949,10 @@
    "id": "up.xenobiologist",
    "sheet": 2,
    "role": "XENOBIOLOGIST",
+   "called": {
+    "hu": "Esperanza Mosquera",
+    "en": "Esperanza Mosquera"
+   },
    "name": {
     "hu": "Xenobiológus",
     "en": "Xenobiologist"
@@ -786,6 +970,10 @@
    "id": "up.simulation-engineer",
    "sheet": 2,
    "role": "SIMULATION ENGINEER",
+   "called": {
+    "hu": "Rhys Pritchard",
+    "en": "Rhys Pritchard"
+   },
    "name": {
     "hu": "Szimulációs mérnök",
     "en": "Simulation Engineer"
@@ -803,6 +991,10 @@
    "id": "up.lab-technician",
    "sheet": 2,
    "role": "LAB TECHNICIAN",
+   "called": {
+    "hu": "Tenzin Dorji",
+    "en": "Tenzin Dorji"
+   },
    "name": {
     "hu": "Labortechnikus",
     "en": "Lab Technician"
@@ -820,6 +1012,10 @@
    "id": "robot.bartender",
    "sheet": 3,
    "role": "BARTENDER ROBOT",
+   "called": {
+    "hu": "Beppe",
+    "en": "Beppe"
+   },
    "name": {
     "hu": "Bárrobot",
     "en": "Bartender Robot"
@@ -837,6 +1033,10 @@
    "id": "robot.cargo",
    "sheet": 3,
    "role": "CARGO ROBOT",
+   "called": {
+    "hu": "Bruno",
+    "en": "Bruno"
+   },
    "name": {
     "hu": "Rakodórobot",
     "en": "Cargo Robot"
@@ -854,6 +1054,10 @@
    "id": "robot.hull-repair",
    "sheet": 3,
    "role": "HULL REPAIR ROBOT",
+   "called": {
+    "hu": "Pikku",
+    "en": "Pikku"
+   },
    "name": {
     "hu": "Hajótestjavító robot",
     "en": "Hull Repair Robot"
@@ -871,6 +1075,10 @@
    "id": "robot.inspection-drone",
    "sheet": 3,
    "role": "INSPECTION DRONE",
+   "called": {
+    "hu": "Kolibri",
+    "en": "Kolibri"
+   },
    "name": {
     "hu": "Ellenőrző drón",
     "en": "Inspection Drone"
@@ -888,6 +1096,10 @@
    "id": "robot.tug",
    "sheet": 3,
    "role": "TUG ROBOT",
+   "called": {
+    "hu": "Sampo",
+    "en": "Sampo"
+   },
    "name": {
     "hu": "Vontatórobot",
     "en": "Tug Robot"
@@ -905,6 +1117,10 @@
    "id": "robot.cleaning",
    "sheet": 3,
    "role": "CLEANING ROBOT",
+   "called": {
+    "hu": "Zsuzsi",
+    "en": "Zsuzsi"
+   },
    "name": {
     "hu": "Takarítórobot",
     "en": "Cleaning Robot"
@@ -922,6 +1138,10 @@
    "id": "robot.survey-drone",
    "sheet": 3,
    "role": "SURVEY DRONE",
+   "called": {
+    "hu": "Hoku",
+    "en": "Hoku"
+   },
    "name": {
     "hu": "Felderítő drón",
     "en": "Survey Drone"
@@ -939,6 +1159,10 @@
    "id": "robot.sample",
    "sheet": 3,
    "role": "SAMPLE ROBOT",
+   "called": {
+    "hu": "Chiko",
+    "en": "Chiko"
+   },
    "name": {
     "hu": "Mintavevő robot",
     "en": "Sample Robot"
@@ -956,6 +1180,10 @@
    "id": "android.reception",
    "sheet": 3,
    "role": "RECEPTION ANDROID",
+   "called": {
+    "hu": "Vesna",
+    "en": "Vesna"
+   },
    "name": {
     "hu": "Recepciós android",
     "en": "Reception Android"
@@ -973,6 +1201,10 @@
    "id": "android.medic",
    "sheet": 3,
    "role": "MEDIC ANDROID",
+   "called": {
+    "hu": "Anselm",
+    "en": "Anselm"
+   },
    "name": {
     "hu": "Orvosandroid",
     "en": "Medic Android"
@@ -990,6 +1222,10 @@
    "id": "android.deckhand",
    "sheet": 3,
    "role": "DECKHAND ANDROID",
+   "called": {
+    "hu": "Itzel",
+    "en": "Itzel"
+   },
    "name": {
     "hu": "Fedélzeti android",
     "en": "Deckhand Android"
@@ -1007,6 +1243,10 @@
    "id": "android.lab",
    "sheet": 3,
    "role": "LAB ANDROID",
+   "called": {
+    "hu": "Hana",
+    "en": "Hana"
+   },
    "name": {
     "hu": "Laborandroid",
     "en": "Lab Android"
@@ -1024,6 +1264,10 @@
    "id": "android.translator",
    "sheet": 3,
    "role": "TRANSLATOR ANDROID",
+   "called": {
+    "hu": "Idris",
+    "en": "Idris"
+   },
    "name": {
     "hu": "Fordítóandroid",
     "en": "Translator Android"
@@ -1041,6 +1285,10 @@
    "id": "android.pilot",
    "sheet": 3,
    "role": "PILOT ANDROID",
+   "called": {
+    "hu": "Saoirse",
+    "en": "Saoirse"
+   },
    "name": {
     "hu": "Pilótaandroid",
     "en": "Pilot Android"
@@ -1058,6 +1306,10 @@
    "id": "android.archivist",
    "sheet": 3,
    "role": "ARCHIVIST ANDROID",
+   "called": {
+    "hu": "Ambrus",
+    "en": "Ambrus"
+   },
    "name": {
     "hu": "Archívumandroid",
     "en": "Archivist Android"
@@ -1075,6 +1327,10 @@
    "id": "android.guide",
    "sheet": 3,
    "role": "GUIDE ANDROID",
+   "called": {
+    "hu": "Rafael",
+    "en": "Rafael"
+   },
    "name": {
     "hu": "Idegenvezető android",
     "en": "Guide Android"

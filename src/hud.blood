@@ -8,7 +8,7 @@ fn title(mut p: Page, f: Font, s: str, x: f64, y: f64) { let _ = words(mut p, f,
 fn role_line(g: Game, actor: u64) -> str {
     let a = g.book.actors[actor]
     let groups = [say("7-es Kvadráns", "7th Quadrant"), say("Wyoming", "Wyoming"), say("UP Labor", "UP Lab"), say("Robotok és androidok", "Robots and androids")]
-    "${a.role} · ${groups[a.sheet].of(g.en)}"
+    "${a.name.of(g.en)} · ${groups[a.sheet].of(g.en)}"
 }
 fn room_name(id: str, ship: bool, en: bool) -> str {
     (match id {
@@ -88,8 +88,9 @@ fn markers(mut g: Game, a: Assets, mut p: Page, f: Font, eye: Eye) {
         let s = seen(eye, add(n.at, v(0.0, crown(g, a, n.actor) + 0.12, 0.0)))
         if s.z < 0.5 || s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0 { continue }
         let label = name_of(g, n.actor)
-        let w = if named { measure(f, label, 15.0) + 14.0 } else { 26.0 }
-        let h = (if named { 21.0 } else { 0.0 }) + (if issue { 30.0 } else { 0.0 })
+        let job = job_of(g, n.actor)
+        let w = if named { std.f64.max(measure(f, label, 15.0), measure(f, job, 12.0)) + 14.0 } else { 26.0 }
+        let h = (if named { 35.0 } else { 0.0 }) + (if issue { 30.0 } else { 0.0 })
         let x = std.f64.clamp(s.x * p.wide - w / 2.0, 4.0, p.wide - w - 4.0)
         let y = s.y * p.tall - h
         // over the head, or a little higher if that place is taken
@@ -99,11 +100,12 @@ fn markers(mut g: Game, a: Assets, mut p: Page, f: Font, eye: Eye) {
         p.taken.push(Area { x, y, w, h })
         if issue { badge(mut p, f, x + w / 2.0, y + 14.0 + 1.5 * std.f64.sin(g.time * 3.0), "!", PINK, 13.0) }
         if named {
-            let top = y + h - 21.0
+            let top = y + h - 35.0
             let on = near == .Some(i)
-            quad(mut p, x, top, w, 20.0, ink(PAPER, if on { 0.92 } else { 0.62 }))
-            if on { quad(mut p, x, top + 19.0, w, 2.0, ink(HOT, 1.0)) }
+            quad(mut p, x, top, w, 34.0, ink(PAPER, if on { 0.92 } else { 0.62 }))
+            if on { quad(mut p, x, top + 33.0, w, 2.0, ink(HOT, 1.0)) }
             centred(mut p, f, label, x + w / 2.0, top, 15.0, ink(if on { WORDS } else { QUIET }, 1.0), 0.02)
+            centred(mut p, f, job, x + w / 2.0, top + 17.0, 12.0, ink(if on { GOLD } else { QUIET }, 0.9), 0.0)
         }
     }
 }
@@ -116,7 +118,7 @@ fn goal_mark(g: Game, a: Assets, mut p: Page, f: Font, eye: Eye) {
     if !up_there(me) && g.mission.step.kind != "gate" && g.mission.step.kind != "flight" { if giver(g) is .Some(i) { high = crown(g, a, g.people[i].actor) } }
     let s = seen(eye, add(goal, v(0.0, high + 0.12, 0.0)))
     let x = s.x * p.wide
-    let y = s.y * p.tall - 44.0 + 3.0 * std.f64.sin(g.time * 3.0) // (its name fits under it)
+    let y = s.y * p.tall - 58.0 + 3.0 * std.f64.sin(g.time * 3.0) // (its name fits under it)
     let mark = if up_there(me) { "↓" } else if g.mission.step.kind == "gate" { "→" } else if g.mission.step.kind == "flight" { "↑" } else { "?" }
     if s.z > 0.3 && x > 30.0 && x < p.wide - 30.0 && y > 30.0 && y < p.tall - 30.0 && is_free(p, x - 17.0, y - 17.0, 34.0, 34.0) {
         p.taken.push(Area { x: x - 17.0, y: y - 17.0, w: 34.0, h: 34.0 })
@@ -434,7 +436,10 @@ fn level_text(l: f64) -> str { if l > 0.0 { "+${l.to_i64()}" } else if l < 0.0 {
 fn through_nose(g: Game, i: u64) -> bool {
     if !g.inside || away(g) { return true } // (for the Lark and the car see is_hidden)
     let u = unit(sub(towards(g.sky, g.helm, i), g.gaze.from))
-    let q = v(dot(u, g.helm.face.x), dot(u, g.helm.face.y), dot(u, g.helm.face.z))
+    sees_out(g, v(dot(u, g.helm.face.x), dot(u, g.helm.face.y), dot(u, g.helm.face.z)))
+}
+/// The same for a way along the axes of the ship.
+fn sees_out(g: Game, q: V) -> bool {
     let o = v(g.eye.x - 37.0, g.eye.y, g.eye.z - 1.0)
     if q.z > 0.0 {
         let t = (30.6 - o.z) / q.z
@@ -554,12 +559,20 @@ fn board_of(g: Game, f: Font) -> Board {
     let k = 0.0038
     Board { data: move p.data, corner: v(37.0 + BOARD_WIDE * k / 2.0, 1.1346 + 0.0032, 30.97 - 0.0038), across: v(0.0 - k, 0.0, 0.0), down: scale(unit(v(0.0, -0.59, -0.5)), k) }
 }
+/// Without a pointer: the point where T looks for a target.
+fn cross_mark(g: Game, mut p: Page) {
+    if g.cross.z > 0.0 || g.finding || !at_helm(g) { return }
+    let x = g.cross.x * p.wide
+    let y = g.cross.y * p.tall
+    quad(mut p, x - 3.0, y - 3.0, 6.0, 6.0, ink(0x000000, 0.6))
+    quad(mut p, x - 2.0, y - 2.0, 4.0, 4.0, ink(WORDS, 0.9))
+}
 fn flight_sheet(mut g: Game, a: Assets, mut p: Page, f: Font) {
     let .Some(q) = g.flight.clone() else { return }
     let h = g.helm.clone()
     if g.inside && in_seat(g) && !g.car { // nothing over the window but the names: the rest is on the board
         if !g.finding { target_mark(g, a, mut p, f); sky_names(mut g, a, mut p, f) }
-        quad(mut p, p.wide / 2.0 - 1.0, p.tall / 2.0 - 1.0, 2.0, 2.0, ink(WORDS, 0.6))
+        cross_mark(g, mut p)
         return
     }
     quad(mut p, 0.0, 0.0, p.wide, 54.0, ink(0x000000, 0.72))
@@ -583,6 +596,7 @@ fn flight_sheet(mut g: Game, a: Assets, mut p: Page, f: Font) {
         return
     }
     if !g.finding { target_mark(g, a, mut p, f); sky_names(mut g, a, mut p, f) }
+    cross_mark(g, mut p)
     // how fast, and where the shield is
     let x = 24.0
     let _ = words(mut p, f, say("Fokozat", "Level").of(g.en), x, y, 13.0, ink(QUIET, 1.0), 0.03)
@@ -672,9 +686,12 @@ fn pick_sheet(mut g: Game, mut p: Page, f: Font) {
         let on = g.pick == i
         let hot = over(p, cx, cy, cw, ch)
         panel(mut p, cx, cy, cw, ch, ink(if on { 0x3a2a18u32 } else if hot { 0x1f3a52 } else { PAPER }, 0.94), ink(if on { HOT } else { LINE_C }, 1.0))
-        let label = wrap(f, name_of(g, i), 14.0, cw - 10.0)
+        let label = [g.book.actors[i].called.of(g.en), job_of(g, i)]
         g.portraits.push(Portrait { actor: i, x: cx + 3.0, y: cy + 3.0, w: cw - 6.0, h: ch - 48.0, talk: hot })
-        for j in 0..std.num.min(label.len(), 2u64) { centred(mut p, f, label[j], cx + cw / 2.0, cy + ch - 41.0 + j.to_f64() * 16.0 + (if label.len() == 1 { 8.0 } else { 0.0 }), 14.0 * std.f64.min(1.0, (cw - 8.0) / measure(f, label[j], 14.0)), ink(if on { GOLD } else { WORDS }, 1.0), 0.03) }
+        for j in 0..2u64 {
+            let size = if j == 0 { 14.0 } else { 12.0 }
+            centred(mut p, f, label[j], cx + cw / 2.0, cy + ch - 41.0 + j.to_f64() * 17.0, size * std.f64.min(1.0, (cw - 8.0) / measure(f, label[j], size)), ink(if on { GOLD } else if j == 0 { WORDS } else { QUIET }, 1.0), if j == 0 { 0.03 } else { 0.0 })
+        }
         p.on_top = true
         if on { badge(mut p, f, cx + cw - 14.0, cy + 14.0, "K", GOLD, 11.0) }
         p.on_top = false
@@ -687,7 +704,7 @@ fn pick_sheet(mut g: Game, mut p: Page, f: Font) {
     panel(mut p, bx, by, 304.0, 188.0, ink(PAPER, 0.92), ink(LINE_C, 1.0))
     title(mut p, f, say("Ki legyen a kapitány?", "Who shall be captain?").of(g.en), bx + 16.0, by + 10.0)
     let _ = column(mut p, f, say("Válassz egyet a 64 szereplő közül. Vele játszol, és ő lesz a kinevezett kapitány.", "Pick one of the 64. You play that character, who is appointed captain.").of(g.en), bx + 16.0, by + 28.0, 272.0, 16.0, ink(WORDS, 1.0))
-    let _ = words(mut p, f, "${say("Kapitány", "Captain").of(g.en)}: ${name_of(g, g.pick)}", bx + 16.0, by + 100.0, 17.0, ink(GOLD, 1.0), 0.04)
+    let _ = words(mut p, f, "${say("Kapitány", "Captain").of(g.en)}: ${g.book.actors[g.pick].called.of(g.en)}", bx + 16.0, by + 100.0, 17.0, ink(GOLD, 1.0), 0.04)
     let low = by + 132.0
     let (go, _) = button(mut p, f, "start", if g.started { say("Vissza a játékba  →", "Back to the game  →").of(g.en) } else { say("Belépés  →", "Enter  →").of(g.en) }, bx + 14.0, low, 206.0, true)
     let (lang, _) = button(mut p, f, "language", if g.en { "HU" } else { "EN" }, bx + 230.0, low, 60.0, false)
@@ -718,8 +735,8 @@ fn about_sheet(mut g: Game, mut p: Page, f: Font, i: u64) {
     let work = wrap(f, a.work.of(g.en), 16.0, 272.0)
     let h = 78.0 + (lines.len() + work.len()).to_f64() * 20.0
     panel(mut p, x, 106.0, 304.0, h, ink(PAPER, 0.92), ink(HOT, 1.0))
-    let _ = words(mut p, f, name_of(g, i), x + 16.0, 112.0, 23.0, ink(WORDS, 1.0), 0.05)
-    let _ = words(mut p, f, a.role, x + 16.0, 140.0, 13.0, ink(HOT, 1.0), 0.04)
+    let _ = words(mut p, f, a.called.of(g.en), x + 16.0, 112.0, 23.0, ink(WORDS, 1.0), 0.05)
+    let _ = words(mut p, f, a.name.of(g.en), x + 16.0, 140.0, 14.0, ink(HOT, 1.0), 0.04)
     let y = 160.0
     for l in work { let _ = words(mut p, f, l, x + 16.0, y, 16.0, ink(WORDS, 1.0), 0.0); y += 20.0 }
     y += 8.0
@@ -729,7 +746,7 @@ fn help_sheet(mut g: Game, mut p: Page, f: Font) {
     let flying: Vec<(str, Said)> = [
         ("W · S", say("gyorsabban előre · lassabban, hátra", "faster ahead · slower, backwards")), ("A · D · R · F", say("balra, jobbra, fel, le", "left, right, up, down")), (say("Szóköz", "Space").of(g.en), say("állj", "stop")),
         (say("egér húzása · nyilak", "drag the mouse · arrows").of(g.en), say("a hajó fordítása", "turn the ship")), ("[ ]", say("bedöntés", "roll")), (say("jobb gomb · görgő", "right button · wheel").of(g.en), say("körülnézés · távolság", "look round · distance")),
-        ("T · Tab", say("cél: ami középen van · a következő", "target: what is in the middle · the next one")), ("Enter", say("cél keresése név szerint", "find a target by name")), ("X", say("SNP-hajtás: a hajó magától a célhoz megy", "SNP drive: the ship flies to the target by itself")), ("E", say("felállás, a hajó tart tovább a cél felé", "get up, the ship keeps on to the target")), ("G", say("dokkolás a Wyomingnál, 700 m-en belül", "dock at Wyoming, from within 700 m")),
+        ("T · Tab", say("cél: a kurzornál, vagy középen · a következő", "target: at the pointer, or in the middle · the next one")), ("Enter", say("cél keresése név szerint", "find a target by name")), ("X", say("SNP-hajtás: a hajó magától a célhoz megy", "SNP drive: the ship flies to the target by itself")), ("E", say("felállás, a hajó tart tovább a cél felé", "get up, the ship keeps on to the target")), ("G", say("dokkolás a Wyomingnál, 700 m-en belül", "dock at Wyoming, from within 700 m")),
         (say("0 (nulla)", "0 (zero)").of(g.en), say("keringés a cél körül, és ki belőle", "orbit round the target, and out of it")), ("K · O", say("csillagképek · bolygópályák", "constellations · paths of the planets")), ("V", say("belső nézet / külső nézet / drón a hajó körül", "first person / from outside / drone round the ship")), ("J", say("zene: be / ki", "music: on / off")), ("Esc", say("cél elengedése, aztán vissza a hídra", "let the target go, then back to the bridge"))
     ]
     let walking: Vec<(str, Said)> = [
