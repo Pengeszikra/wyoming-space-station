@@ -2,6 +2,7 @@ Package {
     name: "wyoming"
     version: "26.12.28001"
     entry: "wyoming.main"
+    unloaded: ["film/bloodshot"]
     ffi: .Some { value: Ffi {
       symbols: ["SDL_*", "gl*", "web_*"]
       macos: Link {

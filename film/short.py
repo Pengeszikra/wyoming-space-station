@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""short.py PICTURE.mp4 OUT.mp4 [--still T,T,.. FOLDER]: the upright short, "three days of Blood".
+"""short.py PICTURE.mp4 OUT.mp4 [--still T,T,.. FOLDER] | --cover OUT.png: the upright short, "three days of Blood".
 It puts the cards, the stamps and the letters, in the look of the Blood language, over the shots of film/short.film.
 It needs ffmpeg, numpy, Pillow and the fonts of macOS."""
 import math, os, subprocess, sys
@@ -233,6 +233,33 @@ class Short:
         a[wet] = RED
         im.paste(Image.fromarray(a))
 
+    def cover(self):
+        """The picture that stands for the short: blood runs down from above, black words are cut out of it."""
+        im = Image.open(os.path.join(HERE, "cover-car.png")).convert("RGB")
+        m = Image.new("L", (W * 2, H * 2), 0)
+        pen = ImageDraw.Draw(m)
+        pen.rectangle((0, 0, W * 2, 1240), fill=255)
+        for x, r, y in ((70, 50, 1700), (250, 34, 1420), (420, 58, 1560), (640, 30, 1390), (1420, 36, 1430), (1640, 60, 1640), (1850, 32, 1400), (2060, 54, 1900)):
+            pen.rectangle((x - r, 1200, x + r, y), fill=255)
+            pen.ellipse((x - r * 1.18, y - r * 1.5, x + r * 1.18, y + r * 1.3), fill=255)
+            for side in (-1, 1):  # where the run leaves the edge it is rounded
+                k = 46
+                a = x + side * r
+                pen.rectangle((min(a, a + side * k), 1239, max(a, a + side * k), 1239 + k), fill=255)
+                pen.ellipse((a + side * k - k, 1240, a + side * k + k, 1240 + 2 * k), fill=0)
+                pen.rectangle((x - r, 1200, x + r, y), fill=255)
+        im.paste(RED, (0, 0), rough(m, 3, 77, 40))
+        ink = Image.new("L", (W * 2, H * 2), 0)
+        pen = ImageDraw.Draw(ink)
+        for words, face, wide, y in (("i tried the", MONO, 860, 215), ("BLOOD", BIG, 1900, 380), ("programming language", MONO, 1560, 1060)):
+            f = font(face, 200, face == MONO)
+            f = font(face, int(200 * wide / f.getlength(words)), face == MONO)
+            box = f.getbbox(words)
+            pen.text((W - (box[2] + box[0]) / 2, y - box[1]), words, font=f, fill=255)
+        im.paste(BLACK, (0, 0), rough(ink, 2, 78, 34))
+        self.put(im, stamp("FOR 3 DAYS", 190, 21), W / 2, 1455)
+        return im
+
     def frame(self, t, game):
         im = Image.new("RGB", (W, H), BLACK)
         if t < 3.9:
@@ -294,6 +321,9 @@ def piece(job):
 
 if __name__ == "__main__":
     picture, out = sys.argv[1:3]
+    if picture == "--cover":
+        Short().cover().save(out)
+        sys.exit()
     if len(sys.argv) > 4:
         s = Short()
         for x in sys.argv[4].split(","):

@@ -1,0 +1,93 @@
+/// Soft Matter. One still (f15; f5 is the same without scattering): a lattice pie in a copper tin and four balls of what it is made of.
+/// Relief and colours are baked by film/bloodshot/bake.py of the game "Wyoming" into target/wyoming/pie.glb; here is the light that soaks in.
+/// One scene unit is the radius of the pie, about 13 cm.
+namespace bloodshot.soft_matter
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv const FOLDER: str = "target/wyoming"
+priv const BALL: f32 = 1.14
+
+priv struct Part { name: str, mesh: bloodshot.MeshId, base: bloodshot.Material3D }
+priv struct Set { parts: Vec<Part>, card: bloodshot.MeshId, room: bloodshot.Map3D, wet: bloodshot.Map3D }
+
+/// How far red, green and blue wander under the skin before they come out again.
+priv fn finish(p: Part, wet: bloodshot.Map3D, deep: f32) -> bloodshot.Material3D {
+    let base = p.base.clone()
+    if p.name.starts_with("tin") || p.name.ends_with("copper") {
+        let tin = p.name.starts_with("tin")
+        return bloodshot.Material3D { albedo: v(0.93, 0.33, 0.11), metallic: 1.0, roughness: if tin { 0.26 } else { 0.17 }, ..base }
+    }
+    // red walks farthest and is lost most often on the way, so the pigment leans to red to come out right
+    // the simple profile gives up on ground this rough, so the light really walks through the body
+    let soft = bloodshot.Material3D { subsurface_random_walk: deep > 0.0, albedo: if deep > 0.0 { v(1.0, 0.70, 0.50) } else { v(1.0, 1.0, 1.0) }, ..base }
+    if p.name.contains("fruit") || p.name.contains("filling") {
+        return bloodshot.Material3D { roughness: 0.42, roughness_map: wet, clearcoat: 0.55, coat_roughness: 0.1, subsurface_radius: v(0.085, 0.032, 0.012).mul(deep), ..soft }
+    }
+    bloodshot.Material3D { roughness: 0.42, clearcoat: 0.3, coat_roughness: 0.3, subsurface_radius: v(0.050, 0.020, 0.009).mul(if p.name.starts_with("crust") { 0.5 * deep } else { deep }), ..soft }
+}
+priv fn place(name: str) -> bloodshot.Transform3D {
+    let (x, y) = if name.starts_with("ball.fruit") { (0.49f32, 0.54f32) } else if name == "ball.dough" { (1.65f32, 0.54f32) } else if name == "ball.folds" { (0.49f32, -0.59f32) } else { (1.65f32, -0.59f32) }
+    if name.starts_with("ball") { return bloodshot.Transform3D.at(v(x, y, 0.0)).pitch(0.12).scaled(BALL, BALL, BALL) }
+    bloodshot.Transform3D.at(v(-1.07, -0.20, 0.0)).rotated_about(v(0.0, 0.0, 1.0), 0.36).pitch(0.68)
+}
+
+impl bloodshot.Painter for Set {
+    fn draw(r: Set, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v_: ui.View<bloodshot.PreviewMsg>) {
+        v_.stack("matter", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let c = bloodshot.Camera3D.photograph(v(0.0, 0.0, 9.0), v(0.0, 0.0, 0.0), 8.7, 0.024, 0.0857, 0.0)
+            stage.scene3d.begin_shutter(c, c, bloodshot.Trace3D {
+                spp: 128u32, bounces: 6u32, denoise_passes: 1u32, coverage_filter: 0.5, filter_glossy: 0.4, firefly_limit: 8.0, exposure: 1.05
+                hdri: bloodshot.Environment3D { image: r.room, linear_filter: true, strength: 0.62, probability: 0.35 }
+            })
+            let up = v(0.0, 1.0, 0.0)
+            // a big warm window above right, a low cool one from the left, and one behind that shines through the edges
+            stage.scene3d.area_light(r.card, v(3.2, 4.2, 4.6), v(0.2, 0.0, 0.0), up, 3.0, 2.2, v(190.0, 160.0, 124.0))
+            stage.scene3d.area_light(r.card, v(-5.2, 1.0, 4.4), v(-0.4, 0.0, 0.0), up, 1.6, 3.4, v(34.0, 36.0, 42.0))
+            stage.scene3d.area_light(r.card, v(-1.5, 4.6, -4.0), v(0.2, 0.0, 0.0), up, 5.0, 1.2, v(150.0, 118.0, 84.0))
+            for p in r.parts { stage.scene3d.instance(p.mesh, place(p.name), finish(p, r.wet, if sample.t_ns < 300000000 { 0.0 } else { 1.0 })) }
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.06, bloom_threshold: 2.0, bloom_intensity: 0.03, bloom_radius_px: 20.0
+                star_intensity: 0.0, halation_intensity: 0.01, vignette: 0.0, grain: 0.0
+            })
+        }
+    }
+}
+
+priv fn load(mut g: bloodshot.Geometry3D, name: str) -> Vec<Part> needs { std.sys.Fs } fails { bloodshot.Error, std.sys.IoError } {
+    let data = std.sys.Fs.read("$FOLDER/$name.glb")?
+    let out: Vec<Part> = []
+    for q in g.glb_scene(data)? { out.push(Part { name: q.name.clone(), mesh: q.part.mesh, base: q.part.material.clone() }) }
+    out
+}
+
+priv fn film() -> bloodshot.Scene<Set> needs { std.sys.Fs } fails { bloodshot.Error, std.sys.IoError } {
+    let g = bloodshot.Geometry3D {}
+    let parts = load(mut g, "pie")?
+    let room = g.hdr(std.sys.Fs.read("$FOLDER/room.hdr")?)?
+    // dry on the left, syrup on the right
+    let ramp: Vec<u8> = []
+    for _y in 0u32..4u32 { for x in 0u32..64u32 { let q = (255u32 - x * 170u32 / 63u32).to_u8(); ramp.push(q); ramp.push(q); ramp.push(q); ramp.push(255u8) } }
+    let wet = g.image(64u32, 4u32, ramp)?
+    let card = g.add(bloodshot.Mesh3D.panel())
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Matter")
+    seq.seek(bloodshot.ms(1000))
+    bloodshot.Scene<Set> {
+        title: "Soft Matter", duration_ns: bloodshot.ms(1000), geometry: move g
+        rig: Set { parts, card, room, wet }
+        spec: bloodshot.CanvasSpec { fps: bloodshot.Fps(30u32), deep: true, ..bloodshot.CanvasSpec.hd1080p60() }
+        tl: seq.compile_timeline()?, cuts: [], audio: []
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        let params = try { bloodshot.FilmParams.parse(std.os.args())? } catch { u => return cli.report(u) }
+        let opts = try { params.finish()? } catch { e => { std.sys.Stdio.eprintln(e.detail); return 1u8 } }
+        let .Some(asked) = opts else { return 0u8 }
+        try { bloodshot.run_scene_cli(film()?, asked) } catch {
+            bloodshot.Error { detail, .. } => { std.sys.Stdio.eprintln("Soft Matter: $detail"); 1u8 }
+            _ => { std.sys.Stdio.eprintln("Soft Matter: a file is missing from $FOLDER; run film/bloodshot/pie.sh"); 1u8 }
+        }
+    }
+}

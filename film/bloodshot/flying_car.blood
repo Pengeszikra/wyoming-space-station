@@ -1,0 +1,232 @@
+/// Flying Car. Five seconds of the short "three days of Blood", shot again with Bloodshot: headlights, take-off, Saturn.
+/// The models come from the game (film/bloodshot/shoot.sh puts them into target/wyoming). One scene unit is one metre.
+namespace bloodshot.flying_car
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv const FOLDER: str = "target/wyoming"
+priv const LIFT_OFF: u64 = 1500
+priv const SATURN: u64 = 3500
+priv const LENGTH: u64 = 5000
+priv const CAR: f32 = 1.4
+
+priv struct Part { name: str, mesh: bloodshot.MeshId, base: bloodshot.Material3D }
+priv struct Set {
+    car: Vec<Part>
+    lot: Vec<Part>
+    sky: bloodshot.Map3D
+    planet: bloodshot.MeshId
+    skin: bloodshot.Map3D
+    ring: bloodshot.MeshId
+    ice: bloodshot.Map3D
+    gaps: bloodshot.Map3D
+    tube: bloodshot.MeshId
+    fire: bloodshot.VolId
+    card: bloodshot.MeshId
+}
+
+priv fn ease(x: f32) -> f32 { let q = std.f32.clamp(x, 0.0, 1.0); q * q * (3.0 - 2.0 * q) }
+priv fn mix(a: bloodshot.V3, b: bloodshot.V3, q: f32) -> bloodshot.V3 { a.add(b.sub(a).mul(q)) }
+
+/// The finish of the car, by the name of its paint in the game.
+priv fn paint(p: Part) -> bloodshot.Material3D {
+    let base = p.base.clone()
+    match p.name {
+        "karosszeria" => bloodshot.Material3D { albedo: v(0.03, 0.045, 0.075), metallic: 0.3, roughness: 0.34, clearcoat: 1.0, coat_roughness: 0.035, ..base }
+        "panel" => bloodshot.Material3D { albedo: v(0.03, 0.034, 0.04), roughness: 0.36, clearcoat: 0.5, coat_roughness: 0.12, ..base }
+        "krom" => bloodshot.Material3D { albedo: v(0.78, 0.8, 0.83), metallic: 1.0, roughness: 0.07, ..base }
+        "acel" => bloodshot.Material3D { albedo: v(0.42, 0.44, 0.47), metallic: 1.0, roughness: 0.3, ..base }
+        "rez" => bloodshot.Material3D { albedo: v(0.62, 0.3, 0.15), metallic: 1.0, roughness: 0.32, ..base }
+        "uveg" => bloodshot.Material3D { albedo: v(0.62, 0.8, 0.95), metallic: 0.0, roughness: 0.0, transmission: 1.0, ior: 1.5, thin_thickness: 0.006, transparent_shadows: true, ..base }
+        "fenyszoro" => bloodshot.Material3D { emission: v(9.0, 8.1, 6.6), ..base }
+        "lampa" => bloodshot.Material3D { emission: v(4.0, 2.4, 0.9), ..base }
+        "mag" => bloodshot.Material3D { emission: v(1.0, 4.2, 7.0), ..base }
+        "jelzofeny" => bloodshot.Material3D { emission: v(3.0, 0.25, 0.1), ..base }
+        "m50" => bloodshot.Material3D { emission: v(5.0, 0.5, 0.18), ..base }
+        _ => base
+    }
+}
+priv fn ground(p: Part) -> bloodshot.Material3D {
+    let base = p.base.clone()
+    let worn = bloodshot.Weathering { mottle: 0.55, roughness_breakup: 0.7, micro_bump: 0.25, scale: 1.3 }
+    match p.name {
+        "amber" => bloodshot.Material3D { emission: v(5.0, 2.3, 0.5), ..base }
+        "lampw" => bloodshot.Material3D { emission: v(7.0, 6.2, 4.8), ..base }
+        "screen" => bloodshot.Material3D { emission: v(0.1, 1.2, 1.0), ..base }
+        "green" => bloodshot.Material3D { emission: v(0.2, 2.0, 0.6), ..base }
+        "cream2" => bloodshot.Material3D { roughness: 0.42, weather: worn, ..base }
+        "floor" => bloodshot.Material3D { albedo: v(0.1, 0.11, 0.12), roughness: 0.34, weather: worn, ..base }
+        _ => bloodshot.Material3D { weather: worn, ..base }
+    }
+}
+
+/// One blue flame, from its nozzle along `to`.
+priv fn flame(r: Set, mut s: bloodshot.Scene3D, from: bloodshot.V3, to: bloodshot.V3, wide: f32, long: f32, power: f32) {
+    if power < 0.01 { return }
+    let pose = bloodshot.Transform3D.align_y(from.add(to.mul(long * 0.5)), to.mul(-1.0)).scaled(wide, long * 0.5, wide)
+    s.instance(r.tube, pose, bloodshot.Material3D {
+        albedo: v(1.0, 1.0, 1.0), roughness: 0.0, ior: 1.0
+        medium: bloodshot.Medium3D { volume: r.fire, majorant: 1.0, emit_color: v(0.16, 0.5, 1.0), emit_scale: 46.0 * power }
+    })
+    for q in [0.25f32, 0.9] {
+        s.point_light(r.card, bloodshot.PointLight3D { position: from.add(to.mul(long * q)), intensity: v(1.6, 5.0, 10.0).mul(power * 2.2), softening2: 0.05, radius: 0.12, specular_scale: 0.3 })
+    }
+}
+
+/// The car, its flames and its headlights at one moment: `burn` 0 to 1, flames along `to` in the car's own axes.
+priv fn drive(r: Set, mut s: bloodshot.Scene3D, pose: bloodshot.Transform3D, close: bloodshot.Transform3D, burn: f32, to: bloodshot.V3, t: f32) {
+    for p in r.car { s.moving_instance_trs(p.mesh, pose, close, paint(p)) }
+    let way = pose.vector(to).unit()
+    for side in [-1.0f32, 1.0] {
+        let shake = 1.0 + 0.07 * std.f32.sin(t * 71.0 + side) + 0.05 * std.f32.sin(t * 113.0 - side * 2.0)
+        flame(r, mut s, pose.point(v(1.24 * side, 1.085, 1.63).add(to.mul(0.3))), way, 0.36, 2.7 * burn * shake, burn * shake)
+    }
+}
+
+priv fn lens(eye: bloodshot.V3, aim: bloodshot.V3, at: bloodshot.V3, focal: f32, stop: f32) -> bloodshot.Camera3D {
+    bloodshot.Camera3D.photograph(eye, aim, at.sub(eye).dot(aim.sub(eye).unit()), 0.036, focal, stop)
+}
+priv fn camera(t: f32) -> bloodshot.Camera3D {
+    if t < 1.5 {
+        let q = t / 1.5
+        let eye = mix(v(-3.4, 0.75, 13.6), v(0.8, 1.0, 12.4), q)
+        return lens(eye, v(0.0, 1.05, 2.0), v(0.35, 0.9, 3.7), 0.04, 2.0)
+    }
+    if t < 3.5 {
+        let q = (t - 1.5) / 2.0
+        let eye = mix(v(5.0, 0.95, 11.4), v(6.0, 1.2, 12.4), q)
+        return lens(eye, mix(v(0.1, 1.5, 1.5), v(-0.2, 3.5, 2.4), ease(q)), mix(v(0.6, 1.0, 3.2), v(0.6, 3.6, 3.6), ease(q)), 0.033, 2.8)
+    }
+    let q = (t - 3.5) / 1.5
+    lens(mix(v(6.4, 3.9, -11.4), v(4.4, 3.5, -12.2), q), v(-0.3, 2.9, 0.0), v(0.8, 1.2, -3.0), 0.036, 5.6)
+}
+priv fn body(t: f32) -> bloodshot.Transform3D {
+    let still = bloodshot.Transform3D.at(v(0.0, -0.66, 0.0))
+    if t < 1.5 { return still.scaled(CAR, CAR, CAR) }
+    if t < 3.5 {
+        let q = std.f32.max(t - 1.75, 0.0)
+        let up = 0.95 * q * q
+        let lean = ease(q / 1.6)
+        return bloodshot.Transform3D.at(v(0.0, up - 0.66, 0.25 * q * q)).pitch(-0.16 * lean).rotated_about(v(0.0, 0.0, 1.0), 0.07 * lean).scaled(CAR, CAR, CAR)
+    }
+    let q = t - 3.5
+    bloodshot.Transform3D.at(v(0.0, -0.1 + 0.05 * std.f32.sin(q * 2.0), 0.3 * q)).pitch(-0.05).rotated_about(v(0.0, 0.0, 1.0), 0.1 - 0.12 * q).scaled(CAR, CAR, CAR)
+}
+
+priv fn expose(r: Set, mut s: bloodshot.Scene3D, t: f32, end: f32) {
+    let space = t >= 3.5
+    s.begin_shutter(camera(t), camera(end), bloodshot.Trace3D {
+        spp: 48u32, bounces: 7u32, split_glass: true, denoise_passes: 3u32, coverage_filter: 0.6, filter_glossy: 0.4, firefly_limit: 8.0
+        exposure: 1.0, hdri: bloodshot.Environment3D { image: r.sky, linear_filter: true, probability: 0.08 }
+    })
+    let up = v(0.0, 1.0, 0.0)
+    if space {
+        s.directional(r.card, v(-0.62, -0.42, 0.66).unit(), 0.4, v(3.3, 3.15, 2.9))
+        let world = bloodshot.Transform3D.at(v(-76.0, 34.0, 185.0)).rotated_about(v(0.0, 0.0, 1.0), 0.3).pitch(-0.5)
+        s.instance(r.planet, world, bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), albedo_map: r.skin, roughness: 0.95 })
+        s.instance(r.ring, world, bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), albedo_map: r.ice, alpha_map: r.gaps, roughness: 0.95, diffuse_transmission: 0.35 })
+        s.area_light(r.card, v(-7.0, 5.0, -5.0), v(0.0, 1.0, 0.0), up, 3.5, 7.0, v(420.0, 500.0, 640.0))
+        s.area_light(r.card, v(0.0, 9.0, -1.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, 1.0), 2.0, 9.0, v(380.0, 360.0, 330.0))
+        drive(r, mut s, body(t), body(end), 0.9, v(0.0, -0.12, -1.0).unit(), t)
+    } else {
+        let deck = bloodshot.Transform3D.at(v(11.0, -8.32, -24.0))
+        for p in r.lot { s.instance(p.mesh, deck, ground(p)) }
+        s.directional(r.card, v(0.55, -0.6, -0.42).unit(), 0.5, v(1.5, 1.42, 1.3))
+        s.area_light(r.card, v(-6.0, 4.0, 5.5), v(0.0, 0.8, 1.0), up, 2.6, 5.0, v(260.0, 330.0, 460.0))
+        s.area_light(r.card, v(0.0, 6.5, 2.5), v(0.0, 0.8, 1.5), v(0.0, 0.0, 1.0), 1.6, 8.0, v(330.0, 310.0, 280.0))
+        s.area_light(r.card, v(7.0, 2.6, -1.0), v(0.0, 1.0, 0.5), up, 1.6, 4.0, v(300.0, 180.0, 100.0))
+        let burn = if t < 1.5 { 0.0f32 } else { 0.25 + 0.75 * ease((t - 1.5) / 0.45) }
+        drive(r, mut s, body(t), body(end), burn, v(0.0, -1.0, 0.12).unit(), t)
+    }
+}
+
+impl bloodshot.Painter for Set {
+    fn draw(r: Set, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v_: ui.View<bloodshot.PreviewMsg>) {
+        v_.stack("flying car", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let t = bloodshot.secs(sample.t_ns)
+            let last = if t < 1.5 { 1.4999f32 } else if t < 3.5 { 3.4999 } else { 5.0 }
+            let end = std.f32.min(t + stage.shutter_s, last)
+            expose(r, mut stage.scene3d, t, end)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.06, bloom_threshold: 1.6, bloom_intensity: 0.07, bloom_radius_px: 26.0
+                star_intensity: 0.02, halation_intensity: 0.03, anamorphic_stretch: 1.5, vignette: 0.2, ca_px: 0.6, grain: 0.012, grain_seed: sample.frame.to_u32()
+            })
+        }
+    }
+}
+
+priv fn load(mut g: bloodshot.Geometry3D, name: str) -> Vec<Part> needs { std.sys.Fs } fails { bloodshot.Error, std.sys.IoError } {
+    let data = std.sys.Fs.read("$FOLDER/$name.glb")?
+    let out: Vec<Part> = []
+    for q in g.glb_scene(data)? { out.push(Part { name: q.name.clone(), mesh: q.part.mesh, base: q.part.material.clone() }) }
+    out
+}
+/// A flame in a box: a white-hot core that thins into blue; its nozzle at the top.
+priv fn fire() -> bloodshot.Vol3D fails { bloodshot.Error } {
+    let w = bloodshot.Vol3D.new(40u32, 96u32, 40u32)?
+    for y in 0u32..96u32 { for z in 0u32..40u32 { for x in 0u32..40u32 {
+        let a = (x.to_f32() + 0.5) / 20.0 - 1.0
+        let b = (z.to_f32() + 0.5) / 20.0 - 1.0
+        let down = 1.0 - (y.to_f32() + 0.5) / 96.0
+        let wide = 0.3 + 0.34 * down
+        let q = std.f32.sqrt(a * a + b * b) / wide
+        let knots = 1.0 + 0.35 * std.f32.cos(down * 34.0) * (1.0 - down)
+        let glow = std.f32.exp(-2.6 * q * q) * (1.0 - down) * (1.0 - down) * knots * ease(down * 14.0) * ease((1.0 - std.f32.sqrt(a * a + b * b)) * 5.0)
+        w.set(x, y, z, (0.0, 0.0, glow, 1.0))
+    } } }
+    w
+}
+
+priv fn film() -> bloodshot.Scene<Set> needs { std.sys.Fs } fails { bloodshot.Error, std.sys.IoError } {
+    let g = bloodshot.Geometry3D {}
+    let car = load(mut g, "car")?
+    let lot = load(mut g, "lot")?
+    let sky = g.hdr(std.sys.Fs.read("$FOLDER/sky.hdr")?)?
+    let skin = g.image(2048u32, 1024u32, std.sys.Fs.read("$FOLDER/saturn.rgba")?)?
+    let ice = g.image(1024u32, 4u32, std.sys.Fs.read("$FOLDER/rings.rgba")?)?
+    let gaps = g.image(1024u32, 4u32, std.sys.Fs.read("$FOLDER/ringgaps.rgba")?)?
+    let ball: Vec<bloodshot.Profile3D> = []
+    for i in 0u64..=128u64 {
+        let a = std.f32.PI * i.to_f32() / 128.0
+        ball.push(bloodshot.profile3d(if i == 0 || i == 128 { 0.0 } else { 75.0 * std.f32.sin(a) }, 0.0 - 68.0 * std.f32.cos(a)))
+    }
+    let planet = g.add(bloodshot.Mesh3D.lathe(ball, 192))
+    let disk = bloodshot.Mesh3D {}
+    for i in 0u64..=256u64 {
+        let a = 2.0 * std.f32.PI * i.to_f32() / 256.0
+        for u in [0.0f32, 1.0] {
+            let far = 75.0 * (1.24 + 1.03 * u)
+            disk.vertex(v(far * std.f32.cos(a), 0.0, far * std.f32.sin(a)), v(0.0, 1.0, 0.0), u, 0.5)
+        }
+    }
+    for i in 0u64..256u64 { disk.triangle(i * 2, i * 2 + 2, i * 2 + 1u64); disk.triangle(i * 2 + 1u64, i * 2 + 2, i * 2 + 3u64) }
+    let ring = g.add(move disk)
+    let tube = g.add(bloodshot.Mesh3D.cylinder(1.0, 2.0, 48, true))
+    let card = g.add(bloodshot.Mesh3D.panel())
+    let flames = g.volume(fire()?, .Rgba16Float)?
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Headlights")
+    seq.seek(bloodshot.ms(LIFT_OFF))
+    let _ = seq.beat("Take-off")
+    seq.seek(bloodshot.ms(SATURN))
+    let _ = seq.beat("Saturn")
+    seq.seek(bloodshot.ms(LENGTH))
+    bloodshot.Scene<Set> {
+        title: "Flying Car", duration_ns: bloodshot.ms(LENGTH), geometry: move g
+        rig: Set { car, lot, sky, planet, skin, ring, ice, gaps, tube, fire: flames, card }
+        spec: bloodshot.CanvasSpec { width_px: bloodshot.EvenPx(1080u32), height_px: bloodshot.EvenPx(1920u32), fps: bloodshot.Fps(30u32), deep: true, ..bloodshot.CanvasSpec.hd1080p60() }
+        tl: seq.compile_timeline()?, cuts: [bloodshot.ms(LIFT_OFF), bloodshot.ms(SATURN)]
+        audio: [bloodshot.AudioClip.single("$FOLDER/sound.wav")]
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        let params = try { bloodshot.FilmParams.parse(std.os.args())? } catch { u => return cli.report(u) }
+        let opts = try { params.finish()? } catch { e => { std.sys.Stdio.eprintln(e.detail); return 1u8 } }
+        let .Some(asked) = opts else { return 0u8 }
+        try { bloodshot.run_scene_cli(film()?, asked) } catch {
+            bloodshot.Error { detail, .. } => { std.sys.Stdio.eprintln("Flying Car: $detail"); 1u8 }
+            _ => { std.sys.Stdio.eprintln("Flying Car: a file is missing from $FOLDER; run film/bloodshot/shoot.sh"); 1u8 }
+        }
+    }
+}

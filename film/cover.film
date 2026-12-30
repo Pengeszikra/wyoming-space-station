@@ -1,0 +1,14 @@
+# The cover of the short: ./wyoming --film film/cover.film --upright --stills 1 --only cover --into FOLDER
+shot start 0.4
+  new crew.field-geologist
+  suit on
+  car-door
+  act
+  wait 9
+
+shot cover 0.4
+  over Jupiter
+  turn 180 10 0
+  wait 6
+  cam 0 -15.4 9.0 35.2 -10.9 10.9 25 54
+  cam 0.4 -15.4 9.0 35.2 -10.9 10.9 25 54
